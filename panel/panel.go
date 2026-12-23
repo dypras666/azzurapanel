@@ -172,7 +172,7 @@ func (p *Panel) Jalankan(ctx context.Context, o *Pelaku, op *Operasi, isian map[
 	if err := o.bolehOp(op.ID); err != nil {
 		return nil, err
 	}
-	if err := p.butuhModul(op.Modul); err != nil {
+	if err := errorPertama(p.butuhModul(op.Modul), p.butuhHalaman(op.Halaman)); err != nil {
 		return nil, err
 	}
 	a, err := op.periksa(isian)
@@ -494,7 +494,7 @@ func (p *Panel) saya(w http.ResponseWriter, r *http.Request) error {
 		out["nama"], out["izin"], out["versi"], out["host"], out["demo"], out["port_http"] = o.Nama, o.Izin.String(), Versi, p.host, p.demo, p.port
 		out["panduan"] = o.Lewat == "web" && p.simpan.Lihat().Panduan
 		out["ip"], out["dari_internet"], out["port_https"], out["sandi_kuat"] = p.sistem.IPRumah(), dariTunnel(r), p.portAman, p.simpan.Lihat().SandiKuat
-		out["modul"] = p.semuaModulAktif()
+		out["modul"], out["halaman"] = p.semuaModulAktif(), p.halamanAktif()
 		out["pembaruan"] = p.pembaruanBaru()
 		out["tepercaya"] = dariTunnel(r) || r.TLS != nil && p.sertifikatUntuk(namaHost(r.Host)) != nil // sertifikatnya diterima browser dan program lain
 	}

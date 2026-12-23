@@ -114,8 +114,10 @@ func (p *Panel) butuhModul(id string) error {
 
 // opTersedia memberi penyaring operasi yang bagiannya sedang menyala.
 func (p *Panel) opTersedia() func(*Operasi) bool {
-	aktif := p.semuaModulAktif()
-	return func(op *Operasi) bool { return op.Modul == "" || slices.Contains(aktif, op.Modul) }
+	aktif, halaman := p.semuaModulAktif(), p.halamanAktif()
+	return func(op *Operasi) bool {
+		return (op.Modul == "" || slices.Contains(aktif, op.Modul)) && (op.Halaman == "" || slices.Contains(halaman, op.Halaman))
+	}
 }
 
 // wadahAda memberi daftar container. Kalau bagian Container mati hasilnya kosong, supaya Podman tidak dibangunkan.

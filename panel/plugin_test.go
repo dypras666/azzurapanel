@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -639,5 +640,63 @@ func TestKatalog(t *testing.T) {
 	}
 	if l := u.p.katalogBawaan(); len(l) != len(semua) {
 		t.Errorf("katalog bawaan berisi %d plugin, seharusnya %d", len(l), len(semua))
+	}
+}
+
+func TestPluginHalaman(t *testing.T) {
+	// Tidak paralel: halaman dan operasi ujinya didaftarkan ke daftar bersama.
+	daftarHalaman("ujihal", "database", func(p *Panel) []*Operasi {
+		return []*Operasi{{ID: "ujihal_lihat", Judul: "Uji halaman", Metode: "GET", Jalur: "/ujihal", Izin: IzinBaca,
+			Jalan: func(context.Context, Arg) (any, error) { return beres("hidup"), nil }}}
+	})
+	t.Cleanup(func() { delete(halamanPlugin, "ujihal"); opsHalaman = opsHalaman[:len(opsHalaman)-1] })
+	u := buatUji(t)
+	m := Manifes{ID: "uji-halaman", Nama: "Uji Halaman", Versi: "1.0.0", Ket: "Halaman uji.", Kelompok: "alat", Jenis: "halaman", Halaman: "ujihal"}
+	katalogUji(t, nil, m)
+	for _, salah := range []func(*Manifes){
+		func(x *Manifes) { x.Halaman = "tidak-ada" },
+		func(x *Manifes) { x.Halaman = "" },
+		func(x *Manifes) { x.Tombol = []TombolPlugin{{ID: "a", Judul: "A"}} },
+		func(x *Manifes) { x.Database = true },
+		func(x *Manifes) {
+			x.Jenis, x.Container = "container", &WadahPlugin{Image: "docker.io/library/nginx:1.29", MemoriMB: 64}
+		},
+	} {
+		x := m
+		if salah(&x); u.p.periksaManifes(&x) == nil {
+			t.Errorf("manifes halaman yang salah lolos: %+v", x)
+		}
+	}
+	punya := func() bool {
+		_, isi := u.web("GET", "/api/v1/saya", nil)
+		l, _ := urai(t, isi)["halaman"].([]any)
+		return len(l) == 1 && l[0] == "ujihal"
+	}
+	terdaftar := func() bool {
+		_, isi := u.web("GET", "/api/v1/operasi", nil)
+		return strings.Contains(isi, `"ujihal_lihat"`)
+	}
+	// Sebelum dipasang: operasinya ditolak dan tidak tampak di daftar.
+	if r, isi := u.web("GET", "/api/v1/ujihal", nil); r.StatusCode != 409 || punya() || terdaftar() {
+		t.Fatalf("operasi halaman terbuka tanpa plugin: %d %s", r.StatusCode, isi)
+	}
+	if x := u.selesai("POST", "/api/v1/plugin/uji-halaman", nil); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if r, isi := u.web("GET", "/api/v1/ujihal", nil); r.StatusCode != 200 || !punya() || !terdaftar() {
+		t.Fatalf("operasi halaman tertutup padahal plugin aktif: %d %s", r.StatusCode, isi)
+	}
+	_, isi := u.web("GET", "/api/v1/plugin", nil)
+	if !strings.Contains(isi, `"halaman":"ujihal"`) {
+		t.Errorf("daftar plugin tidak menyebut halamannya: %s", isi)
+	}
+	if x := u.selesai("PUT", "/api/v1/plugin/uji-halaman/aktif", map[string]any{"aktif": false}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if r, _ := u.web("GET", "/api/v1/ujihal", nil); r.StatusCode != 409 || punya() || terdaftar() {
+		t.Errorf("plugin dimatikan, tetapi operasinya masih terbuka: %d", r.StatusCode)
+	}
+	if x := u.selesai("DELETE", "/api/v1/plugin/uji-halaman", nil); x.Keadaan != "selesai" {
+		t.Errorf("%+v", x)
 	}
 }

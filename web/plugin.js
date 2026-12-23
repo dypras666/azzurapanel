@@ -72,7 +72,9 @@ const plugin = {
 
 const namaKelompok = { cadangan: 'Cadangan', database: 'Database', pemantauan: 'Pemantauan', notifikasi: 'Notifikasi', situs: 'Situs', alat: 'Alat' };
 const kataPemicu = { masalah: 'saat ada masalah baru', cadangan: 'setelah cadangan dibuat', harian: 'tiap hari', jam: 'tiap jam' };
-const biayaPlugin = (x) => `${x.terpasang ? '' : '+'}${mega(x.ukuran_mb)} penyimpanan, ` + (x.jenis === 'alat' ? 'tidak memakai RAM saat diam' : `sekitar ${mega(x.ram_mb)} RAM`);
+const biayaPlugin = (x) => `${x.terpasang ? '' : '+'}${mega(x.ukuran_mb)} penyimpanan, ` + (x.jenis === 'alat' ? 'tidak memakai RAM saat diam' : x.jenis === 'halaman' ? 'tanpa proses tambahan' : `sekitar ${mega(x.ram_mb)} RAM`);
+// Plugin jenis halaman mengubah menu, jadi keterangan panel diambil lagi setelah pekerjaannya selesai.
+const laluKenali = (x) => (x.jenis === 'halaman' ? kenali : undefined);
 const kataKeadaan = { siap: ['jalan', 'Aktif'], jalan: ['jalan', 'Jalan'], mati: ['mati', 'Dimatikan'], hilang: ['gagal', 'Container-nya tidak ada'], gagal: ['gagal', 'Gagal'], berhenti: ['berhenti', 'Berhenti'], dibuat: ['berhenti', 'Belum dinyalakan'], jeda: ['berhenti', 'Dijeda'] };
 // versiProgram menyebut versi program di dalam plugin container: yang terpasang, atau semua yang bisa dipilih saat memasang.
 const versiProgram = (x) => (x.terpasang ? x.versi_program : (x.pilihan_versi || []).map((v) => v.nama).join(', ')) || '';
@@ -170,7 +172,7 @@ function lembarPlugin(id, tutup) {
     }
   };
   // kerja menunggu tugasnya selesai, lalu menggambar ulang isi lembar.
-  const kerja = (t, f) => kerjakan(t, async () => { await pantau(await f()); if (L.hidup) await gambar(); });
+  const kerja = (t, f, x) => kerjakan(t, async () => { await pantau(await f(), x && laluKenali(x)); if (L.hidup) await gambar(); });
 
   // Bagian panel yang dibutuhkan ditawarkan di sini, supaya tidak perlu pindah halaman.
   const kurang = async (x) => {
@@ -192,7 +194,7 @@ function lembarPlugin(id, tutup) {
       halangan || tandai(formulir([versi && ruang('Versi', versi, [ketVersi, 'Setelah dipasang, versinya tidak bisa diganti tanpa menghapus plugin ini beserta datanya.']), f.el.childElementCount > 0 && f.el], async () => {
         const t = await minta('POST', 'plugin/' + id, { setelan: f.nilai(), ...(versi && { versi_program: versi.value }) });
         kotor = false;
-        pantau(t);
+        pantau(t, laluKenali(x));
         L.tutup();
       }, 'Pasang', { kaki: L.kaki })),
     ];
@@ -217,11 +219,12 @@ function lembarPlugin(id, tutup) {
       h('p.redup', null, x.ket),
       x.aktif && halangan && h('div', { gaya: { 'margin-top': '1rem' } }, halangan),
       x.versi_usang && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(`${x.versi_program ? 'Versi ' + x.versi_program : 'Versi yang terpasang'} sudah tidak ada di katalog, jadi tidak diperbarui lagi. Untuk pindah versi: cadangkan datanya, hapus plugin ini beserta datanya, lalu pasang lagi.`, null, 'awas')),
-      x.ada_pembaruan && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(imageBaru && imageBaru !== x.image ? `Pembaruan sudah tersedia: ${imagePendek(imageBaru)}.` : `Versi ${x.versi} sudah tersedia.`, tombol('Perbarui', (e) => kerja(e.currentTarget, () => minta('POST', 'plugin/' + id, { setelan: {} })), { jenis: 'ringkas utama', ikon: 'unduh' }))),
-      h('div', { gaya: { 'margin-top': '.875rem' } }, barisSaklar('Aktif', x.jenis === 'alat' ? 'Selama dimatikan, plugin ini tidak pernah dijalankan. Setelannya tetap ada.' : 'Selama dimatikan, container-nya tidak ada dan tidak memakai RAM. Datanya tetap ada.', x.aktif, (e) => kerja(e.currentTarget, () => minta('PUT', `plugin/${id}/aktif`, { aktif: !x.aktif })))),
+      x.ada_pembaruan && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(imageBaru && imageBaru !== x.image ? `Pembaruan sudah tersedia: ${imagePendek(imageBaru)}.` : `Versi ${x.versi} sudah tersedia.`, tombol('Perbarui', (e) => kerja(e.currentTarget, () => minta('POST', 'plugin/' + id, { setelan: {} }), x), { jenis: 'ringkas utama', ikon: 'unduh' }))),
+      h('div', { gaya: { 'margin-top': '.875rem' } }, barisSaklar('Aktif', x.jenis === 'alat' ? 'Selama dimatikan, plugin ini tidak pernah dijalankan. Setelannya tetap ada.' : x.jenis === 'halaman' ? 'Selama dimatikan, halamannya hilang dari menu dan operasinya hilang dari API dan MCP.' : 'Selama dimatikan, container-nya tidak ada dan tidak memakai RAM. Datanya tetap ada.', x.aktif, (e) => kerja(e.currentTarget, () => minta('PUT', `plugin/${id}/aktif`, { aktif: !x.aktif }), x))),
       h('div.deret', { gaya: { 'margin-top': '.875rem' } }, x.buka && x.aktif && x.port > 0 && h('a.tombol.utama', { href: `http://${alamatDB()}:${x.port}`, target: '_blank', rel: 'noopener' }, ikon('luar'), 'Buka'),
+        x.halaman && x.aktif && !x.butuh.length && h('a.tombol.utama', { href: '#/' + x.halaman }, 'Buka'),
         (x.tombol || []).map((b) => tombol(b.judul, (e) => kerja(e.currentTarget, () => minta('POST', `plugin/${id}/jalankan`, { tombol: b.id })), { ikon: 'mulai', disabled: !x.aktif, title: b.ket })),
-        tombol('Catatan', () => catatanPlugin(x), { ikon: 'log' }), tombol('Hapus', (e) => hapusPlugin(e, x, r, L, () => { kotor = false; }), { ikon: 'hapus', jenis: 'hapus' })),
+        x.jenis !== 'halaman' && tombol('Catatan', () => catatanPlugin(x), { ikon: 'log' }), tombol('Hapus', (e) => hapusPlugin(e, x, r, L, () => { kotor = false; }), { ikon: 'hapus', jenis: 'hapus' })),
       h('dl.rinci', null, h('dt', null, 'Keadaan'), h('dd', null, statusPlugin(x), x.memori > 0 && h('div.kecil.redup', null, ukuran(x.memori) + ' RAM')),
         t && [h('dt', null, 'Terakhir'), h('dd', null, status(t.berhasil ? 'jalan' : 'gagal', t.berhasil ? 'Berhasil' : 'Gagal'), ' ', waktu(t.waktu), t.pemicu && ', ' + pemicu(t.pemicu), t.pesan && h('div.kecil.redup', null, t.pesan))],
         kapanJalan(x), x.versi_program && [h('dt', null, 'Versi'), h('dd', null, x.versi_program, x.pilihan_versi?.length > 1 && h('div.kecil.redup', null, 'Versi lain hanya bisa dipilih saat memasang.'))], h('dt', null, x.versi_program ? 'Versi plugin' : 'Versi'), h('dd', null, x.versi_terpasang), h('dt', null, 'Kebutuhan'), h('dd', null, biayaPlugin(x)),
@@ -246,7 +249,7 @@ async function hapusPlugin(e, x, r, L, lepas) {
     const tugas = await minta('DELETE', `plugin/${en(x.id)}?hapus_data=${data.querySelector(':checked').value === 'hapus'}`);
     lepas();
     L.tutup();
-    pantau(tugas);
+    pantau(tugas, laluKenali(x));
   });
 }
 

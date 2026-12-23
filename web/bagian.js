@@ -15,6 +15,8 @@ export const status = (kelas, teks) => h('span.status.' + kelas, null, teks);
 // hidup menjawab apakah satu bagian panel sedang menyala. Yang bukan bagian panel selalu dianggap menyala.
 const bagianPanel = ['aplikasi', 'database', 'container', 'domain', 'optimasi', 'firewall', 'waf', 'pembaruan'];
 export const hidup = (id) => !info.modul || !bagianPanel.includes(id) || info.modul.includes(id);
+// terpasang menjawab apakah plugin jenis halaman dengan kunci itu sedang aktif.
+export const terpasang = (kunci) => (info.halaman || []).includes(kunci);
 
 // saklar adalah tombol nyala-mati. Keadaannya ada di aria-checked, jadi ikut berubah saat halaman ditambal.
 // Tanpa aksi, saklar membalik dirinya sendiri lalu mengirim kejadian change, untuk dipakai di formulir.

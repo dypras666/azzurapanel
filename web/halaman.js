@@ -1,12 +1,13 @@
 // Isi setiap halaman. Tiap halaman punya muat (mengambil data) dan tampil (menyusun tampilannya).
 import { angka, h, ikon, lalu, lama, persen, tanggal, tombol, ukuran, waktu } from './dom.js';
 import { halamanAplikasi, statusApp, urutApp } from './aplikasi.js';
-import { barisGanda, coba, en, gambarSTB, hidup, imagePendek, kepala, kosong, kotakLog, menuBawah, pilahan, status, tautanPort } from './bagian.js';
+import { barisGanda, coba, en, gambarSTB, hidup, imagePendek, kepala, kosong, kotakLog, menuBawah, pilahan, status, tautanPort, terpasang } from './bagian.js';
 import { cadanganTerakhir, halamanDatabase, kunciDB, tautanDB } from './database.js';
 import { alamatPanel as dasar, barisInternet, halamanDomain } from './domain.js';
 import { grafik, tulisLaju, tulisPersen } from './grafik.js';
 import { ambil, formulir, info, kabar, kerjakan, kolom, kolomSandi, kotakGalat, lembar, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
 import { halamanPlugin, kartuVersi } from './plugin.js';
+import { halamanTambahan } from './tambahan.js';
 
 // ---- ringkasan ----
 
@@ -367,11 +368,15 @@ export const keluar = (e) => kerjakan(e.currentTarget, async () => { await minta
 
 const lainnya = {
   judul: 'Lainnya', ikon: 'lainnya', muat: async () => ({}),
-  tampil: () => [kepala('Lainnya'), h('ul.daftar.kotak', null, ['aplikasi', 'database', 'container', 'domain', 'plugin', 'layanan', 'api', 'riwayat', 'pengaturan'].filter((k) => hidup(k) && !menuBawah().includes(k)).map((k) => h('li', { kunci: k }, h('div.utama-baris.deret', { gaya: { 'align-items': 'center', 'min-height': '32px' } }, ikon(k), h('a.nama', { href: '#/' + k }, halaman[k].judul)), ikon('kanan')))),
+  tampil: () => [kepala('Lainnya'), h('ul.daftar.kotak', null, ['aplikasi', 'database', 'container', 'domain', ...menuTambahan(), 'plugin', 'layanan', 'api', 'riwayat', 'pengaturan'].filter((k) => hidup(k) && !menuBawah().includes(k)).map((k) => h('li', { kunci: k }, h('div.utama-baris.deret', { gaya: { 'align-items': 'center', 'min-height': '32px' } }, ikon(halaman[k].ikon || k), h('a.nama', { href: '#/' + k }, halaman[k].judul)), ikon('kanan')))),
     h('p.kecil.redup', { gaya: { margin: '1rem 0' } }, `AzzuraPanel ${info.versi} di ${info.host}`), tombol('Keluar dari panel', keluar, { ikon: 'keluar' })],
 };
 
-export const halaman = { ringkasan, ...halamanAplikasi, container, image, ...halamanDatabase, ...halamanDomain, layanan, ...halamanPlugin, api, riwayat, pengaturan, lainnya };
+export const halaman = { ringkasan, ...halamanAplikasi, container, image, ...halamanDatabase, ...halamanDomain, layanan, ...halamanPlugin, ...halamanTambahan, api, riwayat, pengaturan, lainnya };
+
+// menuTambahan memberi halaman milik plugin yang sedang aktif dan punya tempat sendiri di menu.
+// Halaman yang punya induk tidak ikut: ia dibuka dari halaman induknya.
+export const menuTambahan = () => Object.keys(halamanTambahan).filter((k) => !halaman[k].induk && terpasang(halaman[k].plugin));
 
 // ---- masuk ----
 

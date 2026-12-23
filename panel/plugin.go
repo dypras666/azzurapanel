@@ -24,7 +24,8 @@ import (
 // Plugin menambah kemampuan tanpa membesarkan panel: yang tidak dipasang tidak ada di STB, dan yang
 // tidak aktif tidak menjalankan proses apa pun. Ada dua jenis:
 //   - container: resep untuk Podman. Selama dimatikan container-nya tidak ada, datanya tetap di folder plugin;
-//   - alat: satu skrip kecil yang dijalankan Bun hanya saat ada pemicu atau tombol ditekan, lalu berhenti.
+//   - alat: satu skrip kecil yang dijalankan Bun hanya saat ada pemicu atau tombol ditekan, lalu berhenti;
+//   - halaman: menyalakan satu halaman bawaan panel beserta operasinya, tanpa proses apa pun. Lihat halaman.go.
 
 const (
 	FolderPlugin = "/srv/plugin"             // data tiap plugin
@@ -123,7 +124,7 @@ type Manifes struct {
 	Versi      string          `json:"versi"`
 	Ket        string          `json:"ket"`
 	Kelompok   string          `json:"kelompok"`
-	Jenis      string          `json:"jenis"`           // container atau alat
+	Jenis      string          `json:"jenis"`           // container, alat, atau halaman
 	Panel      string          `json:"panel,omitempty"` // versi panel paling rendah
 	Ukuran     int             `json:"ukuran_mb"`       // yang ditambahkan ke penyimpanan
 	RAM        int             `json:"ram_mb"`          // selama bekerja. Plugin jenis alat tidak memakai RAM saat diam
@@ -136,6 +137,7 @@ type Manifes struct {
 	Berkas     *BerkasPlugin   `json:"berkas,omitempty"`
 	Container  *WadahPlugin    `json:"container,omitempty"`
 	Database   bool            `json:"database,omitempty"` // dibuatkan database MariaDB
+	Halaman    string          `json:"halaman,omitempty"`  // kunci halaman bawaan panel yang dinyalakan plugin jenis halaman
 	Info       []InfoPlugin    `json:"info,omitempty"`
 }
 
@@ -255,7 +257,17 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 			return salah("keterangan %q tidak sah", potong(x.Judul, 40))
 		}
 	}
+	if m.Halaman != "" && m.Jenis != "halaman" {
+		return salah("hanya plugin jenis halaman yang boleh menyebut halaman")
+	}
 	switch m.Jenis {
+	case "halaman":
+		if m.Berkas != nil || m.Container != nil || m.Database || len(m.Pemicu)+len(m.Operasi)+len(m.Tombol)+len(m.Setelan) > 0 {
+			return salah("plugin halaman hanya menyebut halaman panel yang dinyalakannya")
+		}
+		if _, ada := halamanPlugin[m.Halaman]; !ada {
+			return salah("halaman %q tidak ada di panel ini", potong(m.Halaman, 40))
+		}
 	case "alat":
 		if m.Berkas == nil || !polaHash.MatchString(m.Berkas.SHA256) || m.Berkas.Ukuran <= 0 || m.Berkas.Ukuran > maksSkrip || m.Container != nil || m.Database {
 			return salah("keterangan skripnya tidak sah")
@@ -1226,6 +1238,12 @@ func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]C
 	if m.Database && !p.modulAktif("database") {
 		butuh = append(butuh, "database")
 	}
+	if b := halamanPlugin[m.Halaman]; b != "" && !p.modulAktif(b) {
+		butuh = append(butuh, b)
+	}
+	if m.Halaman != "" {
+		out["halaman"] = m.Halaman
+	}
 	if out["butuh"] = butuh; m.butuhPanel() {
 		out["butuh_panel"] = m.Panel
 	}
@@ -1313,6 +1331,9 @@ func (p *Panel) opsPlugin() []*Operasi {
 		}
 		if m.Database {
 			return p.butuhModul("database")
+		}
+		if m.Jenis == "halaman" {
+			return p.butuhModul(halamanPlugin[m.Halaman])
 		}
 		return nil
 	}
@@ -1491,7 +1512,7 @@ func (p *Panel) opsPlugin() []*Operasi {
 					l := strings.Split(strings.TrimRight(p.mesinPlugin.Catatan(x.Manifes.ID), "\n"), "\n")
 					return map[string]any{"log": strings.Join(l[max(0, len(l)-a.I("baris")):], "\n")}, nil
 				}
-				if !x.Aktif || !p.modulAktif("container") {
+				if x.Manifes.Jenis != "container" || !x.Aktif || !p.modulAktif("container") {
 					return map[string]any{"log": ""}, nil
 				}
 				s, err := p.wadah.Log(ctx, awalanPlugin+x.Manifes.ID, a.I("baris"))

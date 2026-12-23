@@ -1,7 +1,7 @@
 // Kerangka panel: menu, perpindahan halaman, dan pembaruan berkala.
 import { h, ikon, tambal } from './dom.js';
-import { hidup, kepala, kosong, menuBawah } from './bagian.js';
-import { gerbang, halaman, keluar } from './halaman.js';
+import { hidup, kepala, kosong, menuBawah, terpasang } from './bagian.js';
+import { gerbang, halaman, keluar, menuTambahan } from './halaman.js';
 import { info, kotakGalat, memuat, minta, pantauYangJalan } from './inti.js';
 import { panduan } from './panduan.js';
 
@@ -16,7 +16,7 @@ function baca() {
 }
 
 function menu(daftar, di) {
-  return daftar.map((k) => h('a', { href: '#/' + k, 'aria-current': k === di && 'page' }, ikon(k), h('span', null, halaman[k].judul)));
+  return daftar.map((k) => h('a', { href: '#/' + k, 'aria-current': k === di && 'page' }, ikon(halaman[k].ikon || k), h('span', null, halaman[k].judul)));
 }
 
 function susunKerangka() {
@@ -36,17 +36,22 @@ function tandaiSambungan(ok) {
 
 function pasangMenu(nama) {
   const di = halaman[nama].induk || nama, bawah = menuBawah();
-  document.getElementById('menu-sisi').replaceChildren(...menu(['ringkasan', 'aplikasi', 'database', 'container', 'domain', 'layanan'].filter(hidup), di), h('hr'), ...menu(['plugin', 'api', 'riwayat', 'pengaturan'], di));
+  document.getElementById('menu-sisi').replaceChildren(...menu(['ringkasan', 'aplikasi', 'database', 'container', 'domain', 'layanan'].filter(hidup), di), ...menu(menuTambahan(), di), h('hr'), ...menu(['plugin', 'api', 'riwayat', 'pengaturan'], di));
   document.getElementById('menu-bawah').replaceChildren(...menu(bawah, bawah.includes(di) ? di : 'lainnya'));
 }
 
 const nyala = (nama) => hidup(halaman[nama].induk || nama);
+// Halaman milik plugin hanya terbuka selama pluginnya terpasang dan aktif.
+const lengkap = (nama) => !halaman[nama].plugin || terpasang(halaman[nama].plugin);
 
 async function perbarui(nomor) {
   clearTimeout(jam);
   const H = halaman[kini];
   if (!nyala(kini)) {
     return void isi.replaceChildren(h('div', { 'data-isi': kini + '-mati' }, kepala(halaman[H.induk || kini].judul), kosong('Bagian ini sedang mati', 'Bagian yang mati tidak memakai RAM. Datanya tetap ada dan bisa dinyalakan lagi kapan saja.', h('a.tombol.utama', { href: '#/plugin' }, 'Buka halaman Plugin'))));
+  }
+  if (!lengkap(kini)) {
+    return void isi.replaceChildren(h('div', { 'data-isi': kini + '-lepas' }, kepala(H.judul), kosong('Plugin halaman ini belum aktif', 'Halaman ini milik plugin yang belum dipasang atau sedang dimatikan. Selama begitu, ia tidak memakai apa pun di STB.', h('a.tombol.utama', { href: '#/katalog' }, 'Buka daftar plugin'))));
   }
   try {
     const data = await H.muat();
@@ -81,7 +86,7 @@ function pindah() {
     lembarnya = null;
     L.lembar.tutup();
   }
-  if (kunci && H.lembar && !lembarnya && nyala(nama)) {
+  if (kunci && H.lembar && !lembarnya && nyala(nama) && lengkap(nama)) {
     const alamat = nama + '/' + kunci, asal = sebelumnya;
     lembarnya = { kunci: alamat, lembar: H.lembar(kunci, () => {
       if (lembarnya?.kunci !== alamat) return; // ditutup karena pindah halaman

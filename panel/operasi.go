@@ -223,11 +223,17 @@ func (p *Panel) daftarkan() {
 				return map[string]any{"riwayat": p.riwayat.Terbaru(a.I("jumlah"))}, nil
 			}},
 	})
+	for _, f := range opsHalaman {
+		p.ops = append(p.ops, f(p)...)
+	}
 	p.perID = map[string]*Operasi{}
 	for _, o := range p.ops {
 		o.ruas = pecahJalur(o.Jalur)
 		awal, _, _ := strings.Cut(o.ID, "_")
 		o.Modul = modulOperasi[awal]
+		if m, ada := halamanPlugin[awal]; ada {
+			o.Halaman, o.Modul = awal, m
+		}
 		p.perID[o.ID] = o
 	}
 }

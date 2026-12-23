@@ -74,7 +74,9 @@ type Operasi struct {
 	Param  []Param
 	Jalan  func(ctx context.Context, a Arg) (any, error)
 	Modul  string // bagian panel pemiliknya. Kosong: selalu tersedia
-	ruas   []string
+	// Halaman adalah kunci halaman milik plugin jenis halaman. Operasinya hanya ada selama plugin itu aktif.
+	Halaman string
+	ruas    []string
 }
 
 // Arg berisi isian yang sudah lolos pemeriksaan.
