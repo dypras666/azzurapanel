@@ -550,7 +550,7 @@ func TestOpenAPIdanOperasi(t *testing.T) {
 				t.Errorf("%s: isian %s di alamat tidak terdaftar", op.ID, m[1])
 			}
 		}
-		if op.mengubah() == (op.Izin == IzinBaca) && !slices.Contains([]string{"aplikasi_baca", "plugin_rahasia", "dbm_baris", "dbm_satu"}, op.ID) { // isi berkas, keterangan plugin, dan isi tabel bisa memuat sandi
+		if op.mengubah() == (op.Izin == IzinBaca) && !slices.Contains([]string{"aplikasi_baca", "plugin_rahasia", "dbm_baris", "dbm_satu", "fm_baca"}, op.ID) { // isi berkas, keterangan plugin, dan isi tabel bisa memuat sandi
 			t.Errorf("%s: izin %s tidak cocok dengan %s", op.ID, op.Izin, op.Metode)
 		}
 		if op.Metode == "DELETE" && op.Izin != IzinPenuh {
