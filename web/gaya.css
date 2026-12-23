@@ -289,6 +289,7 @@ dialog::backdrop { background: rgb(8 20 36 / .48); }
 .tanya { width: min(440px, calc(100vw - 2rem)); margin: auto; border-radius: 14px; padding: 1.25rem; }
 .tanya[open] { display: grid; gap: .875rem; animation: muncul .16s ease-out; }
 @keyframes muncul { from { transform: scale(.97); opacity: 0; } }
+.log-rilis { max-height: 15rem; overflow-y: auto; overscroll-behavior: contain; }
 .tanya .aksi { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
 .deret { display: flex; flex-wrap: wrap; gap: .5rem; }
 .rinci { display: grid; grid-template-columns: minmax(96px, auto) minmax(0, 1fr); gap: .5rem 1rem; margin-top: 1.25rem; }

@@ -357,6 +357,35 @@ function lembarKeamanan(tutup) {
 
 const jeda = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
+// logRilis menampilkan perubahan menuju v.log_versi. Kalau GitHub tidak memberinya, cukup tautan ke halaman rilis.
+const logRilis = (v, judul) => {
+  const tautan = h('a', { href: v.halaman, target: '_blank', rel: 'noopener' }, 'halaman rilis di GitHub');
+  if (!v.log?.length) return v.ada && h('p.kecil.redup', null, 'Daftar perubahannya ada di ', tautan, '.');
+  return h('div.ruang', null, h('span.label', null, judul),
+    h('ul.daftar.kotak.log-rilis', { tabindex: '0', 'aria-label': judul }, v.log.map((x) => h('li', null, h('div.utama-baris', null, h('span', null, x.isi)), h('div.ukur', null, waktu(x.waktu))))),
+    v.log_sisa && h('p.kecil.redup', null, 'Perubahan yang lebih lama ada di ', tautan, '.'));
+};
+
+// pasangVersi meminta pembaruan, lalu menunggu panel mati dan menyala lagi sambil melapor di el.
+// Alamat /sehat ditanya langsung, supaya tidak muncul pesan sambungan putus.
+async function pasangVersi(v, el, ulang) {
+  const r = await minta('POST', 'panel/perbarui');
+  if (info.demo) return void kabar('selesai', r.pesan);
+  const ket = h('p', { role: 'status' }, 'Mengunduh dan memasang versi baru. Halaman ini dimuat ulang sendiri kalau sudah selesai.');
+  el.replaceChildren(h('div.kemajuan', null, ikon('ulang'), ket));
+  for (let mati = false, i = 0; i < 150 && el.isConnected; i++) {
+    await jeda(2000);
+    const ok = await fetch('/sehat', { cache: 'no-store' }).then((x) => x.ok, () => false);
+    if (!ok) { mati = true; ket.textContent = 'Panel sedang dimulai ulang.'; continue; }
+    const kini = await fetch('/api/v1/panel/versi', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : {}), () => ({}));
+    if (!el.isConnected) return;
+    if (mati || (kini.versi && kini.versi !== v.versi)) return location.reload();
+    if (kini.terakhir && !kini.terakhir.berhasil && kini.terakhir.waktu !== v.terakhir?.waktu) { await ulang?.(); throw new Error(kini.terakhir.pesan); }
+  }
+  if (el.isConnected) el.replaceChildren(kotakGalat('Panel belum selesai diperbarui. Muat ulang halaman ini beberapa saat lagi.', () => location.reload()));
+}
+const akibatPasang = 'Panel tidak bisa dibuka sekitar 10 detik. Aplikasi, database, dan alamat publik tetap berjalan.';
+
 // kartuVersi mengurus dirinya sendiri, karena halaman Pengaturan tidak digambar ulang.
 export function kartuVersi() {
   const el = h('div.kotak.isi-kotak.isian', null, memuat());
@@ -368,29 +397,45 @@ export function kartuVersi() {
       h('div', null, h('strong', null, v.ada ? `Versi ${v.terbaru} sudah tersedia` : `AzzuraPanel ${v.versi}`), h('p.redup', null, v.ada ? `Yang terpasang ${v.versi}.` : v.terbaru ? 'Ini versi terbaru.' : 'Belum pernah dicek.', new Date(v.dicek || 0).getFullYear() > 2000 && [' Dicek ', waktu(v.dicek), '.']),
         t && h('p.kecil.redup', null, 'Pembaruan terakhir ', waktu(t.waktu), ': ', t.berhasil ? `dari ${t.dari} ke ${t.ke}.` : `gagal. ${t.pesan}`)),
       v.galat && catatan(v.galat, null, 'awas'),
+      logRilis(v, v.ada ? `Yang baru di versi ${v.log_versi}` : 'Yang berubah di versi ini'),
       barisSaklar('Perbarui sendiri', 'Versi baru dicek sekali sehari dan langsung dipasang. Aplikasi dan database tidak ikut berhenti.', v.otomatis, (e) => kerjakan(e.currentTarget, async () => { await minta('PUT', 'panel/perbarui', { otomatis: !v.otomatis }); await gambar(); })),
       h('div.deret', null, v.ada && tombol('Perbarui sekarang', (e) => kerjakan(e.currentTarget, () => pasang(v)), { ikon: 'unduh', jenis: 'utama' }), tombol('Cek sekarang', (e) => kerjakan(e.currentTarget, () => gambar(true)), { ikon: 'ulang' })),
     ].filter(Boolean));
   };
-  // pasang menunggu panel mati lalu menyala lagi. Alamat /sehat ditanya langsung, supaya tidak muncul pesan sambungan putus.
   const pasang = async (v) => {
-    if (!(await tanya({ judul: `Perbarui ke versi ${v.terbaru}?`, isi: 'Panel tidak bisa dibuka sekitar 10 detik. Aplikasi, database, dan alamat publik tetap berjalan.', ya: 'Perbarui' }))) return;
-    await minta('POST', 'panel/perbarui');
-    const ket = h('p', { role: 'status' }, 'Mengunduh dan memasang versi baru. Halaman ini dimuat ulang sendiri kalau sudah selesai.');
-    el.replaceChildren(h('div.kemajuan', null, ikon('ulang'), ket));
-    for (let mati = false, i = 0; i < 150 && el.isConnected; i++) {
-      await jeda(2000);
-      const ok = await fetch('/sehat', { cache: 'no-store' }).then((r) => r.ok, () => false);
-      if (!ok) { mati = true; ket.textContent = 'Panel sedang dimulai ulang.'; continue; }
-      const kini = await fetch('/api/v1/panel/versi', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {}), () => ({}));
-      if (!el.isConnected) return;
-      if (mati || (kini.versi && kini.versi !== v.versi)) return location.reload();
-      if (kini.terakhir && !kini.terakhir.berhasil && kini.terakhir.waktu !== v.terakhir?.waktu) { await gambar(); throw new Error(kini.terakhir.pesan); }
-    }
-    if (el.isConnected) el.replaceChildren(kotakGalat('Panel belum selesai diperbarui. Muat ulang halaman ini beberapa saat lagi.', () => location.reload()));
+    if (await tanya({ judul: `Perbarui ke versi ${v.terbaru}?`, isi: akibatPasang, ya: 'Perbarui' })) await pasangVersi(v, el, gambar);
   };
   gambar();
   return el;
+}
+
+// Yang sudah ditunjukkan diingat per browser. Kalau penyimpanannya tidak ada, cukup sampai halaman ditutup.
+const sementara = new Map();
+const ingat = (k) => { try { return localStorage.getItem(k) || ''; } catch { return sementara.get(k) || ''; } };
+const tandai = (k, v) => { try { localStorage.setItem(k, v); } catch { sementara.set(k, v); } };
+let menawarkan = false;
+
+// tawarkanPembaruan dipanggil sekali sesudah masuk: jendela berisi versi baru dan log perubahannya, sekali untuk tiap
+// versi. Sesudah panel diperbarui (juga oleh pembaruan otomatis), perubahannya ditunjukkan sekali.
+export async function tawarkanPembaruan() {
+  const baru = info.pembaruan, dilihat = ingat('versi-dilihat');
+  const tawar = baru && info.izin === 'penuh' && ingat('versi-ditawarkan') !== baru, usai = !baru && dilihat && dilihat !== info.versi;
+  if (!baru) tandai('versi-dilihat', info.versi);
+  if (menawarkan || (!tawar && !usai)) return;
+  menawarkan = true;
+  try {
+    const v = await minta('GET', 'panel/versi');
+    if (usai) {
+      if (v.log_versi === v.versi && v.log.length) lembar(`AzzuraPanel sudah versi ${v.versi}`).isi(logRilis(v, 'Yang berubah di versi ini'));
+      return;
+    }
+    if (!v.ada || document.querySelector('dialog[open]')) return; // jangan menimpa yang sedang dikerjakan: ditawarkan lagi lain kali
+    const mau = await tanya({ judul: `AzzuraPanel ${v.terbaru} sudah tersedia`, isi: `Yang terpasang versi ${v.versi}. ${v.otomatis ? 'Versi baru dipasang sendiri sekitar pukul 4 pagi, atau bisa dipasang sekarang. ' : ''}${akibatPasang}`, tambahan: logRilis(v, 'Yang baru'), ya: 'Perbarui sekarang', tidak: 'Nanti' });
+    tandai('versi-ditawarkan', v.terbaru);
+    if (!mau) return;
+    const L = lembar(`Memperbarui ke versi ${v.terbaru}`, { keras: true });
+    await kerjakan(null, () => pasangVersi(v, L.badan).finally(() => info.demo && L.tutup()));
+  } catch { /* hanya pemberitahuan: halaman Pengaturan tetap menunjukkannya */ } finally { menawarkan = false; }
 }
 
 export const halamanPlugin = { plugin, katalog };

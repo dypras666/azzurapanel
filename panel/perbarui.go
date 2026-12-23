@@ -30,6 +30,12 @@ import (
 // proyeknya diambil alih, karena berkas dan SHA-256-nya bisa diganti bersamaan.
 const sumberRilis = "https://github.com/dypras666/azzurapanel/releases/latest/download/"
 
+// Log perubahan dibaca dari daftar commit di antara dua tag rilis, lewat API GitHub tanpa token.
+const (
+	apiRilis     = "https://api.github.com/repos/dypras666/azzurapanel"
+	halamanRilis = "https://github.com/dypras666/azzurapanel/releases"
+)
+
 const (
 	berkasHasilPembaruan = "pembaruan.json"     // ditulis perbaruiRoot
 	berkasCekPembaruan   = "pembaruan-cek.json" // ditulis panel
@@ -41,6 +47,8 @@ const (
 	batasBerkasRilis     = 200                  // jumlah berkas dan folder di dalam arsip
 	jedaAwalPembaruan    = 10 * time.Minute     // sesudah panel menyala
 	jarakCekPembaruan    = 12 * time.Hour       // jarak terdekat dua pemeriksaan otomatis
+	batasLogRilis        = 40                   // commit terbanyak yang dicatat untuk satu pembaruan
+	batasJawabanLog      = 1 << 20              // 40 commit sekitar 200 KB
 )
 
 var polaVersiPanel = regexp.MustCompile(`^\d{1,5}\.\d{1,5}\.\d{1,5}$`)
@@ -113,6 +121,92 @@ func versiRilis(ctx context.Context) (string, error) {
 	return s, nil
 }
 
+// alamatAPIRilis kosong kalau rilis diambil dari cermin yang tidak menyediakan API. AZZURA_API_RILIS dipakai untuk uji.
+func alamatAPIRilis() string {
+	if a := os.Getenv("AZZURA_API_RILIS"); a != "" {
+		return strings.TrimRight(a, "/")
+	}
+	if os.Getenv("AZZURA_RILIS") != "" {
+		return ""
+	}
+	return apiRilis
+}
+
+func tanyaAPIRilis(ctx context.Context, jalur, terima string, maks int64) ([]byte, error) {
+	a := alamatAPIRilis()
+	if a == "" {
+		return nil, errors.New("cermin rilis tidak menyediakan log perubahan")
+	}
+	r, err := http.NewRequestWithContext(ctx, "GET", a+jalur, nil)
+	if err != nil {
+		return nil, errors.New("alamat di AZZURA_API_RILIS tidak sah")
+	}
+	r.Header.Set("Accept", terima)
+	r.Header.Set("User-Agent", "azzurapanel/"+Versi)
+	resp, err := klienRilis.Do(r)
+	if err != nil {
+		return nil, galat(502, "%s tidak bisa dihubungi", r.URL.Host)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, galat(502, "%s menjawab kode %d", r.URL.Host, resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maks+1))
+	if err != nil || int64(len(b)) > maks {
+		return nil, galat(502, "jawaban %s terputus atau terlalu besar", r.URL.Host)
+	}
+	return b, nil
+}
+
+// barisLog adalah satu perubahan (judul satu commit) di antara dua versi.
+type barisLog struct {
+	Waktu time.Time `json:"waktu"`
+	Isi   string    `json:"isi"`
+}
+
+var polaCommit = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
+
+// logRilis memberi perubahan sesudah tag v<dari> sampai tag v<ke>, yang terbaru di atas. sisa: masih ada yang lebih
+// lama daripada batasLogRilis. Dua permintaan kecil: commit milik tag lama, lalu daftar commit menuju tag baru.
+func logRilis(ctx context.Context, dari, ke string) (l []barisLog, sisa bool, err error) {
+	ctx, batal := context.WithTimeout(ctx, 20*time.Second)
+	defer batal()
+	b, err := tanyaAPIRilis(ctx, "/commits/v"+dari, "application/vnd.github.sha", 128)
+	if err != nil {
+		return nil, false, err
+	}
+	awal := strings.TrimSpace(string(b))
+	if !polaCommit.MatchString(awal) {
+		return nil, false, galat(502, "tag v%s tidak dikenali GitHub", dari)
+	}
+	b, err = tanyaAPIRilis(ctx, fmt.Sprintf("/commits?sha=v%s&per_page=%d", ke, batasLogRilis), "application/vnd.github+json", batasJawabanLog)
+	if err != nil {
+		return nil, false, err
+	}
+	var daftar []struct {
+		SHA    string `json:"sha"`
+		Commit struct {
+			Message   string `json:"message"`
+			Committer struct {
+				Date time.Time `json:"date"`
+			} `json:"committer"`
+		} `json:"commit"`
+	}
+	if json.Unmarshal(b, &daftar) != nil {
+		return nil, false, galat(502, "daftar perubahan dari GitHub tidak bisa dibaca")
+	}
+	for _, c := range daftar {
+		if c.SHA == awal {
+			return l, false, nil
+		}
+		judul, _, _ := strings.Cut(c.Commit.Message, "\n")
+		if judul = strings.TrimSpace(judul); judul != "" {
+			l = append(l, barisLog{Waktu: c.Commit.Committer.Date, Isi: potong(judul, 160)})
+		}
+	}
+	return l, true, nil
+}
+
 // ---- sisi panel ----
 
 // keadaanPembaruan adalah ingatan panel tentang pembaruan dirinya selama berjalan (field Panel.pembaruan).
@@ -132,6 +226,11 @@ type catatanCek struct {
 	Harian  time.Time `json:"harian"` // pemeriksaan otomatis terakhir
 	Terbaru string    `json:"terbaru,omitempty"`
 	Galat   string    `json:"galat,omitempty"`
+	// Log perubahan dari LogDari ke LogKe. Tetap disimpan sesudah LogKe terpasang, supaya masih bisa dibaca.
+	Log     []barisLog `json:"log,omitempty"`
+	LogDari string     `json:"log_dari,omitempty"`
+	LogKe   string     `json:"log_ke,omitempty"`
+	LogSisa bool       `json:"log_sisa,omitempty"`
 }
 
 // hasilPembaruan adalah isi pembaruan.json: percobaan memperbarui yang terakhir.
@@ -195,7 +294,18 @@ func (k *keadaanPembaruan) saatnya(kini time.Time) bool {
 func (p *Panel) periksaRilis(ctx context.Context, kini time.Time, harian bool) error {
 	v, err := versiRilis(ctx)
 	k := p.ingatanPembaruan()
+	perluLog := err == nil && bandingVersi(v, Versi) > 0 && (k.catatan.LogDari != Versi || k.catatan.LogKe != v)
+	k.mu.Unlock()
+	var log []barisLog
+	var sisa bool
+	if perluLog { // kegagalannya tidak menggagalkan pemeriksaan: halaman cukup menautkan ke GitHub
+		log, sisa, perluLog = logAtau(logRilis(ctx, Versi, v))
+	}
+	k = p.ingatanPembaruan()
 	defer k.mu.Unlock()
+	if perluLog {
+		k.catatan.Log, k.catatan.LogDari, k.catatan.LogKe, k.catatan.LogSisa = log, Versi, v, sisa
+	}
 	k.catatan.Dicek, k.catatan.Galat = kini.Round(0), ""
 	if harian {
 		k.catatan.Harian = k.catatan.Dicek
@@ -208,6 +318,8 @@ func (p *Panel) periksaRilis(ctx context.Context, kini time.Time, harian bool) e
 	b, _ := json.Marshal(k.catatan)
 	return errorPertama(err, tulisUtuh(filepath.Join(p.folder, berkasCekPembaruan), b))
 }
+
+func logAtau(l []barisLog, sisa bool, err error) ([]barisLog, bool, bool) { return l, sisa, err == nil }
 
 // pembaruanBaru memberi versi baru yang sudah diketahui tersedia, atau "". Tidak pernah menghubungi jaringan.
 func (p *Panel) pembaruanBaru() string {
@@ -290,7 +402,7 @@ func (p *Panel) opsPembaruan() []*Operasi {
 	return []*Operasi{
 		{ID: "panel_versi", Judul: "Versi panel", Metode: "GET", Jalur: "/panel/versi", Izin: IzinBaca,
 			Param: []Param{{Nama: "cek", Jenis: "boolean", Ket: "Tanyakan sekarang ke GitHub, jangan memakai hasil pemeriksaan terakhir", Bawaan: false}},
-			Ket:   "Versi AzzuraPanel yang berjalan, versi terbaru yang diketahui, dan hasil pembaruan terakhir. Panel memeriksa sendiri sekali sehari.",
+			Ket:   "Versi AzzuraPanel yang berjalan, versi terbaru yang diketahui, log perubahannya (log, menuju log_versi), dan hasil pembaruan terakhir. Panel memeriksa sendiri sekali sehari.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				if a.B("cek") && !p.demo {
 					_ = p.periksaRilis(ctx, time.Now(), false) // kegagalannya ada di isian galat
@@ -343,13 +455,23 @@ func (p *Panel) keadaanVersi() map[string]any {
 	if p.demo {
 		kini := time.Now()
 		return map[string]any{"versi": Versi, "terbaru": versiContoh(), "ada": true, "otomatis": otomatis, "dicek": kini.Add(-3 * time.Hour), "galat": "",
+			"log_versi": versiContoh(), "log_sisa": false, "halaman": halamanRilis, "log": []barisLog{
+				{kini.Add(-5 * time.Hour), "AzzuraPanel " + versiContoh()},
+				{kini.Add(-6 * time.Hour), "Tampilkan log perubahan sebelum panel diperbarui"},
+				{kini.Add(-26 * time.Hour), "Perbaiki grafik RAM yang kosong sesudah STB dinyalakan ulang"},
+				{kini.Add(-50 * time.Hour), "Percepat daftar container di STB dengan banyak image"}},
 			"terakhir": &hasilPembaruan{Waktu: kini.AddDate(0, 0, -9), Dari: "0.9.0", Ke: Versi, Berhasil: true, Pesan: "AzzuraPanel " + Versi + " terpasang"}}
 	}
 	baru := p.pembaruanBaru()
 	k := p.ingatanPembaruan()
 	c := k.catatan
 	k.mu.Unlock()
-	out := map[string]any{"versi": Versi, "terbaru": c.Terbaru, "ada": baru != "", "otomatis": otomatis, "dicek": nil, "terakhir": bacaHasilPembaruan(p.folder), "galat": c.Galat}
+	out := map[string]any{"versi": Versi, "terbaru": c.Terbaru, "ada": baru != "", "otomatis": otomatis, "dicek": nil, "terakhir": bacaHasilPembaruan(p.folder), "galat": c.Galat,
+		"log": []barisLog{}, "log_versi": "", "log_sisa": false, "halaman": halamanRilis}
+	// Log yang dicatat hanya berguna kalau menuju versi yang ditawarkan, atau menuju versi yang sekarang berjalan.
+	if c.LogKe != "" && (c.LogKe == baru || baru == "" && c.LogKe == Versi) && c.Log != nil {
+		out["log"], out["log_versi"], out["log_sisa"] = c.Log, c.LogKe, c.LogSisa
+	}
 	if !c.Dicek.IsZero() {
 		out["dicek"] = c.Dicek
 	}

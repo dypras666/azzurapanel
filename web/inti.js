@@ -215,7 +215,7 @@ export function lembar(judul, { tutup, keras, jaga } = {}) {
 }
 
 // tanya meminta kepastian. Untuk yang tidak bisa dibatalkan, namanya harus diketik ulang.
-export function tanya({ judul, isi, ya, jenis = 'utama', ketik, tambahan }) {
+export function tanya({ judul, isi, ya, tidak = 'Batal', jenis = 'utama', ketik, tambahan }) {
   return new Promise((jawab) => {
     let hasil = false;
     const kolom = ketik && h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', id: 'ketik-ulang' });
@@ -223,7 +223,7 @@ export function tanya({ judul, isi, ya, jenis = 'utama', ketik, tambahan }) {
     if (kolom) kolom.addEventListener('input', () => { setuju.disabled = kolom.value.trim() !== ketik; });
     const d = buatDialog('tanya', judul, (j, t) => [j, h('p.redup', null, isi), h('form.isian', { onsubmit: (e) => { e.preventDefault(); if (setuju.disabled) return; hasil = true; t(); } },
       tambahan, kolom && h('div.ruang', null, h('label', { for: 'ketik-ulang' }, 'Ketik ', h('code', null, ketik), ' untuk melanjutkan'), kolom),
-      h('div.aksi', null, h('button.tombol', { type: 'button', onclick: t }, 'Batal'), setuju))], () => jawab(hasil));
+      h('div.aksi', null, h('button.tombol', { type: 'button', onclick: t }, tidak), setuju))], () => jawab(hasil));
     (kolom || d.querySelector('.aksi .tombol')).focus();
   });
 }

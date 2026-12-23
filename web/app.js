@@ -4,6 +4,7 @@ import { hidup, kepala, kosong, menuBawah, terpasang } from './bagian.js';
 import { gerbang, halaman, keluar, menuTambahan } from './halaman.js';
 import { info, kotakGalat, memuat, minta, pantauYangJalan } from './inti.js';
 import { panduan } from './panduan.js';
+import { tawarkanPembaruan } from './plugin.js';
 
 const akar = document.getElementById('akar');
 let isi, pita, kini = null, jam, lembarnya = null, giliran = 0, sebelumnya = '', menyiapkan = false;
@@ -124,6 +125,7 @@ async function mulai() {
   susunKerangka();
   pindah();
   pantauYangJalan();
+  tawarkanPembaruan();
 }
 
 addEventListener('hashchange', () => kini && pindah());

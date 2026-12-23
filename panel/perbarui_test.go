@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -528,5 +529,87 @@ func TestMenitSTB(t *testing.T) {
 	}
 	if len(beda) < 40 {
 		t.Errorf("hanya %d menit yang berbeda", len(beda))
+	}
+}
+
+// apiRilisUji meniru dua alamat API GitHub yang dipakai logRilis. AZZURA_API_RILIS diarahkan ke sini.
+func apiRilisUji(t *testing.T, tagLama string, daftar string) *atomic.Int32 {
+	t.Helper()
+	n := &atomic.Int32{}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		n.Add(1)
+		switch {
+		case q.URL.Path == "/api/commits/v"+tagLama && q.Header.Get("Accept") == "application/vnd.github.sha":
+			_, _ = io.WriteString(w, strings.Repeat("a", 40))
+		case q.URL.Path == "/api/commits" && q.URL.Query().Get("sha") == "v"+versiUji:
+			_, _ = io.WriteString(w, daftar)
+		default:
+			http.NotFound(w, q)
+		}
+	}))
+	t.Cleanup(s.Close)
+	t.Setenv("AZZURA_API_RILIS", s.URL+"/api/")
+	return n
+}
+
+func TestLogPembaruan(t *testing.T) {
+	buatRilisUji(t, versiUji)
+	commit := func(sha, pesan string) string {
+		b, _ := json.Marshal(map[string]any{"sha": sha, "commit": map[string]any{"message": pesan, "committer": map[string]any{"date": "2026-12-24T03:00:00Z"}}})
+		return string(b)
+	}
+	lama := strings.Repeat("a", 40)
+	n := apiRilisUji(t, Versi, "["+commit(strings.Repeat("c", 40), "AzzuraPanel "+versiUji)+","+commit(strings.Repeat("b", 40), "Tambah log perubahan\n\nRincian yang tidak ditampilkan")+","+commit(lama, "AzzuraPanel "+Versi)+","+commit(strings.Repeat("d", 40), "Sebelum versi ini")+"]")
+	u, _ := panelPembaruan(t)
+	if v := u.p.keadaanVersi(); len(v["log"].([]barisLog)) != 0 || v["log_versi"] != "" || v["halaman"] != halamanRilis {
+		t.Errorf("sebelum diperiksa: %v", v)
+	}
+	_, isi := u.api("baca", "GET", "/api/v1/panel/versi?cek=true", nil)
+	v := urai(t, isi)
+	l, _ := v["log"].([]any)
+	if len(l) != 2 || v["log_versi"] != versiUji || v["log_sisa"] != false || l[1].(map[string]any)["isi"] != "Tambah log perubahan" || !strings.HasPrefix(l[1].(map[string]any)["waktu"].(string), "2026-12-24T03:00:00") {
+		t.Fatal(isi)
+	}
+	// Log yang sudah dicatat tidak diminta lagi, dan masih ada sesudah panel dimulai ulang.
+	sudah := n.Load()
+	_, _ = u.api("baca", "GET", "/api/v1/panel/versi?cek=true", nil)
+	if n.Load() != sudah || sudah != 2 {
+		t.Errorf("GitHub ditanya %d kali, lalu %d", sudah, n.Load())
+	}
+	p2, err := buatPanel(u.p.folder, u.p.alat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := p2.keadaanVersi(); len(v["log"].([]barisLog)) != 2 {
+		t.Errorf("log terlupa: %v", v)
+	}
+	// Sesudah versi itu terpasang, lognya tetap bisa dibaca sebagai perubahan versi yang berjalan.
+	k := p2.ingatanPembaruan()
+	k.catatan.Terbaru, k.catatan.LogKe = Versi, Versi
+	k.mu.Unlock()
+	if v := p2.keadaanVersi(); v["ada"] != false || v["log_versi"] != Versi || len(v["log"].([]barisLog)) != 2 {
+		t.Errorf("sesudah terpasang: %v", v)
+	}
+}
+
+func TestLogPembaruanGagal(t *testing.T) {
+	buatRilisUji(t, versiUji)
+	// Tag lama tidak ada di daftar: semua dicatat dan ditandai masih ada sisanya.
+	apiRilisUji(t, Versi, `[{"sha":"`+strings.Repeat("b", 40)+`","commit":{"message":"  \n"}},{"sha":"`+strings.Repeat("c", 40)+`","commit":{"message":"`+strings.Repeat("x", 300)+`"}}]`)
+	if l, sisa, err := logRilis(contextUji, Versi, versiUji); err != nil || !sisa || len(l) != 1 || len(l[0].Isi) != 163 {
+		t.Errorf("%v %v %v", l, sisa, err)
+	}
+	// Tag yang tidak dikenal, jawaban rusak, dan cermin tanpa API: pemeriksaan versinya tetap berhasil, hanya tanpa log.
+	if _, _, err := logRilis(contextUji, "0.0.9", versiUji); err == nil {
+		t.Error("tag yang tidak ada diterima")
+	}
+	apiRilisUji(t, Versi, `{"message":"rate limit"}`)
+	u, _ := panelPembaruan(t)
+	for range 2 {
+		_, isi := u.api("baca", "GET", "/api/v1/panel/versi?cek=true", nil)
+		if v := urai(t, isi); v["ada"] != true || v["galat"] != "" || len(v["log"].([]any)) != 0 || v["log_versi"] != "" {
+			t.Error(isi)
+		}
+		t.Setenv("AZZURA_API_RILIS", "")
 	}
 }
