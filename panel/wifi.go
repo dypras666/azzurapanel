@@ -210,6 +210,9 @@ func naskahHostapd(s *isiWifi) string {
 		"rsn_pairwise=CCMP",
 		"wpa_psk=" + s.Kunci,
 		"max_num_sta=" + strconv.Itoa(maksKlienWifi),
+		// Tahap jabat tangan sandi ikut dicatat, supaya sandi yang salah ketik kelihatan di catatan layanan.
+		"logger_stdout=-1",
+		"logger_stdout_level=1",
 		"",
 	}, "\n")
 }
