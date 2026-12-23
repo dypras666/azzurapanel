@@ -356,6 +356,35 @@ func TestTunnelGagal(t *testing.T) {
 	}
 }
 
+// cloudflared yang tidak sempat berjalan tidak boleh dilaporkan sebagai masalah internet.
+func TestGagalJalan(t *testing.T) {
+	t.Parallel()
+	const awal = "2026-12-23T20:07:58+07:00 kotak "
+	for _, u := range []struct{ log, mau string }{
+		{awal + "systemd[1]: Starting azzurapanel-tunnel-cepat.service - Cloudflare Tunnel untuk alamat sementara...\n" +
+			awal + "(udflared)[412]: azzurapanel-tunnel-cepat.service: Failed to set up user namespacing: No such file or directory\n" +
+			awal + "(udflared)[412]: azzurapanel-tunnel-cepat.service: Failed at step USER spawning /opt/azzurapanel/cloudflared/cloudflared: No such file or directory\n" +
+			awal + "systemd[1]: azzurapanel-tunnel-cepat.service: Main process exited, code=exited, status=217/USER\n" +
+			awal + "systemd[1]: azzurapanel-tunnel-cepat.service: Failed with result 'exit-code'.\n" +
+			awal + "systemd[1]: Failed to start azzurapanel-tunnel-cepat.service - Cloudflare Tunnel untuk alamat sementara.\n",
+			"Failed at step USER spawning /opt/azzurapanel/cloudflared/cloudflared: No such file or directory"},
+		{awal + "systemd[1]: Started azzurapanel-tunnel-cepat.service - Cloudflare Tunnel untuk alamat sementara.\n" +
+			awal + "cloudflared[77]: open /run/credentials/azzurapanel-tunnel-cepat.service/cepat.yml: no such file or directory\n" +
+			awal + "systemd[1]: azzurapanel-tunnel-cepat.service: Main process exited, code=exited, status=1/FAILURE\n" +
+			awal + "systemd[1]: azzurapanel-tunnel-cepat.service: Failed with result 'exit-code'.\n",
+			"open /run/credentials/azzurapanel-tunnel-cepat.service/cepat.yml: no such file or directory"},
+		{awal + "cloudflared[77]: 2026-12-23T13:14:06Z INF Requesting new quick Tunnel on trycloudflare.com...\n" +
+			awal + "cloudflared[77]: 2026-12-23T13:14:09Z ERR Unable to establish connection with Cloudflare edge error=\"dial tcp: i/o timeout\"\n" +
+			awal + "systemd[1]: azzurapanel-tunnel-cepat.service: Main process exited, code=exited, status=1/FAILURE\n", ""},
+		{awal + "cloudflared[77]: 2026-12-23T13:14:06Z INF Requesting new quick Tunnel on trycloudflare.com...\n", ""},
+		{"", ""},
+	} {
+		if s := gagalJalan(u.log); s != u.mau {
+			t.Errorf("gagalJalan = %q, mau %q", s, u.mau)
+		}
+	}
+}
+
 func TestTunnelCepat(t *testing.T) {
 	t.Parallel()
 	u := buatUji(t)

@@ -294,10 +294,42 @@ func (p *Panel) tungguTunnel(ctx context.Context, cepat bool) (KeadaanTunnel, er
 		}
 	}
 	l, _ := p.tunnel.Log(ctx, cepat, 40)
+	if s := gagalJalan(l); s != "" && k.Keadaan == "gagal" {
+		return k, galat(502, "cloudflared berhenti sebelum sempat tersambung, jadi ini bukan soal internet. Catatan terakhirnya: %s", s)
+	}
 	return k, galat(502, "cloudflared tidak bisa tersambung ke Cloudflare. Periksa internet STB.%s", alasanTunnel(l))
 }
 
 var jedaTunnel = time.Second // dipendekkan saat uji
+
+// gagalJalan mengambil baris terakhir yang berarti saat cloudflared berhenti tanpa sempat melapor sendiri, misalnya
+// programnya rusak atau kotak pasirnya ditolak kernel. Tanpa ini pemilik disuruh memeriksa internet padahal masalahnya
+// ada di STB. Kosong kalau cloudflared sempat berjalan: alasannya lalu dicari alasanTunnel.
+func gagalJalan(l string) string {
+	b := strings.Split(strings.TrimSpace(l), "\n")
+lagi:
+	for i := len(b) - 1; i >= 0; i-- {
+		_, s, ok := strings.Cut(b[i], "]: ") // "waktu host program[pid]: pesan"
+		if !ok {
+			continue
+		}
+		for _, k := range []string{" INF ", " WRN ", " ERR ", " DBG "} {
+			if strings.Contains(s, k) {
+				return ""
+			}
+		}
+		for _, k := range []string{"Main process exited", "Failed with result", "Failed to start ", "Starting ", "Started ", "Stopped ", "Stopping ", "Scheduled restart job", "Deactivated successfully", "Consumed "} {
+			if strings.Contains(s, k) {
+				continue lagi // catatan systemd yang tidak menyebut sebabnya
+			}
+		}
+		if _, t, ok := strings.Cut(s, ".service: "); ok {
+			s = t
+		}
+		return potong(s, 300)
+	}
+	return ""
+}
 
 func alasanTunnel(l string) string {
 	b := strings.Split(strings.TrimSpace(l), "\n")
