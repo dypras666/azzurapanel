@@ -459,6 +459,10 @@ func (p *Panel) khusus(metode string, ruas []string) func(http.ResponseWriter, *
 		return p.unggah
 	case metode == "POST" && len(ruas) == 3 && ruas[0] == "aplikasi" && ruas[2] == "unggah":
 		return p.unggahApp(ruas[1])
+	case kunci == "GET fm/unduh":
+		return p.unduhFM
+	case kunci == "POST fm/unggah":
+		return p.unggahFM
 	}
 	return nil
 }

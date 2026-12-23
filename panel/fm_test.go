@@ -1,0 +1,137 @@
+package main
+
+import (
+	"bytes"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func TestFM(t *testing.T) {
+	u := buatUji(t)
+	app, data := filepath.Join(u.p.folderApp, "kasir"), filepath.Join(u.p.folderPlugin, "mosquitto")
+	for _, d := range []string{filepath.Join(app, "src"), filepath.Join(app, folderKerja), data} {
+		if err := os.MkdirAll(d, 0o775); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(app, "src", "index.ts"), []byte("console.log(1)\n"), 0o664); err != nil {
+		t.Fatal(err)
+	}
+	luar := filepath.Join(t.TempDir(), "rahasia.txt")
+	if err := os.WriteFile(luar, []byte("jangan terbaca"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	q := func(s string) string { return url.QueryEscape(s) }
+
+	// Tanpa plugin, operasi dan alamat unduhnya tertutup.
+	if r, _ := u.web("GET", "/api/v1/fm", nil); r.StatusCode != 409 {
+		t.Fatalf("fm terbuka tanpa plugin: %d", r.StatusCode)
+	}
+	if r, _ := u.web("GET", "/api/v1/fm/unduh?jalur="+q("aplikasi/kasir/src/index.ts"), nil); r.StatusCode != 409 {
+		t.Fatalf("unduhan terbuka tanpa plugin: %d", r.StatusCode)
+	}
+	if x := u.selesai("POST", "/api/v1/plugin/azzrfilemanager", nil); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+
+	_, isi := u.web("GET", "/api/v1/fm", nil)
+	if !strings.Contains(isi, `"nama":"aplikasi"`) || !strings.Contains(isi, `"nama":"plugin"`) {
+		t.Errorf("daftar akar: %s", isi)
+	}
+	_, isi = u.web("GET", "/api/v1/fm?jalur="+q("aplikasi/kasir"), nil)
+	if !strings.Contains(isi, `"nama":"src"`) {
+		t.Errorf("isi folder aplikasi: %s", isi)
+	}
+	_, isi = u.web("GET", "/api/v1/fm/isi?jalur="+q("aplikasi/kasir/src/index.ts"), nil)
+	if urai(t, isi)["isi"] != "console.log(1)\n" {
+		t.Errorf("baca: %s", isi)
+	}
+
+	// Tulis, buat folder, pindah, salin.
+	for _, x := range []struct {
+		metode, jalur string
+		isi           map[string]any
+		mau           int
+	}{
+		{"PUT", "/api/v1/fm/isi", map[string]any{"jalur": "plugin/mosquitto/setelan/a.conf", "isi": "satu"}, 200},
+		{"POST", "/api/v1/fm/folder", map[string]any{"jalur": "aplikasi/kasir/data/laporan"}, 200},
+		{"POST", "/api/v1/fm/folder", map[string]any{"jalur": "aplikasi/kasir/data/laporan"}, 409},
+		{"POST", "/api/v1/fm/pindah", map[string]any{"dari": "plugin/mosquitto/setelan/a.conf", "ke": "plugin/mosquitto/b.conf"}, 200},
+		{"POST", "/api/v1/fm/salin", map[string]any{"dari": "plugin/mosquitto/b.conf", "ke": "plugin/mosquitto/c.conf"}, 200},
+		{"POST", "/api/v1/fm/salin", map[string]any{"dari": "plugin/mosquitto/b.conf", "ke": "plugin/mosquitto/c.conf"}, 409},
+		{"POST", "/api/v1/fm/salin", map[string]any{"dari": "plugin/mosquitto/setelan", "ke": "plugin/mosquitto/setelan2"}, 400},
+		// Yang tidak boleh: ke luar akar, antarakar, folder aplikasi itu sendiri, dan folder kerja panel.
+		{"PUT", "/api/v1/fm/isi", map[string]any{"jalur": "aplikasi/kasir/../../x", "isi": "x"}, 400},
+		{"PUT", "/api/v1/fm/isi", map[string]any{"jalur": "lain/kasir/x", "isi": "x"}, 400},
+		{"PUT", "/api/v1/fm/isi", map[string]any{"jalur": "aplikasi/baru.txt", "isi": "x"}, 400},
+		{"PUT", "/api/v1/fm/isi", map[string]any{"jalur": "aplikasi/kasir/" + folderKerja + "/x", "isi": "x"}, 400},
+		{"POST", "/api/v1/fm/pindah", map[string]any{"dari": "plugin/mosquitto/b.conf", "ke": "aplikasi/kasir/b.conf"}, 400},
+		{"POST", "/api/v1/fm/pindah", map[string]any{"dari": "aplikasi/kasir/src", "ke": "aplikasi/kasir/src/dalam"}, 400},
+		{"DELETE", "/api/v1/fm", map[string]any{"jalur": "aplikasi/kasir"}, 400},
+		{"DELETE", "/api/v1/fm", map[string]any{"jalur": "plugin/mosquitto/tidak-ada"}, 404},
+	} {
+		if r, isi := u.web(x.metode, x.jalur, x.isi); r.StatusCode != x.mau {
+			t.Errorf("%s %s %v: %d, maunya %d: %s", x.metode, x.jalur, x.isi, r.StatusCode, x.mau, isi)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(data, "c.conf")); string(b) != "satu" {
+		t.Errorf("salinan berisi %q", b)
+	}
+	if l, _ := filepath.Glob(filepath.Join(data, ".fm-*")); len(l) > 0 {
+		t.Errorf("berkas sementara tertinggal: %v", l)
+	}
+
+	// Tautan ke luar akar tidak tampil dan tidak bisa dibaca.
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(luar, filepath.Join(data, "tautan.txt")); err != nil {
+			t.Fatal(err)
+		}
+		_, isi = u.web("GET", "/api/v1/fm?jalur="+q("plugin/mosquitto"), nil)
+		if strings.Contains(isi, "tautan.txt") {
+			t.Errorf("tautan tampil di daftar: %s", isi)
+		}
+		for _, a := range []string{"/api/v1/fm/isi?jalur=", "/api/v1/fm/unduh?jalur="} {
+			if r, isi := u.web("GET", a+q("plugin/mosquitto/tautan.txt"), nil); r.StatusCode == 200 || strings.Contains(isi, "jangan terbaca") {
+				t.Errorf("tautan ke luar akar terbaca lewat %s: %d", a, r.StatusCode)
+			}
+		}
+	}
+
+	// Unggah dan unduh. Token baca tidak boleh mengunduh, dan hanya izin penuh yang boleh menghapus.
+	req, _ := http.NewRequest("POST", u.s.URL+"/api/v1/fm/unggah?jalur="+q("aplikasi/kasir/data/besar.bin"), bytes.NewReader([]byte{0, 1, 2, 3}))
+	req.Header.Set("Authorization", "Bearer "+u.token["kelola"])
+	r, err := http.DefaultClient.Do(req)
+	if err != nil || r.StatusCode != 201 {
+		t.Fatalf("unggah: %v %v", err, r)
+	}
+	r.Body.Close()
+	if r, isi := u.api("kelola", "GET", "/api/v1/fm/unduh?jalur="+q("aplikasi/kasir/data/besar.bin"), nil); r.StatusCode != 200 || isi != "\x00\x01\x02\x03" {
+		t.Errorf("unduh: %d %q", r.StatusCode, isi)
+	}
+	if r, _ := u.api("baca", "GET", "/api/v1/fm/unduh?jalur="+q("aplikasi/kasir/data/besar.bin"), nil); r.StatusCode != 403 {
+		t.Errorf("token baca boleh mengunduh: %d", r.StatusCode)
+	}
+	if r, _ := u.api("baca", "GET", "/api/v1/fm/isi?jalur="+q("aplikasi/kasir/src/index.ts"), nil); r.StatusCode != 403 {
+		t.Errorf("token baca boleh membaca isi berkas: %d", r.StatusCode)
+	}
+	if r, _ := u.api("kelola", "GET", "/api/v1/fm/isi?jalur="+q("aplikasi/kasir/data/besar.bin"), nil); r.StatusCode != 415 {
+		t.Errorf("berkas biner dibuka sebagai teks: %d", r.StatusCode)
+	}
+	if r, _ := u.api("kelola", "DELETE", "/api/v1/fm", map[string]any{"jalur": "aplikasi/kasir/data"}); r.StatusCode != 403 {
+		t.Errorf("token kelola boleh menghapus: %d", r.StatusCode)
+	}
+	if r, isi := u.api("penuh", "DELETE", "/api/v1/fm", map[string]any{"jalur": "aplikasi/kasir/data"}); r.StatusCode != 200 {
+		t.Errorf("hapus: %d %s", r.StatusCode, isi)
+	}
+	if _, err := os.Stat(filepath.Join(app, "data")); !os.IsNotExist(err) {
+		t.Errorf("folder masih ada setelah dihapus: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(app, "src", "index.ts")); err != nil {
+		t.Errorf("berkas lain ikut hilang: %v", err)
+	}
+}

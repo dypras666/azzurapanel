@@ -472,6 +472,31 @@
 			]
 		},
 		{
+			"id": "azzrfilemanager",
+			"nama": "AzzrFileManager",
+			"versi": "1.0.0",
+			"ket": "Pengelola berkas di panel: menjelajah kode aplikasi dan data plugin, menyunting berkas teks, mengunggah, mengunduh, mengganti nama, menyalin, dan menghapus. Tanpa proses tambahan dan tidak memakai RAM selama tidak dibuka.",
+			"kelompok": "alat",
+			"jenis": "halaman",
+			"ukuran_mb": 0,
+			"ram_mb": 0,
+			"halaman": "fm",
+			"info": [
+				{
+					"judul": "Yang bisa dibuka",
+					"isi": "Dua folder: kode aplikasi (/srv/aplikasi) dan data plugin (/srv/plugin). Bagian lain STB sengaja tidak bisa disentuh dari sini."
+				},
+				{
+					"judul": "Batas",
+					"isi": "Berkas teks sampai 512 KB bisa disunting langsung. Unggahan sampai 512 MB per berkas, salinan sampai 64 MB."
+				},
+				{
+					"judul": "Hati-hati",
+					"isi": "Aplikasi tidak dimulai ulang setelah berkasnya diubah. Jangan mengubah data plugin yang sedang berjalan, misalnya berkas database."
+				}
+			]
+		},
+		{
 			"id": "mosquitto",
 			"nama": "Mosquitto",
 			"versi": "1.0.0",
