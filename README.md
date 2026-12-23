@@ -67,9 +67,9 @@ Plugin adalah kemampuan tambahan yang dipasang dari halaman **Plugin** dengan sa
 | Cadangan Otomatis | alat | mengirim cadangan database ke S3 dan yang sejenis (Cloudflare R2, Backblaze B2, MinIO), ke Google Drive dan layanan lain lewat rclone, dan ke Telegram, dengan retensi |
 | Notifikasi Telegram | alat | mengirim pesan saat panel menemukan masalah, misalnya penyimpanan hampir penuh |
 | Uji Kecepatan | alat | mengukur kecepatan internet server |
-| Adminer | container | halaman web untuk melihat dan mengubah isi database |
-| PostgreSQL | container | PostgreSQL 18 dengan setelan untuk RAM kecil |
-| Valkey | container | pengganti Redis untuk cache dan antrean |
+| Adminer | container | Adminer 6.3, halaman web untuk melihat dan mengubah isi database |
+| PostgreSQL | container | PostgreSQL dengan setelan untuk RAM kecil; versinya dipilih saat memasang: 18 (bawaan), 19, 17, atau 16 |
+| Valkey | container | Valkey 9, pengganti Redis untuk cache dan antrean |
 | Mosquitto | container | server MQTT untuk rumah pintar dan IoT (sensor, ESP32, Home Assistant), hemat RAM dan CPU |
 
 Katalognya ada di folder [`plugin/`](plugin) repo ini. Panel mengambil katalog terbaru dari sini dan mencocokkan sha256 tiap skrip sebelum memasangnya.

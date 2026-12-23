@@ -10,6 +10,9 @@
 	"situs": "https://www.adminer.org",
 	"container": {
 		"image": "docker.io/library/adminer:6.3.2-standalone@sha256:9e38317aec122ba839744361d2d05d0ada789a2374973c78692473cb7b3785ae",
+		"versi": [
+			{"nama": "6.3", "image": "docker.io/library/adminer:6.3.2-standalone@sha256:9e38317aec122ba839744361d2d05d0ada789a2374973c78692473cb7b3785ae"}
+		],
 		"port": 8080,
 		"buka": true,
 		"env": {

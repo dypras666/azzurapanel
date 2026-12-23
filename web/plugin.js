@@ -1,6 +1,6 @@
 // Halaman Plugin: bagian panel yang bisa dimatikan, plugin tambahan, dan setelan keamanan.
 import { angka, h, ikon, lama, tombol, ukuran, waktu } from './dom.js';
-import { alamatDB, barisSaklar, coba, en, kepala, kosong, kotakLog, menyala, pilahan, saklar, status } from './bagian.js';
+import { alamatDB, barisSaklar, coba, en, imagePendek, kepala, kosong, kotakLog, menyala, pilahan, saklar, status } from './bagian.js';
 import { ambil, formulir, info, kabar, kenali, kerjakan, kolom, kolomSandi, kotakGalat, lembar, memuat, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
 
 const pilahPlugin = (di) => pilahan('Isi halaman plugin', [['plugin', 'Bagian panel'], ['katalog', 'Plugin']], di);
@@ -74,6 +74,8 @@ const namaKelompok = { cadangan: 'Cadangan', database: 'Database', pemantauan: '
 const kataPemicu = { masalah: 'saat ada masalah baru', cadangan: 'setelah cadangan dibuat', harian: 'tiap hari', jam: 'tiap jam' };
 const biayaPlugin = (x) => `${x.terpasang ? '' : '+'}${mega(x.ukuran_mb)} penyimpanan, ` + (x.jenis === 'alat' ? 'tidak memakai RAM saat diam' : `sekitar ${mega(x.ram_mb)} RAM`);
 const kataKeadaan = { siap: ['jalan', 'Aktif'], jalan: ['jalan', 'Jalan'], mati: ['mati', 'Dimatikan'], hilang: ['gagal', 'Container-nya tidak ada'], gagal: ['gagal', 'Gagal'], berhenti: ['berhenti', 'Berhenti'], dibuat: ['berhenti', 'Belum dinyalakan'], jeda: ['berhenti', 'Dijeda'] };
+// versiProgram menyebut versi program di dalam plugin container: yang terpasang, atau semua yang bisa dipilih saat memasang.
+const versiProgram = (x) => (x.terpasang ? x.versi_program : (x.pilihan_versi || []).map((v) => v.nama).join(', ')) || '';
 const statusPlugin = (x) => (x.aktif && x.butuh.length ? status('awas', 'Menunggu bagian yang mati') : status(...(kataKeadaan[x.keadaan] || ['berhenti', x.keadaan])));
 
 let cari = '';
@@ -90,8 +92,8 @@ function saring(akar) {
   if (sepi) sepi.hidden = ada > 0;
 }
 
-const barisPlugin = (x) => h('li', { kunci: x.id, 'data-cari': `${x.nama} ${x.ket} ${namaKelompok[x.kelompok] || x.kelompok}`.toLowerCase() }, h('div.utama-baris', null, h('a.nama', { href: '#/katalog/' + x.id }, x.nama), h('p.uraian', null, x.ket),
-  h('div.ket', null, x.terpasang && [statusPlugin(x), x.memori > 0 && h('span', null, ukuran(x.memori) + ' RAM'), x.aktif && x.terakhir && !x.terakhir.berhasil && status('gagal', 'Terakhir gagal'), x.ada_pembaruan && status('awas', 'Ada pembaruan')], !x.terpasang && h('span', null, biayaPlugin(x)))),
+const barisPlugin = (x) => h('li', { kunci: x.id, 'data-cari': `${x.nama} ${versiProgram(x)} ${x.ket} ${namaKelompok[x.kelompok] || x.kelompok}`.toLowerCase() }, h('div.utama-baris', null, h('a.nama', { href: '#/katalog/' + x.id }, x.nama), h('p.uraian', null, x.ket),
+  h('div.ket', null, x.terpasang && statusPlugin(x), versiProgram(x) && h('span', null, 'Versi ' + versiProgram(x)), x.terpasang && [x.memori > 0 && h('span', null, ukuran(x.memori) + ' RAM'), x.aktif && x.terakhir && !x.terakhir.berhasil && status('gagal', 'Terakhir gagal'), x.ada_pembaruan && status('awas', 'Ada pembaruan'), x.versi_usang && status('awas', 'Versi tidak diperbarui lagi')], !x.terpasang && h('span', null, biayaPlugin(x)))),
   h('div.kanan', null, x.terpasang ? ikon('kanan') : h('span.tombol.ringkas', { 'aria-hidden': 'true' }, 'Pasang')));
 
 const katalog = {
@@ -161,7 +163,7 @@ function lembarPlugin(id, tutup) {
       if (!x) throw new Error('Plugin ini tidak ada di katalog.');
       const isi = x.terpasang ? await terpasang(x) : await baru(x);
       if (!L.hidup) return;
-      L.judul(x.nama);
+      L.judul(x.terpasang && x.versi_program ? `${x.nama} ${x.versi_program}` : x.nama);
       L.isi(isi.flat(3));
     } catch (e) {
       if (L.hidup && e.status !== 401) L.isi(kotakGalat(e.message, gambar));
@@ -179,12 +181,16 @@ function lembarPlugin(id, tutup) {
   };
 
   const baru = async (x) => {
-    const halangan = await kurang(x), f = isianPlugin(x.setelan);
+    const halangan = await kurang(x), f = isianPlugin(x.setelan), l = x.pilihan_versi || [], image = h('dd', null, imagePendek(x.image || '')), ketVersi = h('span');
+    // Versi program hanya ditanyakan kalau katalognya memberi lebih dari satu. Yang pertama adalah yang disarankan.
+    const versi = l.length > 1 && pilih({ name: 'versi_program' }, l.map((v, i) => [v.nama, i ? v.nama : v.nama + ' (disarankan)']), l[0].nama);
+    const terpilih = () => { const v = l.find((y) => y.nama === versi.value); image.textContent = imagePendek(v.image); ketVersi.textContent = v.ket ? v.ket + '. ' : ''; };
+    if (versi) { versi.addEventListener('change', terpilih); terpilih(); }
     return [
       h('p', null, x.ket),
-      h('dl.rinci', { gaya: { margin: '1rem 0' } }, h('dt', null, 'Kebutuhan'), h('dd', null, biayaPlugin(x), x.jenis === 'alat' && x.ram_mb > 0 && `, sekitar ${mega(x.ram_mb)} selama bekerja`), h('dt', null, 'Versi'), h('dd', null, x.versi), x.image && [h('dt', null, 'Image'), h('dd', null, x.image)], kapanJalan(x), tautanSitus(x)),
-      halangan || tandai(formulir(f.el, async () => {
-        const t = await minta('POST', 'plugin/' + id, { setelan: f.nilai() });
+      h('dl.rinci', { gaya: { margin: '1rem 0' } }, h('dt', null, 'Kebutuhan'), h('dd', null, biayaPlugin(x), x.jenis === 'alat' && x.ram_mb > 0 && `, sekitar ${mega(x.ram_mb)} selama bekerja`), l.length === 1 && [h('dt', null, 'Versi'), h('dd', null, l[0].nama)], h('dt', null, l.length ? 'Versi plugin' : 'Versi'), h('dd', null, x.versi), x.image && [h('dt', null, 'Image'), image], kapanJalan(x), tautanSitus(x)),
+      halangan || tandai(formulir([versi && ruang('Versi', versi, [ketVersi, 'Setelah dipasang, versinya tidak bisa diganti tanpa menghapus plugin ini beserta datanya.']), f.el.childElementCount > 0 && f.el], async () => {
+        const t = await minta('POST', 'plugin/' + id, { setelan: f.nilai(), ...(versi && { versi_program: versi.value }) });
         kotor = false;
         pantau(t);
         L.tutup();
@@ -206,18 +212,20 @@ function lembarPlugin(id, tutup) {
     const pemicu = (p) => (p.startsWith('tombol ') ? `tombol ${x.tombol?.find((b) => 'tombol ' + b.id === p)?.judul || p.slice(7)}` : kataPemicu[p] || p);
     const cara = h('div.kunci-nilai'), isiCara = (l) => cara.replaceChildren(...l.map((i) => h('div', null, h('span.label', null, i.judul), salin(i.isi, 'Salin ' + i.judul))));
     isiCara(r.info);
+    const imageBaru = (x.pilihan_versi || []).find((v) => v.nama === x.versi_program)?.image;
     return [
       h('p.redup', null, x.ket),
       x.aktif && halangan && h('div', { gaya: { 'margin-top': '1rem' } }, halangan),
-      x.ada_pembaruan && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(`Versi ${x.versi} sudah tersedia.`, tombol('Perbarui', (e) => kerja(e.currentTarget, () => minta('POST', 'plugin/' + id, { setelan: {} })), { jenis: 'ringkas utama', ikon: 'unduh' }))),
+      x.versi_usang && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(`${x.versi_program ? 'Versi ' + x.versi_program : 'Versi yang terpasang'} sudah tidak ada di katalog, jadi tidak diperbarui lagi. Untuk pindah versi: cadangkan datanya, hapus plugin ini beserta datanya, lalu pasang lagi.`, null, 'awas')),
+      x.ada_pembaruan && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(imageBaru && imageBaru !== x.image ? `Pembaruan sudah tersedia: ${imagePendek(imageBaru)}.` : `Versi ${x.versi} sudah tersedia.`, tombol('Perbarui', (e) => kerja(e.currentTarget, () => minta('POST', 'plugin/' + id, { setelan: {} })), { jenis: 'ringkas utama', ikon: 'unduh' }))),
       h('div', { gaya: { 'margin-top': '.875rem' } }, barisSaklar('Aktif', x.jenis === 'alat' ? 'Selama dimatikan, plugin ini tidak pernah dijalankan. Setelannya tetap ada.' : 'Selama dimatikan, container-nya tidak ada dan tidak memakai RAM. Datanya tetap ada.', x.aktif, (e) => kerja(e.currentTarget, () => minta('PUT', `plugin/${id}/aktif`, { aktif: !x.aktif })))),
       h('div.deret', { gaya: { 'margin-top': '.875rem' } }, x.buka && x.aktif && x.port > 0 && h('a.tombol.utama', { href: `http://${alamatDB()}:${x.port}`, target: '_blank', rel: 'noopener' }, ikon('luar'), 'Buka'),
         (x.tombol || []).map((b) => tombol(b.judul, (e) => kerja(e.currentTarget, () => minta('POST', `plugin/${id}/jalankan`, { tombol: b.id })), { ikon: 'mulai', disabled: !x.aktif, title: b.ket })),
         tombol('Catatan', () => catatanPlugin(x), { ikon: 'log' }), tombol('Hapus', (e) => hapusPlugin(e, x, r, L, () => { kotor = false; }), { ikon: 'hapus', jenis: 'hapus' })),
       h('dl.rinci', null, h('dt', null, 'Keadaan'), h('dd', null, statusPlugin(x), x.memori > 0 && h('div.kecil.redup', null, ukuran(x.memori) + ' RAM')),
         t && [h('dt', null, 'Terakhir'), h('dd', null, status(t.berhasil ? 'jalan' : 'gagal', t.berhasil ? 'Berhasil' : 'Gagal'), ' ', waktu(t.waktu), t.pemicu && ', ' + pemicu(t.pemicu), t.pesan && h('div.kecil.redup', null, t.pesan))],
-        kapanJalan(x), h('dt', null, 'Versi'), h('dd', null, x.versi_terpasang), h('dt', null, 'Kebutuhan'), h('dd', null, biayaPlugin(x)),
-        x.port > 0 && [h('dt', null, 'Port'), h('dd', null, x.port)], r.db && [h('dt', null, 'Database'), h('dd', null, r.db)], x.image && [h('dt', null, 'Image'), h('dd', null, x.image)], tautanSitus(x)),
+        kapanJalan(x), x.versi_program && [h('dt', null, 'Versi'), h('dd', null, x.versi_program, x.pilihan_versi?.length > 1 && h('div.kecil.redup', null, 'Versi lain hanya bisa dipilih saat memasang.'))], h('dt', null, x.versi_program ? 'Versi plugin' : 'Versi'), h('dd', null, x.versi_terpasang), h('dt', null, 'Kebutuhan'), h('dd', null, biayaPlugin(x)),
+        x.port > 0 && [h('dt', null, 'Port'), h('dd', null, x.port)], r.db && [h('dt', null, 'Database'), h('dd', null, r.db)], x.image && [h('dt', null, 'Image'), h('dd', null, imagePendek(x.image))], tautanSitus(x)),
       r.info.length > 0 && h('section.bagian', null, h('div.judul', null, h('h3', null, 'Cara memakai'), r.info.some((i) => i.isi.includes('••••')) && tombol('Lihat sandi', (e) => { const b = e.currentTarget; return kerjakan(b, async () => { isiCara((await minta('GET', `plugin/${id}/rahasia`)).info); b.remove(); }); }, { ikon: 'mata', jenis: 'ringkas' })), cara),
       setelan && h('section.bagian', null, h('div.judul', null, h('h3', null, 'Setelan')), setelan),
     ];

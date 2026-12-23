@@ -284,6 +284,162 @@ func TestPluginContainer(t *testing.T) {
 	}
 }
 
+// Versi program dipilih saat memasang, tetap dipakai saat plugin diperbarui, dan tidak bisa diganti tanpa memasang ulang.
+func TestVersiPlugin(t *testing.T) {
+	u := buatUji(t)
+	versi := func(nama, tag, sidik string, volume ...string) VersiWadah {
+		return VersiWadah{Nama: nama, Image: "docker.io/library/" + tag + "@sha256:" + strings.Repeat(sidik, 64), Ket: "Versi " + nama, Volume: volume}
+	}
+	wadah := func(id, v string, volume []string, l ...VersiWadah) Manifes {
+		c := &WadahPlugin{Image: "docker.io/library/redis:7-alpine", Port: 5432, Env: map[string]string{"SANDI": "{sandi}"}, Volume: volume, MemoriMB: 96}
+		if len(l) > 0 {
+			c.Image, c.Versi = l[0].Image, l
+		}
+		return Manifes{ID: id, Nama: "Uji " + id, Versi: v, Ket: "Container untuk uji.", Kelompok: "database", Jenis: "container", Container: c}
+	}
+	data := []string{"data:/var/lib/postgresql"}
+	v18, v17 := versi("18", "postgres:18.7-alpine", "a"), versi("17", "postgres:17.12-alpine", "b", "data17:/var/lib/postgresql/data")
+	katalogUji(t, nil, wadah("berversi", "1.0", data, v18, v17), wadah("tunggal", "1.0", nil, versi("6.3", "adminer:6.3.2", "c")), wadah("polos", "1.0", data))
+	lihat := func(id string) map[string]any {
+		t.Helper()
+		_, isi := u.api("baca", "GET", "/api/v1/plugin?segarkan=true", nil)
+		l, _ := urai(t, isi)["plugin"].([]any)
+		for _, x := range l {
+			if m, _ := x.(map[string]any); m["id"] == id {
+				return m
+			}
+		}
+		t.Fatalf("plugin %s tidak ada di daftar: %s", id, isi)
+		return nil
+	}
+	pasang := func(id string, isian map[string]any) {
+		t.Helper()
+		r, isi := u.api("kelola", "POST", "/api/v1/plugin/"+id, isian)
+		if r.StatusCode != 202 {
+			t.Fatalf("pasang %s %v: %d %s", id, isian, r.StatusCode, isi)
+		}
+		if x := u.tungguTugas(isi); x.Galat != "" {
+			t.Fatalf("pasang %s %v: %s", id, isian, x.Galat)
+		}
+	}
+	ditolak := func(id, minta string, status int, kata ...string) {
+		t.Helper()
+		isian := map[string]any{}
+		if minta != "" {
+			isian["versi_program"] = minta
+		}
+		r, isi := u.api("kelola", "POST", "/api/v1/plugin/"+id, isian)
+		if r.StatusCode != status {
+			t.Fatalf("pasang %s versi %q: status %d, mau %d: %s", id, minta, r.StatusCode, status, isi)
+		}
+		for _, k := range kata {
+			if !strings.Contains(isi, k) {
+				t.Errorf("pasang %s versi %q: pesannya tidak menyebut %q: %s", id, minta, k, isi)
+			}
+		}
+	}
+	// terpasang memeriksa catatan plugin dan container yang benar-benar dibuat.
+	terpasang := func(id, nama, image, volume string) {
+		t.Helper()
+		x, err := u.p.bacaPlugin(id)
+		if err != nil || x.VersiProgram != nama || x.Manifes.Container.Image != image || len(x.Manifes.Container.Versi) != 0 {
+			t.Fatalf("catatan %s: mau versi %q dengan image %s: %v %+v", id, nama, image, err, x)
+		}
+		c, err := u.p.wadah.Lihat(contextUji, awalanPlugin+id)
+		if err != nil || c.Image != image || volume != "" && !slices.Contains(c.Volume, FolderPlugin+"/"+id+"/"+volume) || volume == "" && len(c.Volume) != 0 {
+			t.Fatalf("container %s: mau image %s dan volume %q: %v %+v", id, image, volume, err, c)
+		}
+	}
+
+	if l, _ := lihat("berversi")["pilihan_versi"].([]any); len(l) != 2 || l[0].(map[string]any)["nama"] != "18" || l[1].(map[string]any)["image"] != v17.Image || l[1].(map[string]any)["volume"] != nil {
+		t.Fatalf("pilihan versi di daftar: %v", l)
+	}
+	ditolak("berversi", "15", 400, "18, 17")
+	ditolak("berversi", "17 atau 18", 400, "pilihan_versi")
+	ditolak("polos", "18", 400, "tidak punya pilihan versi")
+	if _, err := u.p.bacaPlugin("berversi"); err == nil {
+		t.Fatal("pilihan yang ditolak tetap memasang plugin")
+	}
+
+	pasang("berversi", map[string]any{"versi_program": "17"})
+	terpasang("berversi", "17", v17.Image, "data17:/var/lib/postgresql/data")
+	if m := lihat("berversi"); m["versi_program"] != "17" || m["image"] != v17.Image || m["ada_pembaruan"] != false || m["versi_usang"] != nil {
+		t.Errorf("daftar setelah dipasang: %v", m)
+	}
+	ditolak("berversi", "18", 409, "versi 17", "cadangkan", "hapus plugin ini beserta datanya", "pasang lagi")
+	terpasang("berversi", "17", v17.Image, "data17:/var/lib/postgresql/data")
+	pasang("berversi", map[string]any{"versi_program": "17"}) // versi yang sama boleh disebut lagi
+
+	// Katalog membawa image baru untuk kedua versi. Yang terpasang tetap di versi 17.
+	v18b, v17b := versi("18", "postgres:18.8-alpine", "d"), versi("17", "postgres:17.13-alpine", "e", "data17:/var/lib/postgresql/data")
+	katalogUji(t, nil, wadah("berversi", "1.1", data, v18b, v17b), wadah("tunggal", "1.0", nil, versi("6.3", "adminer:6.3.2", "c")))
+	if m := lihat("berversi"); m["ada_pembaruan"] != true || m["versi_program"] != "17" || m["image"] != v17.Image {
+		t.Errorf("daftar sebelum diperbarui: %v", m)
+	}
+	pasang("berversi", nil)
+	terpasang("berversi", "17", v17b.Image, "data17:/var/lib/postgresql/data")
+
+	// Plugin yang dipasang panel 1.0.0 belum mencatat versinya: dikenali dari tag image-nya.
+	x, _ := u.p.bacaPlugin("berversi")
+	x.VersiProgram, x.Manifes.Versi = "", "1.0"
+	if err := u.p.simpanPlugin(x); err != nil {
+		t.Fatal(err)
+	}
+	if m := lihat("berversi"); m["versi_program"] != "17" || m["ada_pembaruan"] != true {
+		t.Errorf("daftar untuk catatan lama: %v", m)
+	}
+	ditolak("berversi", "18", 409, "versi 17")
+	pasang("berversi", nil)
+	terpasang("berversi", "17", v17b.Image, "data17:/var/lib/postgresql/data")
+
+	// Versi 17 dicabut dari katalog: plugin yang menyimpan data tidak dipindahkan diam-diam ke versi lain.
+	// Plugin tanpa data mengikuti saja pilihan yang baru.
+	pasang("tunggal", nil)
+	terpasang("tunggal", "6.3", versi("6.3", "adminer:6.3.2", "c").Image, "")
+	v64 := versi("6.4", "adminer:6.4.0", "f")
+	katalogUji(t, nil, wadah("berversi", "1.2", data, v18b), wadah("tunggal", "1.1", nil, v64))
+	if m := lihat("berversi"); m["versi_usang"] != true || m["ada_pembaruan"] != false || m["versi_program"] != "17" {
+		t.Errorf("daftar setelah versinya dicabut: %v", m)
+	}
+	ditolak("berversi", "", 409, "versi 17", "sudah tidak ada di katalog", "hapus plugin ini beserta datanya")
+	terpasang("berversi", "17", v17b.Image, "data17:/var/lib/postgresql/data")
+	if m := lihat("tunggal"); m["ada_pembaruan"] != true || m["versi_usang"] != nil {
+		t.Errorf("daftar plugin tanpa data: %v", m)
+	}
+	pasang("tunggal", nil)
+	terpasang("tunggal", "6.4", v64.Image, "")
+
+	// Jalan yang disarankan pesannya: hapus beserta datanya, lalu pasang lagi dengan versi lain.
+	r, isi := u.api("penuh", "DELETE", "/api/v1/plugin/berversi?hapus_data=true", nil)
+	if x := u.tungguTugas(isi); r.StatusCode != 202 || x.Galat != "" {
+		t.Fatalf("hapus: %d %s", r.StatusCode, isi)
+	}
+	pasang("berversi", nil)
+	terpasang("berversi", "18", v18b.Image, "data:/var/lib/postgresql")
+}
+
+func TestVersiCocok(t *testing.T) {
+	t.Parallel()
+	sidik := "@sha256:" + strings.Repeat("a", 64)
+	for _, x := range []struct {
+		image, nama string
+		mau         bool
+	}{
+		{"docker.io/library/postgres:17.12-alpine3.25" + sidik, "17", true},
+		{"docker.io/library/postgres:17.12-alpine3.25" + sidik, "17.12", true},
+		{"docker.io/library/postgres:17.12-alpine3.25" + sidik, "1", false},
+		{"docker.io/library/postgres:17.12-alpine3.25" + sidik, "17.1", false},
+		{"docker.io/library/postgres:17" + sidik, "17", true},
+		{"docker.io/valkey/valkey:9.2.2-alpine", "9", true},
+		{"reg.rumah.net:5000/a/b" + sidik, "5000", false},
+		{"docker.io/library/postgres:17" + sidik, "", false},
+	} {
+		if versiCocok(x.image, x.nama) != x.mau {
+			t.Errorf("versiCocok(%s, %q) seharusnya %v", x.image, x.nama, x.mau)
+		}
+	}
+}
+
 func TestManifesDitolak(t *testing.T) {
 	u := buatUji(t)
 	baik := func() Manifes {
@@ -291,6 +447,13 @@ func TestManifesDitolak(t *testing.T) {
 	}
 	if m := baik(); u.p.periksaManifes(&m) != nil {
 		t.Fatal("manifes yang benar ditolak")
+	}
+	sidik := "@sha256:" + strings.Repeat("a", 64)
+	v7, v6 := VersiWadah{Nama: "7", Image: "docker.io/library/redis:7.4-alpine" + sidik}, VersiWadah{Nama: "6", Image: "docker.io/library/redis:6.2-alpine" + sidik, Ket: "Seri lama", Volume: []string{"data6:/data"}}
+	versi := func(m *Manifes, v ...VersiWadah) { m.Container.Image, m.Container.Versi = v[0].Image, v }
+	v6lain := func(ubah func(*VersiWadah)) VersiWadah { v := v6; ubah(&v); return v }
+	if m := baik(); func() bool { versi(&m, v7, v6); return u.p.periksaManifes(&m) != nil }() {
+		t.Fatal("manifes dengan pilihan versi yang benar ditolak")
 	}
 	for nama, ubah := range map[string]func(*Manifes){
 		"id aneh":                func(m *Manifes) { m.ID = "../x" },
@@ -306,6 +469,29 @@ func TestManifesDitolak(t *testing.T) {
 		},
 		"alat minta operasi tak ada": func(m *Manifes) {
 			m.Jenis, m.Container, m.Berkas, m.Operasi = "alat", nil, &BerkasPlugin{SHA256: strings.Repeat("a", 64), Ukuran: 10}, []string{"tidak_ada"}
+		},
+		"versi tanpa sidik": func(m *Manifes) {
+			versi(m, v7, v6lain(func(v *VersiWadah) { v.Image = "docker.io/library/redis:6.2-alpine" }))
+		},
+		"versi bernama sama":         func(m *Manifes) { versi(m, v7, v6, v6) },
+		"versi pertama bukan bawaan": func(m *Manifes) { versi(m, v7, v6); m.Container.Image = v6.Image },
+		"versi pertama ubah resep":   func(m *Manifes) { versi(m, VersiWadah{Nama: "7", Image: v7.Image, Volume: []string{"lain:/data"}}, v6) },
+		"tag beda dari nama versi":   func(m *Manifes) { versi(m, v7, v6lain(func(v *VersiWadah) { v.Nama = "5" })) },
+		"nama versi aneh":            func(m *Manifes) { versi(m, v7, v6lain(func(v *VersiWadah) { v.Nama = "6 lama" })) },
+		"keterangan versi panjang":   func(m *Manifes) { versi(m, v7, v6lain(func(v *VersiWadah) { v.Ket = strings.Repeat("x", 121) })) },
+		"volume versi keluar folder": func(m *Manifes) {
+			versi(m, v7, v6lain(func(v *VersiWadah) { v.Volume = []string{"data:/data/../../etc"} }))
+		},
+		"volume versi kosong": func(m *Manifes) { versi(m, v7, v6lain(func(v *VersiWadah) { v.Volume = []string{} })) },
+		"isian versi tak dikenal": func(m *Manifes) {
+			versi(m, v7, v6lain(func(v *VersiWadah) { v.Env = map[string]string{"A": "{rahasia_panel}"} }))
+		},
+		"versi terlalu banyak": func(m *Manifes) {
+			l := []VersiWadah{v7}
+			for i := range 8 {
+				l = append(l, VersiWadah{Nama: "6." + string(rune('0'+i)), Image: "docker.io/library/redis:6." + string(rune('0'+i)) + "-alpine" + sidik})
+			}
+			versi(m, l...)
 		},
 		"skrip terlalu besar": func(m *Manifes) {
 			m.Jenis, m.Container, m.Berkas = "alat", nil, &BerkasPlugin{SHA256: strings.Repeat("a", 64), Ukuran: maksSkrip + 1}

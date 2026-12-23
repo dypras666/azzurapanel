@@ -15,6 +15,9 @@
 	],
 	"container": {
 		"image": "docker.io/valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c",
+		"versi": [
+			{"nama": "9", "image": "docker.io/valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c"}
+		],
 		"port": 6379,
 		"env": {
 			"SANDI": "{sandi}",

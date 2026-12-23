@@ -43,6 +43,7 @@ var (
 	polaIDPlugin    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
 	polaNamaSetelan = regexp.MustCompile(`^[a-z][a-z0-9_]{0,30}$`)
 	polaVersiPlugin = regexp.MustCompile(`^\d{1,4}(?:\.\d{1,4}){0,3}$`)
+	polaNamaVersi   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$`)
 	polaVolPlugin   = regexp.MustCompile(`^([a-z][a-z0-9_-]{0,30}):(/[A-Za-z0-9/_.-]{1,200})$`)
 	polaIsian       = regexp.MustCompile(`\{([a-z_.]+)\}`)
 	polaHash        = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -82,8 +83,26 @@ type BerkasPlugin struct {
 	Ukuran int    `json:"ukuran"`
 }
 
-type WadahPlugin struct {
+// VersiWadah adalah satu pilihan versi program di dalam plugin container, misalnya PostgreSQL 17.
+// Env, volume, dan perintah hanya diisi kalau versi itu butuh yang berbeda dari resep bawaannya.
+// Versi yang datanya tidak terbaca versi lain diberi folder volume sendiri: image PostgreSQL, misalnya,
+// menolak menyala kalau foldernya berisi data versi lain yang tertinggal dari pemasangan sebelumnya.
+type VersiWadah struct {
+	// Nama adalah awalan tag image-nya, misalnya 17 untuk postgres:17.12-alpine. Plugin yang terpasang hanya
+	// diperbarui ke pilihan bernama sama, jadi namanya dipilih sebatas data lama masih terbaca image yang baru.
+	Nama     string            `json:"nama"`
 	Image    string            `json:"image"`
+	Ket      string            `json:"ket,omitempty"`
+	Env      map[string]string `json:"env,omitempty"`
+	Volume   []string          `json:"volume,omitempty"`
+	Perintah []string          `json:"perintah,omitempty"`
+}
+
+type WadahPlugin struct {
+	Image string `json:"image"`
+	// Versi berisi pilihan versi program, yang disarankan di depan. Panel 1.0.0 tidak mengenalnya dan selalu
+	// memasang resep bawaan, jadi pilihan pertama harus sama dengan resep bawaan itu.
+	Versi    []VersiWadah      `json:"versi,omitempty"`
 	Port     int               `json:"port,omitempty"` // port di dalam container yang dibuka ke jaringan rumah
 	Buka     bool              `json:"buka,omitempty"` // port itu berisi halaman web
 	Env      map[string]string `json:"env,omitempty"`
@@ -122,16 +141,17 @@ type Manifes struct {
 
 // PluginTerpasang disimpan satu berkas per plugin di folder data panel.
 type PluginTerpasang struct {
-	Manifes    Manifes           `json:"manifes"`
-	Setelan    map[string]string `json:"setelan"`
-	Aktif      bool              `json:"aktif"`
-	Port       int               `json:"port,omitempty"`
-	Sandi      string            `json:"sandi,omitempty"` // dibuat panel, dipakai manifes sebagai {sandi}
-	DB         string            `json:"db,omitempty"`
-	DBSandi    string            `json:"db_sandi,omitempty"`
-	Dipasang   time.Time         `json:"dipasang"`
-	Diperbarui time.Time         `json:"diperbarui"`
-	Terakhir   *HasilPlugin      `json:"terakhir,omitempty"`
+	Manifes      Manifes           `json:"manifes"` // resep container di dalamnya sudah resep versi yang dipilih
+	Setelan      map[string]string `json:"setelan"`
+	Aktif        bool              `json:"aktif"`
+	Port         int               `json:"port,omitempty"`
+	Sandi        string            `json:"sandi,omitempty"`         // dibuat panel, dipakai manifes sebagai {sandi}
+	VersiProgram string            `json:"versi_program,omitempty"` // nama pilihan versi yang dipasang, tetap sampai plugin dihapus
+	DB           string            `json:"db,omitempty"`
+	DBSandi      string            `json:"db_sandi,omitempty"`
+	Dipasang     time.Time         `json:"dipasang"`
+	Diperbarui   time.Time         `json:"diperbarui"`
+	Terakhir     *HasilPlugin      `json:"terakhir,omitempty"`
 }
 
 type HasilPlugin struct {
@@ -259,22 +279,54 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 		if nama := c.Image[strings.LastIndex(c.Image, "/")+1:]; !polaImage.MatchString(c.Image) || !strings.ContainsAny(nama, ":@") {
 			return salah("image harus ditulis lengkap dengan tag-nya")
 		}
-		if c.Port < 0 || c.Port > 65535 || c.Buka && c.Port == 0 || c.MemoriMB < 16 || c.MemoriMB > 2048 || len(c.Env) > 40 || len(c.Volume) > 6 || len(c.Perintah) > 30 {
+		if c.Port < 0 || c.Port > 65535 || c.Buka && c.Port == 0 || c.MemoriMB < 16 || c.MemoriMB > 2048 || len(c.Versi) > 8 {
 			return salah("port, memori, atau jumlah isinya tidak sah")
 		}
-		for k, v := range c.Env {
-			if !polaEnv.MatchString(k) || len(v) > 2000 || !uji(v) {
-				return salah("variabel %q tidak sah", potong(k, 40))
+		resep := func(r *WadahPlugin) error {
+			if len(r.Env) > 40 || len(r.Volume) > 6 || len(r.Perintah) > 30 {
+				return salah("port, memori, atau jumlah isinya tidak sah")
 			}
-		}
-		for _, v := range c.Volume {
-			if !polaVolPlugin.MatchString(v) || strings.Contains(v, "..") {
-				return salah("volume %q tidak sah", potong(v, 60))
+			for k, v := range r.Env {
+				if !polaEnv.MatchString(k) || len(v) > 2000 || !uji(v) {
+					return salah("variabel %q tidak sah", potong(k, 40))
+				}
 			}
+			for _, v := range r.Volume {
+				if !polaVolPlugin.MatchString(v) || strings.Contains(v, "..") {
+					return salah("volume %q tidak sah", potong(v, 60))
+				}
+			}
+			for _, v := range r.Perintah {
+				if len(v) > 500 || !uji(v) {
+					return salah("perintahnya tidak sah")
+				}
+			}
+			return nil
 		}
-		for _, v := range c.Perintah {
-			if len(v) > 500 || !uji(v) {
-				return salah("perintahnya tidak sah")
+		if err := resep(c); err != nil {
+			return err
+		}
+		versi := map[string]bool{}
+		for i := range c.Versi {
+			v := &c.Versi[i]
+			if !polaNamaVersi.MatchString(v.Nama) || versi[v.Nama] || len(v.Ket) > 120 {
+				return salah("pilihan versi %q tidak sah", potong(v.Nama, 40))
+			}
+			versi[v.Nama] = true
+			// Sidik memastikan yang diunduh persis image yang sudah dicoba. Tag-nya harus cocok dengan nama pilihannya,
+			// supaya versi yang tertulis di panel sama dengan isi image.
+			if !polaImage.MatchString(v.Image) || !strings.Contains(v.Image, "@sha256:") || !versiCocok(v.Image, v.Nama) {
+				return salah("image versi %s harus memakai tag yang diawali %s dan sidik sha256", v.Nama, v.Nama)
+			}
+			if i == 0 && (v.Image != c.Image || v.Env != nil || v.Volume != nil || v.Perintah != nil) {
+				return salah("pilihan versi pertama harus sama dengan resep bawaannya")
+			}
+			// Isian yang ada tetapi kosong hilang saat katalog disusun, lalu versi itu diam-diam memakai resep bawaan.
+			if v.Env != nil && len(v.Env) == 0 || v.Volume != nil && len(v.Volume) == 0 || v.Perintah != nil && len(v.Perintah) == 0 {
+				return salah("env, volume, dan perintah versi %s tidak boleh kosong", v.Nama)
+			}
+			if err := resep(c.resep(v)); err != nil {
+				return err
 			}
 		}
 	default:
@@ -284,6 +336,39 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 }
 
 func (m *Manifes) butuhPanel() bool { return m.Panel != "" && bandingVersi(m.Panel, Versi) > 0 }
+
+func (m *Manifes) pilihanVersi() []VersiWadah {
+	if m.Container == nil {
+		return nil
+	}
+	return m.Container.Versi
+}
+
+// versiCocok menjawab apakah image itu berisi versi bernama n: tag-nya n sendiri, atau n disusul titik atau
+// tanda hubung. Jadi postgres:17.12-alpine cocok dengan 17, tetapi tidak dengan 1.
+func versiCocok(image, n string) bool {
+	image, _, _ = strings.Cut(image, "@")
+	_, tag, _ := strings.Cut(image[strings.LastIndex(image, "/")+1:], ":")
+	sisa, ya := strings.CutPrefix(tag, n)
+	return ya && n != "" && (sisa == "" || strings.ContainsRune(".-_", rune(sisa[0])))
+}
+
+// resep memberi resep container untuk satu pilihan versi: resep bawaan dengan image versi itu, ditambah
+// env, volume, dan perintah yang disebut versi itu sendiri.
+func (c *WadahPlugin) resep(v *VersiWadah) *WadahPlugin {
+	r := *c
+	r.Image, r.Versi = v.Image, nil
+	if v.Env != nil {
+		r.Env = v.Env
+	}
+	if v.Volume != nil {
+		r.Volume = v.Volume
+	}
+	if v.Perintah != nil {
+		r.Perintah = v.Perintah
+	}
+	return &r
+}
 
 // uraiKatalog membuang manifes yang tidak lolos pemeriksaan. Fungsi lapor menerima alasannya.
 func (p *Panel) uraiKatalog(b []byte, lapor func(error)) ([]Manifes, error) {
@@ -644,14 +729,100 @@ func (p *Panel) databasePlugin(ctx context.Context, x *PluginTerpasang) error {
 	return nil
 }
 
-func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, setelan map[string]string, lapor func(string)) (any, error) {
+// versiProgram memberi nama versi program plugin yang terpasang. Plugin yang dipasang sebelum ada pilihan versi
+// belum mencatatnya, jadi dikenali dari tag image-nya di antara pilihan katalog.
+func (x *PluginTerpasang) versiProgram(pilihan []VersiWadah) string {
+	nama := x.VersiProgram
+	if nama != "" || x.Manifes.Container == nil {
+		return nama
+	}
+	for _, v := range pilihan {
+		if len(v.Nama) > len(nama) && versiCocok(x.Manifes.Container.Image, v.Nama) {
+			nama = v.Nama // yang paling panjang: 9.2, bukan 9
+		}
+	}
+	return nama
+}
+
+// berdata menjawab apakah plugin yang terpasang menyimpan data yang belum tentu terbaca versi lain.
+func (x *PluginTerpasang) berdata() bool {
+	return x.DB != "" || x.Manifes.Container != nil && len(x.Manifes.Container.Volume) > 0
+}
+
+const caraPindahVersi = "cadangkan dulu datanya, hapus plugin ini beserta datanya, lalu pasang lagi"
+
+// pilihVersi menentukan versi program yang dipasang: yang diminta, atau pilihan pertama di katalog.
+// Plugin yang sudah terpasang (x) tetap di versinya, dan pembaruan hanya mengganti image untuk versi itu,
+// karena data yang ditulis satu versi belum tentu terbaca versi lain.
+func pilihVersi(m *Manifes, x *PluginTerpasang, minta string) (*VersiWadah, error) {
+	l, kini := m.pilihanVersi(), ""
+	cari := func(n string) *VersiWadah {
+		if i := slices.IndexFunc(l, func(v VersiWadah) bool { return v.Nama == n }); i >= 0 {
+			return &l[i]
+		}
+		return nil
+	}
+	if x != nil {
+		kini = x.versiProgram(l)
+	}
+	if minta != "" && minta != kini {
+		v := cari(minta)
+		switch {
+		case len(l) == 0:
+			return nil, galat(400, "plugin %s tidak punya pilihan versi", m.Nama)
+		case v == nil:
+			ada := make([]string, 0, len(l))
+			for _, y := range l {
+				ada = append(ada, y.Nama)
+			}
+			return nil, galat(400, "plugin %s tidak punya versi %s. Yang tersedia: %s", m.Nama, potong(minta, 20), strings.Join(ada, ", "))
+		case x != nil:
+			sebut := m.Nama + " sudah terpasang"
+			if kini != "" {
+				sebut += " dengan versi " + kini
+			}
+			return nil, galat(409, "%s, dan versinya tidak bisa diganti karena data yang sudah ada belum tentu terbaca versi lain. Untuk pindah ke versi %s: %s dengan versi itu", sebut, minta, caraPindahVersi)
+		}
+		return v, nil
+	}
+	bawaan := func() *VersiWadah {
+		if len(l) > 0 {
+			return &l[0]
+		}
+		return nil
+	}
+	if x == nil {
+		return bawaan(), nil
+	}
+	if v := cari(kini); v != nil || len(l) == 0 && x.VersiProgram == "" {
+		return v, nil
+	}
+	if !x.berdata() { // tidak ada data yang bisa rusak, jadi ikut yang disarankan katalog
+		return bawaan(), nil
+	}
+	sebut := "versi yang terpasang"
+	if kini != "" {
+		sebut = "versi " + kini + " yang terpasang"
+	}
+	return nil, galat(409, "%s sudah tidak ada di katalog, jadi %s tidak diperbarui dan tetap berjalan seperti sekarang. Untuk pindah versi: %s dengan versi yang tersedia", sebut, m.Nama, caraPindahVersi)
+}
+
+func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, minta string, setelan map[string]string, lapor func(string)) (any, error) {
 	kini := time.Now()
 	x, _ := p.bacaPlugin(m.ID)
+	// Diputuskan lagi di sini, saat plugin ini sudah dipegang, supaya dua pemasangan yang hampir bersamaan tidak saling mengganti versi.
+	v, err := pilihVersi(m, x, minta)
+	if err != nil {
+		return nil, err
+	}
 	baru := x == nil
 	if baru {
 		x = &PluginTerpasang{Aktif: true, Dipasang: kini}
 	}
-	x.Manifes, x.Setelan, x.Diperbarui = *m, setelan, kini
+	x.Manifes, x.Setelan, x.Diperbarui, x.VersiProgram = *m, setelan, kini, ""
+	if v != nil {
+		x.Manifes.Container, x.VersiProgram = m.Container.resep(v), v.Nama
+	}
 	data := filepath.Join(p.folderPlugin, m.ID)
 	if err := os.MkdirAll(data, 0o770); err != nil {
 		return nil, err
@@ -730,7 +901,11 @@ func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, setelan map[string
 	if err := p.simpanPlugin(x); err != nil {
 		return nil, err
 	}
-	return map[string]any{"pesan": "Plugin " + m.Nama + " terpasang", "id": m.ID, "port": x.Port}, nil
+	hasil := map[string]any{"pesan": "Plugin " + m.Nama + " terpasang", "id": m.ID, "port": x.Port}
+	if x.VersiProgram != "" {
+		hasil["pesan"], hasil["versi_program"] = "Plugin "+m.Nama+" "+x.VersiProgram+" terpasang", x.VersiProgram
+	}
+	return hasil, nil
 }
 
 func (p *Panel) hapusPlugin(ctx context.Context, x *PluginTerpasang, hapusData bool, lapor func(string)) (any, error) {
@@ -1057,12 +1232,29 @@ func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]C
 	if m.Container != nil {
 		out["image"], out["buka"] = m.Container.Image, m.Container.Buka
 	}
+	if l := m.pilihanVersi(); len(l) > 0 {
+		pilihan := make([]VersiWadah, len(l))
+		for i, v := range l {
+			pilihan[i] = VersiWadah{Nama: v.Nama, Image: v.Image, Ket: v.Ket}
+		}
+		out["pilihan_versi"] = pilihan
+	}
 	if x == nil {
 		return out
 	}
 	// Yang berlaku adalah manifes saat dipasang. Versi di katalog hanya dipakai untuk menawarkan pembaruan.
 	t := &x.Manifes
 	out["versi_terpasang"], out["ada_pembaruan"] = t.Versi, bandingVersi(m.Versi, t.Versi) > 0 && !m.butuhPanel()
+	if t.Container != nil {
+		out["image"] = t.Container.Image
+		if n := x.versiProgram(m.pilihanVersi()); n != "" {
+			out["versi_program"] = n
+		}
+		// Versi program yang sudah dicabut dari katalog tidak mendapat pembaruan lagi, dan pemiliknya perlu tahu.
+		if _, err := pilihVersi(m, x, ""); err != nil {
+			out["ada_pembaruan"], out["versi_usang"] = false, true
+		}
+	}
 	out["setelan"], out["tombol"], out["pemicu"] = t.Setelan, t.Tombol, t.Pemicu
 	out["aktif"], out["port"], out["dipasang"], out["terakhir"] = x.Aktif, x.Port, x.Dipasang, x.Terakhir
 	keadaan := map[bool]string{true: "siap", false: "mati"}[x.Aktif]
@@ -1109,6 +1301,7 @@ func (p *Panel) rinciPlugin(x *PluginTerpasang, terbuka bool) map[string]any {
 func (p *Panel) opsPlugin() []*Operasi {
 	id := Param{Nama: "id", Jenis: "string", Ket: "ID plugin dari plugin_daftar", Wajib: true, Pola: polaIDPlugin, PolaKet: "pakai ID dari plugin_daftar"}
 	setelan := Param{Nama: "setelan", Jenis: "peta", Ket: "Isian plugin menurut daftar setelan di plugin_daftar. Yang tidak disebut tidak diubah; isian rahasia yang dikosongkan juga tidak diubah", Pola: polaNamaSetelan, PolaKet: "pakai nama setelan dari plugin_daftar", Rahasia: true}
+	versi := Param{Nama: "versi_program", Jenis: "string", Ket: "Versi program yang dipasang: salah satu nama di pilihan_versi plugin itu, misalnya 17. Kosong berarti yang pertama, yaitu yang disarankan. Hanya untuk pemasangan pertama, karena plugin yang sudah terpasang tetap di versinya", Pola: polaNamaVersi, PolaKet: "pakai nama dari pilihan_versi di plugin_daftar"}
 	syarat := func(m *Manifes) error {
 		if m.butuhPanel() {
 			return galat(409, "plugin %s butuh AzzuraPanel %s atau lebih baru. Perbarui panel dulu", m.Nama, m.Panel)
@@ -1126,7 +1319,8 @@ func (p *Panel) opsPlugin() []*Operasi {
 	return []*Operasi{
 		{ID: "plugin_daftar", Judul: "Daftar plugin", Metode: "GET", Jalur: "/plugin", Izin: IzinBaca,
 			Param: []Param{{Nama: "segarkan", Jenis: "boolean", Ket: "true: ambil lagi katalog dari GitHub sekarang juga", Bawaan: false}},
-			Ket:   "Plugin yang terpasang dan yang bisa dipasang, beserta pemakaian RAM dan penyimpanannya. Plugin yang tidak aktif tidak menjalankan proses apa pun.",
+			Ket: "Plugin yang terpasang dan yang bisa dipasang, beserta pemakaian RAM dan penyimpanannya. Plugin yang tidak aktif tidak menjalankan proses apa pun. " +
+				"pilihan_versi berisi versi program yang bisa dipilih saat memasang, yang disarankan di depan; versi_program adalah yang terpasang.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				katalog, sumber, peringatan := p.katalog(ctx, a.B("segarkan"))
 				pasang, wadah, perlu := map[string]*PluginTerpasang{}, map[string]Container{}, false
@@ -1172,8 +1366,9 @@ func (p *Panel) opsPlugin() []*Operasi {
 				}
 				return map[string]any{"info": p.rinciPlugin(x, true)["info"]}, nil
 			}},
-		{ID: "plugin_pasang", Judul: "Pasang atau perbarui plugin", Metode: "POST", Jalur: "/plugin/{id}", Izin: IzinKelola, Param: []Param{id, setelan},
-			Ket: "Memasang plugin dari katalog lalu mengaktifkannya, atau memperbaruinya ke versi katalog kalau sudah terpasang. Berjalan sebagai tugas.",
+		{ID: "plugin_pasang", Judul: "Pasang atau perbarui plugin", Metode: "POST", Jalur: "/plugin/{id}", Izin: IzinKelola, Param: []Param{id, versi, setelan},
+			Ket: "Memasang plugin dari katalog lalu mengaktifkannya, atau memperbaruinya ke versi katalog kalau sudah terpasang. Berjalan sebagai tugas. " +
+				"Pembaruan hanya mengganti image untuk versi program yang sama. Versi program plugin yang sudah terpasang tidak bisa diganti: cadangkan datanya, hapus plugin itu beserta datanya, lalu pasang lagi dengan versi_program yang diinginkan.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				m, err := p.cariKatalog(ctx, a.S("id"))
 				if err != nil {
@@ -1183,15 +1378,19 @@ func (p *Panel) opsPlugin() []*Operasi {
 					return nil, err
 				}
 				var lama map[string]string
-				if x, err := p.bacaPlugin(m.ID); err == nil {
+				x, err := p.bacaPlugin(m.ID)
+				if err == nil {
 					lama = x.Setelan
+				}
+				if _, err := pilihVersi(m, x, a.S("versi_program")); err != nil {
+					return nil, err
 				}
 				nilai, err := rapikanSetelan(m, a.P("setelan"), lama)
 				if err != nil {
 					return nil, err
 				}
 				return p.tugasPlugin("Memasang plugin "+m.Nama, m.ID, func(ctx context.Context, lapor func(string)) (any, error) {
-					return p.pasangPlugin(ctx, m, nilai, lapor)
+					return p.pasangPlugin(ctx, m, a.S("versi_program"), nilai, lapor)
 				})
 			}},
 		{ID: "plugin_aktif", Judul: "Aktifkan atau matikan plugin", Metode: "PUT", Jalur: "/plugin/{id}/aktif", Izin: IzinKelola,
