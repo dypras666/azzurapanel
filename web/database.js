@@ -1,6 +1,6 @@
 // Halaman Database, Cadangan, dan Server MariaDB.
 import { angka, h, ikon, lalu, persen, tombol, ukuran } from './dom.js';
-import { alamatDB, coba, en, kepala, kirimBerkas, kosong, kotakLog, pilahan, status } from './bagian.js';
+import { alamatDB, coba, en, kepala, kirimBerkas, kosong, kotakLog, pilahan, status, terpasang } from './bagian.js';
 import { ambil, formulir, kabar, kerjakan, kolom, kolomSandi, kotakGalat, lembar, memuat, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
 
 // Nama database boleh sama di dua server, jadi di luar server utama kuncinya memuat nama server.
@@ -16,7 +16,8 @@ export function cadanganTerakhir(l) {
   return (x) => out[kunciDB(x)];
 }
 
-const pilahDB = (di) => pilahan('Bagian database', [['database', 'Database'], ['cadangan', 'Cadangan'], ['mariadb', 'Server']], di);
+// Tab Isi data hanya ada selama plugin AzzrDbManager aktif.
+export const pilahDB = (di) => pilahan('Bagian database', [['database', 'Database'], terpasang('dbm') && ['dbm', 'Isi data'], ['cadangan', 'Cadangan'], ['mariadb', 'Server']].filter(Boolean), di);
 const cadangkan = (e, x) => kerjakan(e.currentTarget, async () => pantau(await minta('POST', 'cadangan', { nama: x.nama, server: x.server })));
 
 const database = {
@@ -77,7 +78,7 @@ function lembarDB({ server, nama }, tutup) {
     if (!d) throw Object.assign(new Error('Database ini sudah tidak ada.'), { status: 404 });
     const punya = b.filter((x) => x.db === nama && x.server === server), port = d.port;
     return [
-      h('div.deret', null, tombol('Cadangkan', (e) => cadangkan(e, d), { ikon: 'unduh', jenis: 'utama' }), tombol('Impor SQL', () => impor(l, kunciDB(d)), { ikon: 'unggah' }), tombol('Salin ke versi lain', () => salinDB(d), { ikon: 'salin' }),
+      h('div.deret', null, tombol('Cadangkan', (e) => cadangkan(e, d), { ikon: 'unduh', jenis: 'utama' }), terpasang('dbm') && h('a.tombol', { href: `#/dbm/${en(d.server)}/${en(d.nama)}` }, 'Lihat isi'), tombol('Impor SQL', () => impor(l, kunciDB(d)), { ikon: 'unggah' }), tombol('Salin ke versi lain', () => salinDB(d), { ikon: 'salin' }),
         tombol('Hapus', (e) => hapusDB(e, d, L), { ikon: 'hapus', jenis: 'hapus' })),
       h('dl.rinci', null, h('dt', null, 'Ukuran'), h('dd', null, ukuran(d.ukuran)), h('dt', null, 'Tabel'), h('dd', null, angka(d.tabel)), h('dt', null, 'Server'), h('dd', null, h('a', { href: '#/mariadb/' + en(server) }, server)),
         h('dt', null, 'Alamat'), h('dd', null, d.pengguna.some((p) => p.jaringan) ? h('ul', null, h('li', null, 'PC atau HP: ', h('code', null, `${alamatDB()}:${port}`)), h('li', null, 'Container: ', h('code', null, `host.containers.internal:${port}`)), h('li', null, 'Aplikasi di STB: ', h('code', null, `127.0.0.1:${port}`))) : h('code', null, `127.0.0.1:${port}`))),

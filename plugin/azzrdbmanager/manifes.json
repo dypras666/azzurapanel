@@ -1,0 +1,17 @@
+{
+	"id": "azzrdbmanager",
+	"nama": "AzzrDbManager",
+	"versi": "1.0.0",
+	"ket": "Pengelola isi database di dalam panel: lihat tabel dan strukturnya, cari, urutkan, tambah, ubah, dan hapus baris, serta konsol SQL dengan editor teks bernomor baris dan berwarna. Tidak ada proses, container, atau PHP yang berjalan: panel bertanya langsung ke MariaDB hanya saat halamannya dibuka.",
+	"kelompok": "database",
+	"jenis": "halaman",
+	"halaman": "dbm",
+	"ukuran_mb": 0,
+	"ram_mb": 0,
+	"info": [
+		{"judul": "Cara membuka", "isi": "Buka halaman Database, lalu pilih Isi data. Tidak perlu nama pengguna atau sandi database: yang berlaku adalah izin akun panel."},
+		{"judul": "Hemat RAM dan CPU", "isi": "Daftar baris diambil sehalaman, teks panjang dipotong sejak di MariaDB, jumlah seluruh baris tidak dihitung, dan tiap perintah dihentikan setelah 30 detik."},
+		{"judul": "Izin", "isi": "Melihat struktur butuh izin baca. Melihat isi dan menyimpan baris butuh izin kelola. Menghapus baris dan konsol SQL butuh izin penuh."},
+		{"judul": "Sebelum perintah berisiko", "isi": "Konsol SQL berjalan sebagai root MariaDB. Cadangkan dulu databasenya di halaman Database sebelum UPDATE, DELETE, ALTER, atau DROP yang besar."}
+	]
+}

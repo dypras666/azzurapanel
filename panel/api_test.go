@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -534,8 +535,10 @@ func TestOpenAPIdanOperasi(t *testing.T) {
 			t.Errorf("%s tidak ada di OpenAPI", x)
 		}
 	}
+	tersedia := u.p.opTersedia()
 	for _, op := range u.p.ops {
-		if m, _ := jalur[op.Jalur].(map[string]any); m[strings.ToLower(op.Metode)] == nil {
+		// Operasi milik plugin halaman baru muncul setelah pluginnya dipasang.
+		if m, _ := jalur[op.Jalur].(map[string]any); (m[strings.ToLower(op.Metode)] == nil) == tersedia(op) {
 			t.Errorf("%s %s tidak ada di OpenAPI", op.Metode, op.Jalur)
 		}
 		for _, m := range ruasIsian.FindAllStringSubmatch(op.Jalur, -1) {
@@ -547,7 +550,7 @@ func TestOpenAPIdanOperasi(t *testing.T) {
 				t.Errorf("%s: isian %s di alamat tidak terdaftar", op.ID, m[1])
 			}
 		}
-		if op.mengubah() == (op.Izin == IzinBaca) && op.ID != "aplikasi_baca" && op.ID != "plugin_rahasia" { // isi berkas dan keterangan plugin bisa memuat sandi
+		if op.mengubah() == (op.Izin == IzinBaca) && !slices.Contains([]string{"aplikasi_baca", "plugin_rahasia", "dbm_baris", "dbm_satu"}, op.ID) { // isi berkas, keterangan plugin, dan isi tabel bisa memuat sandi
 			t.Errorf("%s: izin %s tidak cocok dengan %s", op.ID, op.Izin, op.Metode)
 		}
 		if op.Metode == "DELETE" && op.Izin != IzinPenuh {

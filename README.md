@@ -68,6 +68,7 @@ Plugin adalah kemampuan tambahan yang dipasang dari halaman **Plugin** dengan sa
 | Notifikasi Telegram | alat | mengirim pesan saat panel menemukan masalah, misalnya penyimpanan hampir penuh |
 | Uji Kecepatan | alat | mengukur kecepatan internet server |
 | Adminer | container | Adminer 6.3, halaman web untuk melihat dan mengubah isi database |
+| AzzrDbManager | halaman | pengelola isi database di dalam panel: tabel, baris, struktur, dan konsol SQL dengan editor berwarna, tanpa proses tambahan |
 | PostgreSQL | container | PostgreSQL dengan setelan untuk RAM kecil; versinya dipilih saat memasang: 18 (bawaan), 19, 17, atau 16 |
 | Valkey | container | Valkey 9, pengganti Redis untuk cache dan antrean |
 | Mosquitto | container | server MQTT untuk rumah pintar dan IoT (sensor, ESP32, Home Assistant), hemat RAM dan CPU |

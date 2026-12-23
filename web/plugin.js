@@ -72,7 +72,7 @@ const plugin = {
 
 const namaKelompok = { cadangan: 'Cadangan', database: 'Database', pemantauan: 'Pemantauan', notifikasi: 'Notifikasi', situs: 'Situs', alat: 'Alat' };
 const kataPemicu = { masalah: 'saat ada masalah baru', cadangan: 'setelah cadangan dibuat', harian: 'tiap hari', jam: 'tiap jam' };
-const biayaPlugin = (x) => `${x.terpasang ? '' : '+'}${mega(x.ukuran_mb)} penyimpanan, ` + (x.jenis === 'alat' ? 'tidak memakai RAM saat diam' : x.jenis === 'halaman' ? 'tanpa proses tambahan' : `sekitar ${mega(x.ram_mb)} RAM`);
+const biayaPlugin = (x) => (x.jenis === 'halaman' && !x.ukuran_mb ? 'sudah ada di panel, ' : `${x.terpasang ? '' : '+'}${mega(x.ukuran_mb)} penyimpanan, `) + (x.jenis === 'alat' ? 'tidak memakai RAM saat diam' : x.jenis === 'halaman' ? 'tanpa proses tambahan' : `sekitar ${mega(x.ram_mb)} RAM`);
 // Plugin jenis halaman mengubah menu, jadi keterangan panel diambil lagi setelah pekerjaannya selesai.
 const laluKenali = (x) => (x.jenis === 'halaman' ? kenali : undefined);
 const kataKeadaan = { siap: ['jalan', 'Aktif'], jalan: ['jalan', 'Jalan'], mati: ['mati', 'Dimatikan'], hilang: ['gagal', 'Container-nya tidak ada'], gagal: ['gagal', 'Gagal'], berhenti: ['berhenti', 'Berhenti'], dibuat: ['berhenti', 'Belum dinyalakan'], jeda: ['berhenti', 'Dijeda'] };

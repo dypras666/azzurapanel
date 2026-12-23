@@ -52,7 +52,13 @@ func TestMCPBaru(t *testing.T) {
 	}
 	r, m = u.mcp("penuh", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{`+metaUji+`}}`, dgn("Mcp-Method", "tools/list")...)
 	h = m["result"].(map[string]any)
-	if n := len(h["tools"].([]any)); r.StatusCode != 200 || n != len(u.p.ops) || h["ttlMs"] == nil || h["cacheScope"] != "private" {
+	jumlah, tersedia := 0, u.p.opTersedia()
+	for _, op := range u.p.ops {
+		if tersedia(op) {
+			jumlah++
+		}
+	}
+	if n := len(h["tools"].([]any)); r.StatusCode != 200 || n != jumlah || h["ttlMs"] == nil || h["cacheScope"] != "private" {
 		t.Errorf("tools/list: %d, %d tool", r.StatusCode, n)
 	}
 	for _, x := range h["tools"].([]any) {
