@@ -30,7 +30,7 @@ const (
 )
 
 func init() {
-	daftarHalaman("fm", "", func(p *Panel) []*Operasi { return p.opsFM() })
+	daftarHalaman("fm", "", func(p *Panel) []*Operasi { return append(p.opsFM(), p.opsArsipFM()...) })
 }
 
 // ButirFM adalah satu berkas atau folder di dalam folder yang sedang dibuka.

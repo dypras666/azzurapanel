@@ -9,6 +9,14 @@ const KATA_SQL = new Set(('select from where and or not in is null like between 
 const KATA_JSON = new Set(['true', 'false', 'null']);
 // Urutannya penting: komentar dan teks dulu, supaya kata di dalamnya tidak ikut diwarnai.
 const POLA = { sql: /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^'\\]|\\.|'')*'?|"(?:[^"\\]|\\.)*"?|`[^`]*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)/g, json: /()("(?:[^"\\]|\\.)*"?)|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|([A-Za-z_]\w*)/g };
+// Kode umum: cukup komentar, teks, angka, dan kata kunci yang sering dipakai. "kode" untuk bahasa berkomentar // dan /* */,
+// "skrip" untuk yang berkomentar #.
+const KATA_KODE = new Set(('const let var function return if else for while do switch case break continue default new delete typeof instanceof in of class extends super this import export from as async await try catch finally throw ' +
+  'true false null undefined void yield static get set interface type enum implements public private protected readonly namespace package func struct map chan go defer range select nil echo print use fn pub mut impl match').split(' '));
+const KATA_SKRIP = new Set('if then else elif fi for while do done case esac in function return def class import from as with try except finally raise pass lambda and or not is true false null none yes no export local echo exit set unset source'.split(' '));
+POLA.kode = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|<!--[\s\S]*?(?:-->|$))|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)/g;
+POLA.skrip = /((?:^|(?<=\s))#[^\n]*)|("(?:[^"\\\n]|\\.)*"?|'[^'\n]*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w]*)/gm;
+const KATA = { sql: KATA_SQL, json: KATA_JSON, kode: KATA_KODE, skrip: KATA_SKRIP };
 const BATAS_WARNA = 120000; // di atas ini teks ditampilkan polos supaya mengetik tetap ringan
 const PASANGAN = { '(': ')', '[': ']', '{': '}' };
 const INDEN = '  ';
@@ -16,7 +24,7 @@ const INDEN = '  ';
 function warnai(lapis, teks, bahasa) {
   const pola = POLA[bahasa];
   if (!pola || teks.length > BATAS_WARNA) return void (lapis.textContent = teks + '\n');
-  const kata = bahasa === 'sql' ? KATA_SQL : KATA_JSON, out = [];
+  const kata = KATA[bahasa], out = [];
   let akhir = 0;
   pola.lastIndex = 0;
   for (let m; (m = pola.exec(teks));) {

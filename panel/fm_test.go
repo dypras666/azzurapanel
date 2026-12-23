@@ -1,7 +1,9 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -133,5 +135,96 @@ func TestFM(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(app, "src", "index.ts")); err != nil {
 		t.Errorf("berkas lain ikut hilang: %v", err)
+	}
+}
+
+func TestArsipFM(t *testing.T) {
+	u := buatUji(t)
+	app := filepath.Join(u.p.folderApp, "kasir")
+	for _, d := range []string{filepath.Join(app, "data", "dalam"), filepath.Join(app, folderKerja)} {
+		if err := os.MkdirAll(d, 0o775); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for n, isi := range map[string]string{"data/a.txt": "satu", "data/dalam/b.txt": "dua", "c.txt": "tiga"} {
+		if err := os.WriteFile(filepath.Join(app, filepath.FromSlash(n)), []byte(isi), 0o664); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if x := u.selesai("POST", "/api/v1/plugin/azzrfilemanager", nil); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	kompres := func(jalur []string, ke string) (int, string) {
+		r, isi := u.web("POST", "/api/v1/fm/kompres", map[string]any{"jalur": jalur, "ke": ke})
+		return r.StatusCode, isi
+	}
+	if k, isi := kompres([]string{"aplikasi/kasir/data", "aplikasi/kasir/c.txt"}, "aplikasi/kasir/semua.zip"); k != 200 || !strings.Contains(isi, "5 butir") {
+		t.Fatalf("kompres: %d %s", k, isi)
+	}
+	for nama, x := range map[string]struct {
+		jalur []string
+		ke    string
+		kode  int
+	}{
+		"arsip sudah ada":    {[]string{"aplikasi/kasir/c.txt"}, "aplikasi/kasir/semua.zip", 409},
+		"bukan zip":          {[]string{"aplikasi/kasir/c.txt"}, "aplikasi/kasir/semua.tar", 400},
+		"beda folder":        {[]string{"aplikasi/kasir/c.txt", "aplikasi/kasir/data/a.txt"}, "aplikasi/kasir/x.zip", 400},
+		"sumber tidak ada":   {[]string{"aplikasi/kasir/hilang"}, "aplikasi/kasir/x.zip", 404},
+		"folder kerja":       {[]string{"aplikasi/kasir/" + folderKerja}, "aplikasi/kasir/x.zip", 400},
+		"folder aplikasi":    {[]string{"aplikasi/kasir"}, "aplikasi/kasir/x.zip", 400},
+		"keluar dari akar":   {[]string{"aplikasi/kasir/../../etc"}, "aplikasi/kasir/x.zip", 400},
+		"tanpa yang dipilih": {[]string{}, "aplikasi/kasir/x.zip", 400},
+	} {
+		if k, isi := kompres(x.jalur, x.ke); k != x.kode {
+			t.Errorf("%s: %d %s", nama, k, isi)
+		}
+	}
+	if l, _ := filepath.Glob(filepath.Join(app, ".fm-*")); len(l) > 0 {
+		t.Errorf("berkas sementara tertinggal: %v", l)
+	}
+
+	ekstrak := func(jalur, ke string) (int, string) {
+		r, isi := u.web("POST", "/api/v1/fm/ekstrak", map[string]any{"jalur": jalur, "ke": ke})
+		return r.StatusCode, isi
+	}
+	if k, isi := ekstrak("aplikasi/kasir/semua.zip", "aplikasi/kasir/hasil"); k != 200 || !strings.Contains(isi, "5 butir") {
+		t.Fatalf("ekstrak: %d %s", k, isi)
+	}
+	for n, mau := range map[string]string{"hasil/data/a.txt": "satu", "hasil/data/dalam/b.txt": "dua", "hasil/c.txt": "tiga"} {
+		if b, err := os.ReadFile(filepath.Join(app, filepath.FromSlash(n))); err != nil || string(b) != mau {
+			t.Errorf("%s: %q %v", n, b, err)
+		}
+	}
+	// Arsip nakal: nama yang keluar dari folder ditolak, isi untuk folder kerja panel dilewati.
+	nakal := func(nama string, isi map[string]string) {
+		f, err := os.Create(filepath.Join(app, nama))
+		if err != nil {
+			t.Fatal(err)
+		}
+		z := zip.NewWriter(f)
+		for n, s := range isi {
+			w, _ := z.Create(n)
+			_, _ = w.Write([]byte(s))
+		}
+		if err := errors.Join(z.Close(), f.Close()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nakal("keluar.zip", map[string]string{"../../luar.txt": "x"})
+	if k, isi := ekstrak("aplikasi/kasir/keluar.zip", "aplikasi/kasir/hasil"); k != 400 {
+		t.Errorf("nama keluar folder diterima: %d %s", k, isi)
+	}
+	if _, err := os.Stat(filepath.Join(u.p.folderApp, "luar.txt")); err == nil {
+		t.Error("arsip menulis ke luar folder aplikasi")
+	}
+	nakal("kerja.zip", map[string]string{folderKerja + "/jahat.txt": "x", "baik.txt": "y"})
+	if k, isi := ekstrak("aplikasi/kasir/kerja.zip", "aplikasi/kasir"); k != 200 || !strings.Contains(isi, "1 butir") {
+		t.Errorf("ekstrak ke folder aplikasi: %d %s", k, isi)
+	}
+	if _, err := os.Stat(filepath.Join(app, folderKerja, "jahat.txt")); err == nil {
+		t.Error("arsip mengisi folder kerja panel")
+	}
+	if k, _ := ekstrak("aplikasi/kasir/c.txt", "aplikasi/kasir/hasil"); k != 415 {
+		t.Errorf("berkas bukan zip diekstrak: %d", k)
 	}
 }
