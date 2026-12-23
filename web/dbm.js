@@ -1,20 +1,22 @@
 // AzzrDbManager: melihat dan mengubah isi database. Halaman ini milik plugin jenis halaman "dbm".
 // Tidak ada yang diperbarui berkala di sini: MariaDB hanya ditanya saat pemakai membuka, menyaring, atau menyimpan.
 import { angka, h, ikon, tombol, ukuran } from './dom.js';
-import { en, kepala, kosong } from './bagian.js';
-import { pilahDB } from './database.js';
+import { en, kepala, kosong, status } from './bagian.js';
+import { caraSambung, pilahDB } from './database.js';
 import { editor } from './editor.js';
-import { ambil, formulir, info, kabar, kerjakan, kolom, kotakGalat, lembar, memuat, minta, pilih, salin, tanya } from './inti.js';
+import { ambil, formulir, info, kabar, kerjakan, kolom, kolomSandi, kotakGalat, lembar, memuat, minta, pilih, radio, ruang, salin, tanya } from './inti.js';
 
 const UTAMA = 'utama';
 const CARA = [['berisi', 'berisi'], ['sama', 'sama dengan'], ['awal', 'diawali'], ['beda', 'bukan'], ['lebih', 'lebih dari'], ['kurang', 'kurang dari'], ['kosong', 'NULL'], ['terisi', 'bukan NULL']];
 const JENIS_PANJANG = /^(tiny|medium|long)?text|^json|^varchar\((\d{3,})\)/;
 const PENUH = () => info.izin === 'penuh';
 
-// Alamatnya #/dbm/<server>/<database>[/t/<tabel>[/struktur] | /sql]
+// Alamatnya #/dbm/<server>/<database>[/t/<tabel>[/struktur] | /sql], atau #/dbm/~pengguna[/<server>] untuk pengguna database.
+const AKUN = '~pengguna';
 function rute() {
   let l = [];
   try { l = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent); } catch { /* alamat rusak: ke daftar database */ }
+  if (l[1] === AKUN) return { akun: true, server: l[2] || UTAMA, db: '', lihat: '', tabel: '' };
   return { server: l[1] || '', db: l[2] || '', lihat: l[3] || '', tabel: l[3] === 't' ? l[4] || '' : '', struktur: l[5] === 'struktur' };
 }
 const alamat = (r, ...sisa) => '#/dbm/' + [r.server, r.db, ...sisa].map(en).join('/');
@@ -37,7 +39,7 @@ async function gambar() {
   akar.dataset.rute = location.hash;
   if (!akar.childElementCount) akar.replaceChildren(memuat());
   try {
-    const isi = !r.db ? await daftarDB() : r.lihat === 'sql' ? halamanSQL(r) : r.tabel ? await halamanTabel(r) : await daftarTabel(r);
+    const isi = r.akun ? await halamanAkun(r) : !r.db ? await daftarDB() : r.lihat === 'sql' ? halamanSQL(r) : r.tabel ? await halamanTabel(r) : await daftarTabel(r);
     if (nomor === giliran && akar.isConnected) akar.replaceChildren(...[isi].flat(3).filter(Boolean));
   } catch (e) {
     if (nomor === giliran && akar.isConnected && e.status !== 401) akar.replaceChildren(remah(['Semua database', '#/dbm'], r.db && [r.db, alamat(r)], r.tabel && [r.tabel]), kotakGalat(e.message, gambar));
@@ -50,7 +52,7 @@ async function daftarDB() {
   const { database: l } = await ambil('database', 5000);
   if (!l.length) return kosong('Belum ada database', 'Buat dulu di bagian Database, lalu isinya bisa dilihat dan diubah dari sini.', h('a.tombol.utama', { href: '#/database/baru' }, 'Buat database'));
   const banyak = l.some((x) => x.server !== UTAMA);
-  return [h('p.antara', null, 'Pilih database untuk melihat tabel, mengubah baris, atau menjalankan SQL. MariaDB hanya ditanya saat halaman ini dipakai.'),
+  return [pilahAtas('db'), h('p.antara', null, 'Pilih database untuk melihat tabel, mengubah baris, atau menjalankan SQL. MariaDB hanya ditanya saat halaman ini dipakai.'),
     h('ul.daftar.kotak', null, l.map((x) => h('li', null, h('div.utama-baris', null, h('a.nama', { href: alamat({ server: x.server, db: x.nama }) }, x.nama),
       h('div.ket', null, banyak && h('span', null, 'server ' + x.server), h('span', null, `${angka(x.tabel)} tabel`), h('span', null, ukuran(x.ukuran)))), h('div.kanan', null, ikon('kanan')))))];
 }
@@ -181,6 +183,104 @@ function lembarBaris(r, d, kunci) {
   if (!kunci) return void susun(null, []);
   L.isi(memuat());
   minta('GET', dengan(jalur + '/satu', diServer(r, 'kunci=' + en(JSON.stringify(kunci))))).then((s) => L.hidup && susun(s.nilai, s.dipotong || []), (e) => L.hidup && L.isi(kotakGalat(e.message)));
+}
+
+// ---- pengguna database ----
+
+const TINGKAT = [['cabut', 'tidak ada'], ['baca', 'baca saja'], ['tulis', 'baca dan tulis'], ['penuh', 'penuh']];
+const kataTingkat = { baca: 'baca saja', tulis: 'baca dan tulis', penuh: 'penuh', khusus: 'khusus' };
+const pilahAtas = (di) => h('div.dbm-alat', null, pilahLihat([['#/dbm', 'Database', 'db'], ['#/dbm/' + AKUN, 'Pengguna', 'akun']], di));
+const jalurAkun = (r, sisa = '') => dengan('dbm-akun' + sisa, diServer(r));
+const asalAkun = (a) => (a.jaringan ? 'dari container dan jaringan rumah' : 'hanya dari STB ini');
+
+async function halamanAkun(r) {
+  const [{ akun, port }, { database: semua }] = await Promise.all([minta('GET', jalurAkun(r)), ambil('database', 5000)]);
+  const server = [...new Set([UTAMA, ...semua.map((x) => x.server)])], db = semua.filter((x) => x.server === r.server).map((x) => x.nama);
+  const ganti = server.length > 1 && pilih({ 'aria-label': 'Server database', onchange: (e) => { location.hash = `#/dbm/${AKUN}/${en(e.target.value)}`; } }, server.map((s) => [s, 'server ' + s]), r.server);
+  const ringkas = (a) => (a.global.length ? 'semua database' : a.izin.length ? a.izin.map((z) => `${z.db}: ${kataTingkat[z.tingkat]}`).join(', ') : 'belum punya izin');
+  const d = { r, port, db };
+  return [pilahAtas('akun'),
+    h('div.dbm-alat', null, h('p.antara.dbm-rapat', null, 'Pengguna MariaDB dan database yang boleh dipakainya. Perubahan izin langsung berlaku.'),
+      h('span.dbm-kanan', null, ganti, PENUH() && tombol('Tambah pengguna', () => lembarAkunBaru(d), { ikon: 'tambah', jenis: 'utama' }))),
+    h('ul.daftar.kotak', null, akun.map((a) => h('li', null, h('div.utama-baris', null,
+      h('button.nama.dbm-buka', { type: 'button', onclick: () => lembarAkun(d, a) }, a.nama),
+      h('div.ket', null, !a.kelola && status('berhenti', 'akun sistem'), h('span', null, asalAkun(a)), h('span', null, ringkas(a)))), h('div.kanan', null, ikon('kanan')))))];
+}
+
+function lembarAkun(d, a) {
+  const L = lembar(a.nama, {}), { r } = d;
+  const lain = a.izin.filter((z) => !d.db.includes(z.db));
+  const baris = (n) => {
+    const kini = a.izin.find((z) => z.db === n);
+    let nilai = kini ? kini.tingkat : 'cabut';
+    const p = pilih({ 'aria-label': 'Izin di ' + n, disabled: !a.kelola || !PENUH() }, nilai === 'khusus' ? [...TINGKAT, ['khusus', 'khusus']] : TINGKAT, nilai);
+    p.addEventListener('change', () => kerjakan(p, async () => {
+      // Mencabut bisa memutus aplikasi yang sedang jalan, jadi ditanyakan dulu.
+      if (p.value === 'cabut' && !(await tanya({ judul: `Cabut izin ${a.nama} di ${n}?`, isi: 'Aplikasi yang memakai pengguna ini tidak bisa lagi membuka database itu, mulai saat ini juga.', ya: 'Cabut izin', jenis: 'bahaya' }))) return void (p.value = nilai);
+      try {
+        await minta('PUT', jalurAkun(r, `/${en(a.nama)}/izin`), { db: n, tingkat: p.value });
+        a.izin = a.izin.filter((z) => z.db !== n).concat(p.value === 'cabut' ? [] : [{ db: n, tingkat: p.value }]);
+        kabar('selesai', p.value === 'cabut' ? `${a.nama} tidak lagi boleh memakai ${n}` : `Izin ${a.nama} di ${n}: ${kataTingkat[p.value]}`);
+        nilai = p.value;
+        gambar();
+      } catch (e) {
+        p.value = nilai;
+        throw e;
+      }
+    }));
+    return h('li', null, h('div.utama-baris', null, h('span.nama', null, n), kini?.hak && h('div.ket', null, kini.hak.join(', ').toLowerCase())), h('div.kanan', null, p));
+  };
+  const sandi = a.kelola && info.izin !== 'baca' && tombol('Ganti sandi', async () => {
+    if (!(await tanya({ judul: `Ganti sandi ${a.nama}?`, isi: 'Panel membuatkan sandi baru yang kuat. Aplikasi yang memakai sandi lama akan terputus sampai sandinya diperbarui.', ya: 'Ganti sandi' }))) return;
+    await kerjakan(null, async () => {
+      const h2 = await minta('POST', 'database/sandi', { pengguna: a.nama, server: r.server });
+      tampilSandi(L, d, { pengguna: a.nama, sandi: h2.sandi, jaringan: a.jaringan }, 'Sandi baru');
+    });
+  });
+  const hapus = a.kelola && PENUH() && tombol('Hapus pengguna', async (e) => {
+    const t = e.currentTarget;
+    if (!(await tanya({ judul: `Hapus pengguna ${a.nama}?`, isi: 'Pengguna ini dihapus beserta semua izinnya. Databasenya tetap ada, tetapi aplikasi yang masih memakai pengguna ini akan gagal tersambung.', ya: 'Hapus pengguna', jenis: 'bahaya', ketik: a.nama }))) return;
+    await kerjakan(t, async () => { await minta('DELETE', jalurAkun(r, '/' + en(a.nama))); L.tutup(); kabar('selesai', `Pengguna ${a.nama} dihapus`); gambar(); });
+  }, { ikon: 'hapus', jenis: 'hapus' });
+  if (sandi || hapus) L.kaki(hapus, sandi);
+  L.isi(
+    h('dl.rinci', null, h('dt', null, 'Masuk'), h('dd', null, asalAkun(a) + (a.bersandi ? ', dengan sandi' : ', tanpa sandi')), h('dt', null, 'Asal'), h('dd', null, h('code', null, a.asal.join(', '))),
+      a.global.length > 0 && [h('dt', null, 'Semua database'), h('dd', null, a.global.join(', ').toLowerCase())]),
+    !a.kelola && h('p.antara', null, 'Akun ini dipakai sistem atau dibuat di luar panel, jadi tidak diubah dari sini. Kalau memang perlu, pakai konsol SQL.'),
+    h('section.bagian', null, h('div.judul', null, h('h3', null, 'Izin tiap database')),
+      d.db.length || lain.length ? h('ul.daftar.kotak', null, d.db.map(baris), lain.map((z) => baris(z.db))) : h('p.redup', null, 'Server ini belum punya database.'),
+      a.kelola && h('p.bantu', null, 'Baca saja: hanya melihat data. Baca dan tulis: juga menambah, mengubah, dan menghapus baris. Penuh: juga membuat dan mengubah tabel.')));
+}
+
+function tampilSandi(L, d, x, judul) {
+  L.judul(judul);
+  L.kaki(tombol('Sudah saya simpan', L.tutup, { jenis: 'utama' }));
+  const satu = (label, v) => h('div', null, h('span.label', null, label), salin(v, `Salin ${label.toLowerCase()}`));
+  L.isi(h('p.redup', { gaya: { 'margin-bottom': '1rem' } }, 'Simpan sekarang. Setelah lembar ini ditutup, sandi tidak bisa dilihat lagi, hanya bisa diganti.'),
+    x.db ? caraSambung({ nama: x.db, pengguna: x.pengguna, sandi: x.sandi, jaringan: x.jaringan, port: d.port }) : h('div.kunci-nilai', null, satu('Pengguna', x.pengguna), satu('Sandi', x.sandi)));
+}
+
+function lembarAkunBaru(d) {
+  const L = lembar('Pengguna baru', { keras: true }), { r } = d;
+  const nama = kolom({ name: 'nama', placeholder: 'kasir', maxlength: 32 }), sandi = kolomSandi({ name: 'sandi', autocomplete: 'new-password', placeholder: 'dibuatkan otomatis' });
+  const db = pilih({ name: 'db' }, [['', 'belum, atur nanti'], ...d.db.map((n) => [n, n])], ''), tingkat = pilih({ name: 'tingkat' }, TINGKAT.slice(1), 'tulis');
+  const rTingkat = ruang('Izinnya', tingkat, 'Baca saja: hanya melihat data. Baca dan tulis: juga mengubah baris. Penuh: juga membuat dan mengubah tabel.');
+  rTingkat.hidden = true;
+  db.addEventListener('change', () => { rTingkat.hidden = !db.value; });
+  L.isi(formulir([
+    ruang('Nama pengguna', nama, 'Huruf kecil, angka, dan garis bawah.'),
+    radio('jaringan', 'Masuk dari mana?', [['tidak', 'Hanya program di STB ini', 'Tidak bisa dipakai dari container atau perangkat lain.'], ['ya', 'Container dan perangkat lain di rumah', 'Bisa dipakai dari PC, HP, dan container. Tetap butuh sandi.']], 'tidak'),
+    ruang('Sandi', sandi, 'Kosongkan supaya dibuatkan sandi yang kuat.'),
+    ruang('Boleh memakai database', db), rTingkat,
+  ], async (f) => {
+    const x = await minta('POST', jalurAkun(r), { nama: nama.value.trim(), sandi: sandi.value || undefined, jaringan: f.get('jaringan') === 'ya' });
+    gambar();
+    let galat = '';
+    if (db.value) await minta('PUT', jalurAkun(r, `/${en(x.pengguna)}/izin`), { db: db.value, tingkat: tingkat.value }).then(gambar, (e) => { galat = e.message; });
+    tampilSandi(L, d, { pengguna: x.pengguna, sandi: x.sandi, jaringan: x.jaringan, db: galat ? '' : db.value }, `Pengguna ${x.pengguna} sudah jadi`);
+    if (galat) kabar('gagal', 'Izinnya belum terpasang', galat);
+  }, 'Buat pengguna', { kaki: L.kaki }));
+  nama.focus();
 }
 
 // ---- konsol SQL ----

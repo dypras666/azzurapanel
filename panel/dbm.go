@@ -38,7 +38,7 @@ const (
 )
 
 func init() {
-	daftarHalaman("dbm", "database", func(p *Panel) []*Operasi { return p.opsDBM() })
+	daftarHalaman("dbm", "database", func(p *Panel) []*Operasi { return append(p.opsDBM(), p.opsAkunDBM()...) })
 }
 
 // batasSQL membatasi yang dipegang panel dari satu jawaban: jumlah baris, byte tiap sel, dan byte seluruhnya.

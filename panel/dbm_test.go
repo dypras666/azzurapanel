@@ -260,3 +260,138 @@ func TestDBM(t *testing.T) {
 		t.Errorf("plugin mati, operasinya masih terbuka: %d", r.StatusCode)
 	}
 }
+
+func TestAkunDBM(t *testing.T) {
+	t.Parallel()
+	if x, hak := tingkatDari(strings.Repeat("Y", len(hakDB))); x != "penuh" || hak != nil {
+		t.Errorf("penuh: %s %v", x, hak)
+	}
+	if x, _ := tingkatDari("YYYY" + strings.Repeat("N", 14)); x != "tulis" {
+		t.Errorf("tulis: %s", x)
+	}
+	if x, _ := tingkatDari("Y" + strings.Repeat("N", 17)); x != "baca" {
+		t.Errorf("baca: %s", x)
+	}
+	if x, hak := tingkatDari("YNNNY" + strings.Repeat("N", 13)); x != "khusus" || strings.Join(hak, ",") != "SELECT,CREATE" {
+		t.Errorf("khusus: %s %v", x, hak)
+	}
+	penuh, baca := strings.Repeat("Y", len(hakDB)), "Y"+strings.Repeat("N", 17)
+	l := susunAkun([][]string{{"kasir", "127.0.0.1", "1", ""}, {"kasir", "localhost", "1", ""}, {"lapor", "%", "1", ""}, {"root", "localhost", "0", "SELECT,SUPER"}, {"tamu", "192.0.2.%", "1", ""}, {"beda", "localhost", "1", ""}, {"beda", "127.0.0.1", "1", ""}},
+		[][]string{{"kasir", "127.0.0.1", `toko\_lama`, penuh}, {"kasir", "localhost", `toko\_lama`, penuh}, {"lapor", "%", "blog", baca}, {"beda", "localhost", "blog", baca}, {"beda", "127.0.0.1", "blog", penuh}, {"hantu", "%", "blog", baca}})
+	cari := func(n string) AkunDB {
+		for _, a := range l {
+			if a.Nama == n {
+				return a
+			}
+		}
+		t.Fatalf("%s tidak ada", n)
+		return AkunDB{}
+	}
+	if a := cari("kasir"); !a.Kelola || a.Jaringan || len(a.Asal) != 2 || len(a.Izin) != 1 || a.Izin[0].DB != "toko_lama" || a.Izin[0].Tingkat != "penuh" {
+		t.Errorf("kasir: %+v", a)
+	}
+	if a := cari("lapor"); !a.Kelola || !a.Jaringan || a.Izin[0].Tingkat != "baca" {
+		t.Errorf("lapor: %+v", a)
+	}
+	if a := cari("root"); a.Kelola || a.Bersandi || len(a.Global) != 2 {
+		t.Errorf("root: %+v", a)
+	}
+	if a := cari("tamu"); a.Kelola {
+		t.Errorf("asal yang tidak dibuat panel bisa dikelola: %+v", a)
+	}
+	if a := cari("beda"); a.Izin[0].Tingkat != "khusus" || len(a.Izin[0].Hak) != len(hakDB) {
+		t.Errorf("izin yang berbeda antar-asal: %+v", a)
+	}
+	if len(l) != 5 {
+		t.Errorf("jumlah akun: %d", len(l))
+	}
+	if _, err := akunKelola(l, "root"); statusGalat(err) != 400 {
+		t.Errorf("root: %v", err)
+	}
+	if _, err := akunKelola(l, "tamu"); statusGalat(err) != 409 {
+		t.Errorf("tamu: %v", err)
+	}
+	if _, err := akunKelola(l, "tidak_ada"); statusGalat(err) != 404 {
+		t.Errorf("tidak ada: %v", err)
+	}
+	q := sqlBeriIzin("kasir", "localhost", "toko_lama", `toko\_lama`, "tulis")
+	if len(q) != 2 || q[0] != "REVOKE ALL PRIVILEGES ON `toko\\_lama`.* FROM 'kasir'@'localhost'" || q[1] != "GRANT SELECT, INSERT, UPDATE, DELETE ON `toko\\_lama`.* TO 'kasir'@'localhost'" {
+		t.Errorf("%q", q)
+	}
+	if q := sqlBeriIzin("kasir", "%", "blog", "", "penuh"); len(q) != 1 || q[0] != "GRANT ALL PRIVILEGES ON `blog`.* TO 'kasir'@'%'" {
+		t.Errorf("%q", q)
+	}
+	if q := sqlBeriIzin("kasir", "%", "blog", "", "cabut"); len(q) != 0 {
+		t.Errorf("%q", q)
+	}
+
+	u := buatUji(t)
+	if x := u.selesai("POST", "/api/v1/plugin/azzrdbmanager", nil); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	akun := func(n string) map[string]any {
+		_, isi := u.web("GET", "/api/v1/dbm-akun", nil)
+		for _, a := range urai(t, isi)["akun"].([]any) {
+			if a.(map[string]any)["nama"] == n {
+				return a.(map[string]any)
+			}
+		}
+		return nil
+	}
+	if a := akun("root"); a == nil || a["kelola"] != false {
+		t.Errorf("root: %v", a)
+	}
+	r, isi := u.web("POST", "/api/v1/dbm-akun", map[string]any{"nama": "uji_lapor"})
+	if x := urai(t, isi); r.StatusCode != 200 || len(x["sandi"].(string)) != 20 || x["pengguna"] != "uji_lapor" {
+		t.Fatalf("%d %s", r.StatusCode, isi)
+	}
+	if r, _ := u.web("POST", "/api/v1/dbm-akun", map[string]any{"nama": "uji_lapor"}); r.StatusCode != 409 {
+		t.Errorf("nama kembar: %d", r.StatusCode)
+	}
+	for nama, kode := range map[string]int{"root": 400, "Kasir": 400, "a'b": 400} {
+		if r, _ := u.web("POST", "/api/v1/dbm-akun", map[string]any{"nama": nama}); r.StatusCode != kode {
+			t.Errorf("nama %q: %d", nama, r.StatusCode)
+		}
+	}
+	if a := akun("uji_lapor"); a == nil || a["kelola"] != true || len(a["izin"].([]any)) != 0 {
+		t.Fatalf("%v", a)
+	}
+	if r, isi := u.web("PUT", "/api/v1/dbm-akun/uji_lapor/izin", map[string]any{"db": "blog", "tingkat": "baca"}); r.StatusCode != 200 {
+		t.Fatalf("%d %s", r.StatusCode, isi)
+	}
+	if z := akun("uji_lapor")["izin"].([]any); len(z) != 1 || z[0].(map[string]any)["tingkat"] != "baca" || z[0].(map[string]any)["db"] != "blog" {
+		t.Errorf("%v", z)
+	}
+	for _, x := range []struct {
+		jalur string
+		isi   map[string]any
+		kode  int
+	}{{"uji_lapor", map[string]any{"db": "tidak_ada", "tingkat": "baca"}, 404}, {"uji_lapor", map[string]any{"db": "blog", "tingkat": "semua"}, 400}, {"uji_lapor", map[string]any{"db": "mysql", "tingkat": "baca"}, 400},
+		{"root", map[string]any{"db": "blog", "tingkat": "baca"}, 400}, {"hantu", map[string]any{"db": "blog", "tingkat": "baca"}, 404}} {
+		if r, isi := u.web("PUT", "/api/v1/dbm-akun/"+x.jalur+"/izin", x.isi); r.StatusCode != x.kode {
+			t.Errorf("%s %v: %d %s", x.jalur, x.isi, r.StatusCode, isi)
+		}
+	}
+	if r, _ := u.web("PUT", "/api/v1/dbm-akun/uji_lapor/izin", map[string]any{"db": "blog", "tingkat": "cabut"}); r.StatusCode != 200 || len(akun("uji_lapor")["izin"].([]any)) != 0 {
+		t.Errorf("cabut: %d", r.StatusCode)
+	}
+	// Token kelola boleh melihat, tetapi tidak membuat, mengatur izin, atau menghapus.
+	if r, _ := u.api("kelola", "GET", "/api/v1/dbm-akun", nil); r.StatusCode != 200 {
+		t.Errorf("lihat: %d", r.StatusCode)
+	}
+	if r, _ := u.api("kelola", "DELETE", "/api/v1/dbm-akun/uji_lapor", nil); r.StatusCode != 403 {
+		t.Errorf("hapus dengan izin kelola: %d", r.StatusCode)
+	}
+	if r, _ := u.api("kelola", "PUT", "/api/v1/dbm-akun/uji_lapor/izin", map[string]any{"db": "blog", "tingkat": "penuh"}); r.StatusCode != 403 {
+		t.Errorf("izin dengan izin kelola: %d", r.StatusCode)
+	}
+	if r, _ := u.web("DELETE", "/api/v1/dbm-akun/uji_lapor", nil); r.StatusCode != 200 || akun("uji_lapor") != nil {
+		t.Errorf("hapus: %d", r.StatusCode)
+	}
+	if r, _ := u.web("POST", "/api/v1/dbm-akun", map[string]any{"nama": "uji_riwayat", "sandi": "RahasiaUji-12345", "jaringan": true}); r.StatusCode != 200 || akun("uji_riwayat")["jaringan"] != true {
+		t.Errorf("buat dengan sandi sendiri: %d", r.StatusCode)
+	}
+	if _, isi := u.web("GET", "/api/v1/riwayat?jumlah=20", nil); strings.Contains(isi, "RahasiaUji-12345") || !strings.Contains(isi, "uji_riwayat") {
+		t.Errorf("riwayat: %s", isi)
+	}
+}
