@@ -155,7 +155,11 @@ func pindaiRoot(folder string) error {
 	if antarmuka == "" {
 		return errors.New("STB ini tidak punya WiFi")
 	}
-	diam("ip", "link", "set", antarmuka, "up")
+	// Perangkat yang tadinya mati dimatikan lagi setelah dipindai, supaya radionya tidak menyala tanpa dipakai.
+	if x, err := net.InterfaceByName(antarmuka); err == nil && x.Flags&net.FlagUp == 0 {
+		diam("ip", "link", "set", antarmuka, "up")
+		defer diam("ip", "link", "set", antarmuka, "down")
+	}
 	c, batal := context.WithTimeout(context.Background(), 30*time.Second)
 	defer batal()
 	b, err := exec.CommandContext(c, "iw", "dev", antarmuka, "scan").CombinedOutput()

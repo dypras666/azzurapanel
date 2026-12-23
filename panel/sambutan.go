@@ -277,7 +277,7 @@ func (p *Panel) tautanSambutan(s *SetelanSambutan) []TautanSambutan {
 // layaniSambutan memberi halaman sambutan beserta gaya dan gambarnya. Tidak perlu login, tetapi tidak pernah
 // dibuka lewat alamat publik.
 func (p *Panel) layaniSambutan(w http.ResponseWriter, r *http.Request) {
-	if dariTunnel(r) {
+	if dariTunnel(r) || p.butuhHalaman("wifi") != nil {
 		tulisGalat(w, galat(404, "halaman tidak ada"))
 		return
 	}
