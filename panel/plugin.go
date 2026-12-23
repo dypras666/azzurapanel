@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -39,9 +38,6 @@ const (
 
 // alamatPlugin adalah tempat katalog diambil. Kosong berarti hanya katalog bawaan yang dipakai.
 var alamatPlugin = "https://raw.githubusercontent.com/dypras666/azzurapanel/main/plugin"
-
-//go:embed plugin/daftar.json plugin/*/index.js
-var pluginBawaan embed.FS
 
 var (
 	polaIDPlugin    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)

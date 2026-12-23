@@ -3,7 +3,7 @@
 #
 #   ./bangun.sh                             arm64 saja
 #   ARSITEKTUR="arm64 amd64" ./bangun.sh    beberapa arsitektur sekaligus
-#   TAG=v1.0.0 ./bangun.sh                  gagal kalau tag tidak sama dengan versi di inti.go
+#   TAG=v1.0.0 ./bangun.sh                  gagal kalau tag tidak sama dengan versi di panel/inti.go
 #   LEWATI_UJI=1 ./bangun.sh                tanpa gofmt, go vet, dan go test
 #
 # Isi dist/ setelah selesai:
@@ -52,16 +52,16 @@ case "$versi_tar" in
 	*'GNU tar'*) ;;
 	*) gagal "butuh GNU tar. Di Windows jalankan dari Git Bash" ;;
 esac
-for berkas in go.mod inti.go LICENSE pasang.sh pasang/pasang.sh; do
+for berkas in go.mod tanam.go panel/inti.go LICENSE pasang.sh pasang/pasang.sh; do
 	[ -f "$berkas" ] || gagal "berkas $berkas tidak ada. Jalankan dari salinan repo yang lengkap"
 done
 
 # ---- versi dan pilihan ----
 
-VERSI=$(sed -n 's/^const Versi = "\([^"]*\)".*$/\1/p' inti.go)
-[[ $VERSI =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || gagal 'nomor versi tidak terbaca dari baris const Versi = "..." di inti.go'
+VERSI=$(sed -n 's/^const Versi = "\([^"]*\)".*$/\1/p' panel/inti.go)
+[[ $VERSI =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || gagal 'nomor versi tidak terbaca dari baris const Versi = "..." di panel/inti.go'
 if [ -n "${TAG:-}" ] && [ "$TAG" != "v$VERSI" ]; then
-	gagal "tag $TAG tidak sama dengan versi di inti.go (v$VERSI). Samakan dulu, baru buat tagnya"
+	gagal "tag $TAG tidak sama dengan versi di panel/inti.go (v$VERSI). Samakan dulu, baru buat tagnya"
 fi
 
 read -r -a diminta <<<"${ARSITEKTUR:-arm64}"
@@ -174,7 +174,7 @@ for a in "${DAFTAR[@]}"; do
 	cp LICENSE "$akar/LICENSE"
 	# GOARM64 dan GOAMD64 dikunci ke tingkat paling dasar, supaya program jalan di prosesor lama seperti Cortex-A53.
 	GOOS=linux GOARCH="$a" CGO_ENABLED=0 GOARM64=v8.0 GOAMD64=v1 \
-		go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$akar/azzurapanel" .
+		go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$akar/azzurapanel" ./panel
 
 	# Dua daftar, karena tar hanya menerima satu izin untuk sekali jalan: folder, program, dan skrip dulu, lalu sisanya.
 	(cd "$KERJA/$a" && find azzurapanel -type d | sort) >"$KERJA/$a.755"

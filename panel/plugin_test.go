@@ -386,10 +386,11 @@ func TestModul(t *testing.T) {
 }
 
 // TestKatalog memastikan plugin/daftar.json cocok dengan isi folder plugin/.
-// Menyusunnya ulang setelah menambah atau mengubah plugin: AZZURA_TULIS_KATALOG=1 go test -run TestKatalog .
+// Menyusunnya ulang setelah menambah atau mengubah plugin: AZZURA_TULIS_KATALOG=1 go test -run TestKatalog ./panel
 func TestKatalog(t *testing.T) {
 	u := buatUji(t)
-	folder, err := os.ReadDir("plugin")
+	akar := filepath.Join("..", "plugin") // uji berjalan di folder panel/, katalognya di akar repo
+	folder, err := os.ReadDir(akar)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +399,7 @@ func TestKatalog(t *testing.T) {
 		if !f.IsDir() {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join("plugin", f.Name(), "manifes.json"))
+		b, err := os.ReadFile(filepath.Join(akar, f.Name(), "manifes.json"))
 		if err != nil {
 			t.Errorf("%s: manifes.json tidak ada", f.Name())
 			continue
@@ -411,7 +412,7 @@ func TestKatalog(t *testing.T) {
 			continue
 		}
 		if m.Jenis == "alat" {
-			js, err := os.ReadFile(filepath.Join("plugin", f.Name(), "index.js"))
+			js, err := os.ReadFile(filepath.Join(akar, f.Name(), "index.js"))
 			if err != nil || bytes.Contains(js, []byte("\r")) {
 				t.Errorf("%s: index.js tidak ada atau memakai akhir baris Windows: %v", f.Name(), err)
 				continue
@@ -440,15 +441,15 @@ func TestKatalog(t *testing.T) {
 		return
 	}
 	if os.Getenv("AZZURA_TULIS_KATALOG") == "1" {
-		if err := os.WriteFile(filepath.Join("plugin", "daftar.json"), baru.Bytes(), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(akar, "daftar.json"), baru.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		t.Logf("plugin/daftar.json ditulis ulang: %d plugin", len(semua))
 		return
 	}
-	lama, _ := os.ReadFile(filepath.Join("plugin", "daftar.json"))
+	lama, _ := os.ReadFile(filepath.Join(akar, "daftar.json"))
 	if !bytes.Equal(bytes.ReplaceAll(lama, []byte("\r\n"), []byte("\n")), baru.Bytes()) {
-		t.Error("plugin/daftar.json tidak cocok dengan isi folder plugin/. Susun ulang: AZZURA_TULIS_KATALOG=1 go test -run TestKatalog .")
+		t.Error("plugin/daftar.json tidak cocok dengan isi folder plugin/. Susun ulang: AZZURA_TULIS_KATALOG=1 go test -run TestKatalog ./panel")
 	}
 	if l := u.p.katalogBawaan(); len(l) != len(semua) {
 		t.Errorf("katalog bawaan berisi %d plugin, seharusnya %d", len(l), len(semua))

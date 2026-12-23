@@ -4,16 +4,12 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
 )
-
-//go:embed web
-var isiWeb embed.FS
 
 type berkasWeb struct {
 	jenis, etag string

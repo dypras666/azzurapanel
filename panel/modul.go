@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"context"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -533,9 +532,6 @@ func ikutiBerkas(berkas string, lapor func(string)) (selesai func() string) {
 }
 
 // ---- dijalankan azzuramodul@.service sebagai root, di luar kotak pasir panel ----
-
-//go:embed pasang/mariadb.cnf
-var isiSetelanMaria []byte
 
 // pasangModul memasang paket Debian satu atau beberapa bagian sekaligus, misalnya "database-container".
 func pasangModul(nama string) error {

@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,9 +74,6 @@ func luncurkan(mode, nama string) error {
 
 // kodeTakJalan dipakai mode "uji" kalau versi Bun itu memakai perintah yang tidak dimiliki prosesor STB.
 const kodeTakJalan = 64
-
-//go:embed contoh/uji-bun.js
-var skripUjiBun string
 
 // ujiBun menjalankan satu versi Bun sebentar: SQLite, kompilasi cepat, enkripsi, dan server HTTP.
 func ujiBun(versi string) error {

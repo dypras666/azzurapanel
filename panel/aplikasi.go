@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,9 +19,6 @@ import (
 	"time"
 	"unicode/utf8"
 )
-
-//go:embed contoh
-var isiContoh embed.FS
 
 var contohAplikasi = map[string]bool{"web": true, "api-sqlite": true, "api-mariadb": true}
 

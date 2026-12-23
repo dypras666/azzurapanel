@@ -131,20 +131,22 @@ Database MariaDB dan paket Debian tidak pernah dihapus skrip ini.
 Butuh Go 1.27 atau lebih baru. Tidak ada pustaka luar.
 
 ```sh
-go run . -demo -data ./data-uji    # panel dengan data contoh, hanya bisa dibuka dari komputer itu
-go vet . && go test ./...          # pemeriksaan
-./bangun.sh                        # berkas rilis di dist/
+go run ./panel -demo -data ./data-uji    # panel dengan data contoh, hanya bisa dibuka dari komputer itu
+go vet ./... && go test ./...            # pemeriksaan
+./bangun.sh                              # berkas rilis di dist/
 ```
 
 | Folder | Isinya |
 | --- | --- |
-| `*.go` | panel: operasi, API, MCP, dan mesin tiap bagian |
+| `panel/` | kode Go panel: operasi, API, MCP, dan mesin tiap bagian |
 | `web/` | halaman web, tanpa kerangka kerja dan tanpa langkah bangun |
 | `pasang/` | pemasang di dalam arsip rilis, berkas layanan systemd, dan skrip copot |
 | `plugin/` | katalog plugin |
+| `contoh/` | contoh aplikasi yang bisa dipasang dari panel |
 | `pasang.sh` | pemasang satu baris |
+| `tanam.go` | menanam `web/`, `plugin/`, dan `contoh/` ke dalam program |
 
-Rilis dibuat GitHub Actions saat tag `v1.2.3` didorong. Nomor di tag harus sama dengan `Versi` di `inti.go`.
+Rilis dibuat GitHub Actions saat tag `v1.2.3` didorong. Nomor di tag harus sama dengan `Versi` di `panel/inti.go`.
 
 ## Lisensi
 

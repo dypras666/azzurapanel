@@ -1,5 +1,5 @@
 # Rilis: saat tag seperti v1.2.3 didorong, kode diuji, berkas rilis dibangun, lalu diterbitkan di GitHub Releases.
-# Nomor di tag harus sama dengan const Versi di inti.go. Kalau berbeda, bangun.sh menolak dan tidak ada yang terbit.
+# Nomor di tag harus sama dengan const Versi di panel/inti.go. Kalau berbeda, bangun.sh menolak dan tidak ada yang terbit.
 name: Rilis
 
 on:
