@@ -54,7 +54,8 @@ type isiFirewall struct {
 	Sumber    string     `json:"sumber"`
 	JagaSSH   bool       `json:"jaga_ssh"`
 	Terbuka   []PortBuka `json:"terbuka"`
-	Jaringan6 []string   `json:"jaringan6"` // jaringan IPv6 publik di rumah, supaya perangkat di rumah tetap dianggap rumah
+	Jaringan6 []string   `json:"jaringan6"`         // jaringan IPv6 publik di rumah, supaya perangkat di rumah tetap dianggap rumah
+	Hotspot   string     `json:"hotspot,omitempty"` // antarmuka hotspot WiFi: perangkat di sana boleh meminta alamat (DHCP)
 }
 
 const (
@@ -109,6 +110,9 @@ func (p *Panel) portTerbuka(s *SetelanFirewall) []PortBuka {
 			tambah(x.Port, "tcp", "MariaDB "+x.Nama, "database")
 		}
 	}
+	if w := p.simpan.Lihat().Wifi; w != nil && w.portalWifi() {
+		tambah(portDNSWifi, "udp", "Halaman sambutan hotspot (DNS)", "wifi")
+	}
 	for _, x := range s.Tambahan {
 		tambah(x.Port, x.Proto, x.Ket, "tambahan")
 	}
@@ -162,6 +166,9 @@ func (p *Panel) tulisFirewall(ctx context.Context) (berubah bool, err error) {
 func (p *Panel) tulisFirewallTerkunci() (bool, error) {
 	s := p.setelanFirewall()
 	isi := isiFirewall{Sumber: s.Sumber, JagaSSH: s.JagaSSH, Terbuka: p.portTerbuka(s), Jaringan6: p.jaringan6()}
+	if w := p.simpan.Lihat().Wifi; w != nil && w.Mode == wifiHotspot {
+		isi.Hotspot = w.Antarmuka
+	}
 	for i := range isi.Terbuka {
 		isi.Terbuka[i].Ket = "" // mengganti nama aplikasi tidak perlu memuat ulang aturan
 	}
@@ -547,6 +554,9 @@ func bacaFirewall(berkas string) (*isiFirewall, error) {
 	if len(s.Terbuka) > maksPortBuka || len(s.Jaringan6) > maksJaringan6 {
 		return nil, errors.New("isinya terlalu banyak")
 	}
+	if s.Hotspot != "" && !polaAntarmuka.MatchString(s.Hotspot) {
+		return nil, fmt.Errorf("antarmuka hotspot %q tidak sah", s.Hotspot)
+	}
 	for _, x := range s.Terbuka {
 		if x.Port < 1 || x.Port > 65535 || x.Proto != "tcp" && x.Proto != "udp" {
 			return nil, fmt.Errorf("port %d/%q tidak sah", x.Port, x.Proto)
@@ -621,7 +631,11 @@ func naskahFirewall(s *isiFirewall, ssh []int) string {
 		"		icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept",
 		"		icmpv6 type { mld-listener-query, mld-listener-report, mld-listener-done, mld2-listener-report } accept",
 		"		icmpv6 type echo-request limit rate 20/second burst 40 packets accept",
-		"		meta nfproto ipv4 udp dport 68 accept",
+		"		meta nfproto ipv4 udp dport 68 accept")
+	if s.Hotspot != "" { // permintaan alamat pertama datang dari 0.0.0.0, jadi belum terhitung jaringan rumah
+		baris(`		iifname "` + s.Hotspot + `" udp dport 67 accept`)
+	}
+	baris(
 		"		ip6 saddr fe80::/10 udp dport 546 accept",
 		`		iifname "podman*" meta l4proto { tcp, udp } th dport 53 accept`, // container mencari nama lewat DNS Podman di STB
 		"		ip saddr @rumah4 goto dari_rumah",

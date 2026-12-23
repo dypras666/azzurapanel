@@ -57,7 +57,8 @@ for u in azzurapanel.socket azzurapanel.service; do
 	salin $u "/etc/systemd/system/$u" 644 && unit=ya panel=ya
 done
 for u in azzura-app@.service azzura-siap@.service azzura-bun@.service azzura-plugin@.service azzuramodul@.service \
-	azzuraoptimasi.service azzuraperbarui.service azzurafirewall.service azzurakeamanan.service azzurakeamanan.timer; do
+	azzuraoptimasi.service azzuraperbarui.service azzurafirewall.service azzurakeamanan.service azzurakeamanan.timer \
+	azzurawifi.service azzurawifi-pindai.service; do
 	salin $u "/etc/systemd/system/$u" 644 && unit=ya
 done
 salin pasir.conf /etc/systemd/system/azzura-.service.d/pasir.conf 644 && unit=ya

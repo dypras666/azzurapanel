@@ -59,6 +59,7 @@ type Panel struct {
 	sibuk        map[string]bool // aplikasi dan plugin yang sedang dikerjakan
 	plugin       keadaanPlugin
 	fw           keadaanFirewall
+	wifi         keadaanWifi
 	waf          keadaanWAF
 	pembaruan    keadaanPembaruan
 
@@ -126,6 +127,7 @@ func (p *Panel) Latar(ctx context.Context) {
 			}
 			go p.pemicuBerkala(ctx, t)
 			go p.segarkanFirewall(ctx)
+			p.aturDNSWifi()
 			go p.cekPembaruan(ctx, t)
 		}
 	}
@@ -239,6 +241,9 @@ func (p *Panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			tulisGalat(w, errors.New("kesalahan di dalam panel"))
 		}
 	}()
+	if p.belokSambutan(w, r) {
+		return
+	}
 	if !p.hostSah(r.Host) {
 		tulisGalat(w, galat(http.StatusMisdirectedRequest, "alamat %q belum diizinkan. Buka panel lewat IP STB, atau tambahkan nama ini di Pengaturan", potong(r.Host, 100)))
 		return
@@ -251,6 +256,8 @@ func (p *Panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.layaniMCP(w, r)
 	case jalur == "/api/v1" || strings.HasPrefix(jalur, "/api/"):
 		p.layaniAPI(w, r)
+	case jalur == "/sambutan" || strings.HasPrefix(jalur, "/sambutan/"):
+		p.layaniSambutan(w, r)
 	case jalur == "/sehat":
 		h.Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "ok\n")
@@ -459,6 +466,8 @@ func (p *Panel) khusus(metode string, ruas []string) func(http.ResponseWriter, *
 		return p.unggah
 	case metode == "POST" && len(ruas) == 3 && ruas[0] == "aplikasi" && ruas[2] == "unggah":
 		return p.unggahApp(ruas[1])
+	case kunci == "POST wifi/gambar":
+		return p.unggahGambarSambutan
 	case kunci == "GET fm/unduh":
 		return p.unduhFM
 	case kunci == "POST fm/unggah":

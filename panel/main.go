@@ -56,7 +56,7 @@ func main() {
 		err = infoPanel(*folder)
 	case "perbarui":
 		err = perbaruiRoot(*folder)
-	case "modul", "optimasi", "firewall", "keamanan": // dipanggil layanan azzuramodul@, azzuraoptimasi, azzurafirewall, dan azzurakeamanan
+	case "modul", "optimasi", "firewall", "keamanan", "wifi": // dipanggil layanan azzuramodul@, azzuraoptimasi, azzurafirewall, azzurakeamanan, dan azzurawifi
 		if err = sebagaiRoot(kata, f.Arg(0), *folder); err != nil {
 			fmt.Println("GAGAL: " + err.Error()) // dibaca panel dari catatan layanannya
 			os.Exit(1)
@@ -112,6 +112,8 @@ func sebagaiRoot(kata, arg, folder string) error {
 		return firewallRoot(folder, arg)
 	case kata == "keamanan" && arg == "":
 		return keamananRoot(folder)
+	case kata == "wifi":
+		return wifiRoot(folder, arg)
 	}
 	return errors.New("perintah ini hanya untuk dipakai systemd")
 }

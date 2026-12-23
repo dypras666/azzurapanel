@@ -922,6 +922,9 @@ func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, minta string, sete
 
 func (p *Panel) hapusPlugin(ctx context.Context, x *PluginTerpasang, hapusData bool, lapor func(string)) (any, error) {
 	m, pesan := &x.Manifes, "Plugin "+x.Manifes.Nama+" dihapus"
+	if err := p.matikanHalaman(ctx, m, lapor); err != nil {
+		return nil, err
+	}
 	if m.Jenis == "container" && p.modulAktif("container") {
 		if err := p.lepasTujuan(ctx, "container", awalanPlugin+m.ID); err != nil {
 			return nil, err
@@ -1434,7 +1437,9 @@ func (p *Panel) opsPlugin() []*Operasi {
 					if err != nil {
 						return nil, err
 					}
-					if m.Jenis == "container" && aktif {
+					if m.Jenis == "halaman" && !aktif {
+						err = p.matikanHalaman(ctx, m, lapor)
+					} else if m.Jenis == "container" && aktif {
 						err = p.nyalakanWadah(ctx, x, lapor)
 					} else if m.Jenis == "container" && p.modulAktif("container") {
 						lapor("Menghentikan container")

@@ -1,0 +1,11 @@
+# Memindai jaringan WiFi di sekitar STB, sekali jalan. Dipanggil AzzuraPanel dari halaman WiFi.
+[Unit]
+Description=AzzuraPanel: memindai jaringan WiFi
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel wifi pindai
+# Hasilnya dibaca panel dari berkas ini.
+StandardOutput=truncate:/run/azzurapanel/wifi-pindai.json
+StandardError=inherit
+TimeoutStartSec=45

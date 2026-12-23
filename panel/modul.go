@@ -32,6 +32,7 @@ type Modul struct {
 	program string // sudah ada berarti paketnya sudah terpasang
 	tanda   string // tautan yang dibuat systemd selama layanannya dinyalakan. Kosong: cukup dicatat panel
 	pilihan bool   // mati sampai dinyalakan pemilik STB
+	dalam   bool   // mesin milik plugin: dinyalakan dan dimatikan plugin itu, jadi tidak tampil di daftar bagian
 }
 
 const (
@@ -52,6 +53,8 @@ var daftarModul = []Modul{
 	{ID: "container", Kelompok: "utama", Nama: "Container", Ket: "Program siap pakai dari Docker Hub, dijalankan Podman. Tidak memakai RAM selama tidak ada container yang jalan.", Disk: 110, Paket: []string{"podman", "aardvark-dns", "nftables", "catatonit"},
 		unit: []string{"podman.socket", "podman-restart.service"}, program: "/usr/bin/podman", tanda: "/etc/systemd/system/sockets.target.wants/podman.socket"},
 	{ID: "domain", Kelompok: "utama", Nama: "Domain dan SSL", Ket: "Membuka aplikasi ke internet lewat Cloudflare, mengatur DNS, dan sertifikat SSL.", Paket: []string{}},
+	{ID: "wifi", Kelompok: "utama", Nama: "WiFi", Ket: "Hotspot dan sambungan WiFi untuk plugin AzzWifi Manager.", Disk: 3, RAM: 4, Paket: []string{"hostapd", "wpasupplicant", "iw", "nftables"},
+		unit: []string{unitWifi}, program: "/usr/sbin/hostapd", tanda: folderNyala + unitWifi, pilihan: true, dalam: true},
 	{ID: "optimasi", Kelompok: "keamanan", Nama: "Optimasi STB", Ket: "CPU selalu di kecepatan penuh, penyimpanan lebih tanggap saat sibuk, dan RAM yang dipakai program lebih kecil.", Paket: []string{},
 		unit: []string{unitOptimasi}, tanda: folderNyala + unitOptimasi},
 	{ID: "firewall", Kelompok: "keamanan", Nama: "Firewall", Ket: "Hanya port yang perlu yang bisa dimasuki dari jaringan. Aturannya dijalankan kernel, jadi tidak ada proses tambahan dan tidak memakai RAM.", Disk: 1, Paket: []string{"nftables"}, Atur: true,
@@ -317,6 +320,9 @@ func (p *Panel) opsModul() []*Operasi {
 				out := []map[string]any{}
 				for i := range daftarModul {
 					m := &daftarModul[i]
+					if m.dalam {
+						continue
+					}
 					ada, _ := p.mesinPlugin.Modul(m)
 					x := map[string]any{"id": m.ID, "nama": m.Nama, "ket": m.Ket, "kelompok": m.Kelompok, "disk_mb": m.Disk, "ram_mb": m.RAM, "paket": m.Paket,
 						"atur": m.Atur, "terpasang": ada, "aktif": p.modulAktif(m.ID), "rinci": ""}

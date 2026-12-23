@@ -1,0 +1,24 @@
+# WiFi STB: hotspot (hostapd) atau sambungan ke WiFi lain (wpa_supplicant). Diatur lewat plugin "AzzWifi Manager".
+# Perintah di bawah menyiapkan alamat dan DHCP, lalu berubah menjadi hostapd atau wpa_supplicant, jadi hanya ada
+# satu proses. Kabel LAN tidak disentuh.
+[Unit]
+Description=AzzuraPanel: WiFi (hotspot atau sambungan)
+After=systemd-networkd.service azzurafirewall.service
+Wants=systemd-networkd.service
+
+[Service]
+Type=exec
+RuntimeDirectory=azzurawifi
+RuntimeDirectoryMode=0700
+ExecStart=/usr/local/bin/azzurapanel wifi nyala
+# Alamat, DHCP, dan aturan beloknya dibuang lagi saat WiFi dimatikan.
+ExecStopPost=/usr/local/bin/azzurapanel wifi mati
+Restart=on-failure
+RestartSec=15
+MemoryMax=48M
+# WiFi tidak boleh mengganggu aplikasi dan database.
+OOMScoreAdjust=300
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

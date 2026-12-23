@@ -31,6 +31,7 @@ type Data struct {
 	ModulNyala []string          `json:"modul_nyala,omitempty"` // bagian pilihan yang dinyalakan
 	Firewall   *SetelanFirewall  `json:"firewall,omitempty"`
 	WAF        *SetelanWAF       `json:"waf,omitempty"`
+	Wifi       *SetelanWifi      `json:"wifi,omitempty"`
 }
 
 // Setelan bisa diubah dari halaman Pengaturan.

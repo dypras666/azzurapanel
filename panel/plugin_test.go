@@ -512,11 +512,18 @@ func TestModul(t *testing.T) {
 		l, _ := urai(t, isi)["modul"].([]any)
 		return l
 	}
-	if l := aktif(); len(l) != len(daftarModul)-1 || slices.Contains(l, any("waf")) {
+	// Mesin milik plugin (misalnya WiFi) tidak tampil di daftar bagian dan baru menyala lewat pluginnya.
+	tampak := 0
+	for _, m := range daftarModul {
+		if !m.dalam {
+			tampak++
+		}
+	}
+	if l := aktif(); len(l) != tampak-1 || slices.Contains(l, any("wifi")) || slices.Contains(l, any("waf")) {
 		t.Fatalf("bagian aktif di awal: %v", l)
 	}
 	r, isi := u.api("baca", "GET", "/api/v1/modul", nil)
-	if l, _ := urai(t, isi)["modul"].([]any); r.StatusCode != 200 || len(l) != len(daftarModul) || l[0].(map[string]any)["kelompok"] != "utama" {
+	if l, _ := urai(t, isi)["modul"].([]any); r.StatusCode != 200 || len(l) != tampak || l[0].(map[string]any)["kelompok"] != "utama" {
 		t.Fatalf("daftar bagian: %d %s", r.StatusCode, isi)
 	}
 	if r, _ := u.api("kelola", "POST", "/api/v1/modul/domain/matikan", nil); r.StatusCode != 403 {
@@ -558,7 +565,7 @@ func TestModul(t *testing.T) {
 	if x := u.tungguTugas(isi); x.Galat != "" {
 		t.Fatal(x.Galat)
 	}
-	if l := aktif(); len(l) != len(daftarModul) {
+	if l := aktif(); len(l) != tampak {
 		t.Errorf("setelah dinyalakan semua: %v", l)
 	}
 	if r, isi := u.api("baca", "GET", "/api/v1/alamat", nil); r.StatusCode != 200 {

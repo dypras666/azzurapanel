@@ -1,0 +1,16 @@
+{
+	"id": "azzwifimanager",
+	"nama": "AzzWifi Manager",
+	"versi": "1.0.0",
+	"ket": "Mengatur WiFi STB: mode hotspot supaya HP, tablet kasir, atau laptop bisa membuka aplikasi di STB tanpa router, atau menyambung ke WiFi yang sudah ada. Hotspot punya halaman sambutan sendiri berisi tombol aplikasi, keterangan, kabar, logo, dan gambar latar. Selama WiFi mati tidak ada proses yang berjalan.",
+	"kelompok": "alat",
+	"jenis": "halaman",
+	"halaman": "wifi",
+	"ukuran_mb": 3,
+	"ram_mb": 4,
+	"info": [
+		{"judul": "Mode hotspot", "isi": "STB memancarkan WiFi sendiri di alamat 10.77.0.1. Tanpa berbagi internet, perangkat yang baru tersambung langsung melihat halaman sambutan."},
+		{"judul": "Yang dipasang", "isi": "Paket hostapd dari Debian, sekitar 3 MB, saat WiFi pertama kali dinyalakan. Selama menyala hanya ada satu proses kecil, sekitar 4 MB RAM."},
+		{"judul": "Kabel LAN aman", "isi": "Yang diatur hanya perangkat WiFi. Sambungan kabel LAN STB tidak pernah diubah, jadi panel tetap bisa dibuka lewat kabel."}
+	]
+}

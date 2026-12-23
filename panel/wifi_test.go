@@ -1,0 +1,304 @@
+package main
+
+import (
+	"bytes"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestKunciWifi(t *testing.T) {
+	t.Parallel()
+	// Vektor uji dari lampiran standar IEEE 802.11i.
+	if k := kunciWifi("IEEE", "password"); k != "f42c6fc52df0ebef9ebb4b90b38a5f902e83fe1b135a70e23aed762e9710a12e" {
+		t.Errorf("kunci WPA2 salah: %s", k)
+	}
+	for sandi, sah := range map[string]bool{"12345678": true, "pendek": false, "ada\nbaris": false, strings.Repeat("a", 64): false, "sandi dengan spasi!": true} {
+		if (cekSandiWifi(sandi) == nil) != sah {
+			t.Errorf("sandi %q: sah seharusnya %v", sandi, sah)
+		}
+	}
+	for ssid, sah := range map[string]bool{"Toko Maju": true, "": false, " awal": false, "baris\nbaru": false, strings.Repeat("a", 33): false} {
+		if (cekSSID(ssid) == nil) != sah {
+			t.Errorf("nama %q: sah seharusnya %v", ssid, sah)
+		}
+	}
+}
+
+func TestNaskahWifi(t *testing.T) {
+	t.Parallel()
+	kunci := kunciWifi("Toko", "rahasia123")
+	s := &isiWifi{Mode: wifiHotspot, Antarmuka: "wlan0", SSID: "Toko\"\nwpa=0", Kunci: kunci, Kanal: 6, Portal: true, PortPanel: 8088}
+	if s.periksa() == nil {
+		t.Error("nama WiFi berisi baris baru lolos")
+	}
+	s.SSID = "Toko Maju"
+	if err := s.periksa(); err != nil {
+		t.Fatal(err)
+	}
+	h := naskahHostapd(s)
+	for _, mau := range []string{"interface=wlan0\n", "ssid2=546f6b6f204d616a75\n", "wpa=2\n", "rsn_pairwise=CCMP\n", "wpa_psk=" + kunci + "\n", "channel=6\n"} {
+		if !strings.Contains(h, mau) {
+			t.Errorf("hostapd.conf tidak memuat %q:\n%s", mau, h)
+		}
+	}
+	if strings.Contains(h, "Toko Maju") || strings.Contains(h, "rahasia123") {
+		t.Errorf("nama atau sandi tertulis mentah:\n%s", h)
+	}
+	j := naskahJaringan(s)
+	for _, mau := range []string{"Name=wlan0\n", "Address=10.77.0.1/24\n", "DHCPServer=yes\n", "DNS=10.77.0.1\n"} {
+		if !strings.Contains(j, mau) {
+			t.Errorf("berkas jaringan tidak memuat %q:\n%s", mau, j)
+		}
+	}
+	if strings.Contains(j, "IPMasquerade") || strings.Contains(j, "eth0") {
+		t.Errorf("hotspot tanpa internet tidak boleh meneruskan apa pun:\n%s", j)
+	}
+	b := naskahBelok(s)
+	if !strings.Contains(b, `iifname "wlan0" ip daddr 10.77.0.1 tcp dport 80 redirect to :8088`) || !strings.Contains(b, `iifname "wlan0" udp dport 53 redirect to :5380`) {
+		t.Errorf("aturan belok:\n%s", b)
+	}
+	s.Internet, s.Portal = true, false
+	if j := naskahJaringan(s); !strings.Contains(j, "IPMasquerade=ipv4\n") || strings.Contains(j, "DNS=10.77.0.1") {
+		t.Errorf("hotspot berbagi internet:\n%s", j)
+	}
+	if strings.Contains(naskahBelok(s), "dport 53") {
+		t.Error("DNS dibelokkan padahal internet dibagikan")
+	}
+	c := &isiWifi{Mode: wifiSambung, Antarmuka: "wlan1", SSIDSambung: "Rumah", KunciSambung: kunci}
+	if err := c.periksa(); err != nil {
+		t.Fatal(err)
+	}
+	if w := naskahSupplicant(c); !strings.Contains(w, "ssid=52756d6168\n") || !strings.Contains(w, "psk="+kunci+"\n") {
+		t.Errorf("wpa.conf:\n%s", w)
+	}
+	if j := naskahJaringan(c); !strings.Contains(j, "DHCP=ipv4\n") || !strings.Contains(j, "RouteMetric=600\n") || strings.Contains(j, "DHCPServer") {
+		t.Errorf("berkas jaringan mode sambung:\n%s", j)
+	}
+	c.KunciSambung = ""
+	if !strings.Contains(naskahSupplicant(c), "key_mgmt=NONE") {
+		t.Error("jaringan tanpa sandi")
+	}
+	for _, salah := range []*isiWifi{
+		{Mode: wifiHotspot, Antarmuka: "eth0", SSID: "A", Kunci: kunci, Kanal: 6, PortPanel: 8088},
+		{Mode: wifiHotspot, Antarmuka: "wlan0", SSID: "A", Kunci: "", Kanal: 6, PortPanel: 8088},
+		{Mode: wifiHotspot, Antarmuka: "wlan0", SSID: "A", Kunci: kunci, Kanal: 14, PortPanel: 8088},
+		{Mode: wifiSambung, Antarmuka: "wlan0; rm -rf /", SSIDSambung: "A"},
+		{Mode: "lain", Antarmuka: "wlan0"},
+	} {
+		if salah.periksa() == nil {
+			t.Errorf("setelan yang salah lolos: %+v", salah)
+		}
+	}
+}
+
+func TestPindaiDanARP(t *testing.T) {
+	t.Parallel()
+	l := uraiPindai("BSS 02:00:5e:00:53:01(on wlan0)\n\tfreq: 2437\n\tcapability: ESS Privacy ShortSlotTime (0x0411)\n\tsignal: -52.00 dBm\n\tSSID: Rumah\n\tRSN:\t * Version: 1\n" +
+		"BSS 02:00:5e:00:53:02(on wlan0)\n\tfreq: 2412.0\n\tcapability: ESS (0x0401)\n\tsignal: -80.00 dBm\n\tSSID: Tamu\n" +
+		"BSS 02:00:5e:00:53:03(on wlan0)\n\tfreq: 2462\n\tsignal: -40.00 dBm\n\tSSID: Rumah\n\tRSN:\n" +
+		"BSS 02:00:5e:00:53:04(on wlan0)\n\tfreq: 2462\n\tsignal: -30.00 dBm\n\tSSID: \n")
+	if len(l) != 2 || l[0] != (JaringanWifi{SSID: "Rumah", Sinyal: -40, Kanal: 11, Aman: true}) || l[1] != (JaringanWifi{SSID: "Tamu", Sinyal: -80, Kanal: 1}) {
+		t.Errorf("hasil pindai: %+v", l)
+	}
+	k := uraiARP("IP address       HW type     Flags       HW address            Mask     Device\n"+
+		"10.77.0.21       0x1         0x2         02:00:5e:00:53:21     *        wlan0\n"+
+		"10.77.0.22       0x1         0x0         00:00:00:00:00:00     *        wlan0\n"+
+		"192.0.2.9        0x1         0x2         02:00:5e:00:53:09     *        eth0\n", "wlan0")
+	if len(k) != 1 || k[0].IP != "10.77.0.21" {
+		t.Errorf("perangkat hotspot: %+v", k)
+	}
+}
+
+func TestJawabDNS(t *testing.T) {
+	t.Parallel()
+	tanya := func(jenis byte) []byte {
+		return append([]byte{0xab, 0xcd, 0x01, 0, 0, 1, 0, 0, 0, 0, 0, 0, 6, 'c', 'o', 'n', 't', 'o', 'h', 3, 'c', 'o', 'm', 0}, 0, jenis, 0, 1)
+	}
+	j := jawabDNS(tanya(1), netip.MustParseAddr("10.77.0.1"))
+	if len(j) != len(tanya(1))+16 || j[0] != 0xab || j[2]&0x80 == 0 || j[3]&0x0f != 0 || j[7] != 1 || !bytes.HasSuffix(j, []byte{0, 4, 10, 77, 0, 1}) {
+		t.Errorf("jawaban A: %x", j)
+	}
+	if j := jawabDNS(tanya(28), netip.MustParseAddr("10.77.0.1")); len(j) != len(tanya(28)) || j[7] != 0 || j[2]&0x80 == 0 {
+		t.Errorf("jawaban AAAA harus kosong: %x", j)
+	}
+	for _, rusak := range [][]byte{nil, {1, 2, 3}, tanya(1)[:20], append(bytes.Clone(tanya(1)[:12]), 0xc0, 12, 0, 1, 0, 1)} {
+		if j := jawabDNS(rusak, netip.MustParseAddr("10.77.0.1")); j != nil {
+			t.Errorf("paket rusak dijawab: %x", j)
+		}
+	}
+	jawab := tanya(1)
+	jawab[2] |= 0x80
+	if jawabDNS(jawab, netip.MustParseAddr("10.77.0.1")) != nil {
+		t.Error("paket jawaban dijawab lagi")
+	}
+}
+
+func TestWifi(t *testing.T) {
+	wifiOtomatis = false
+	t.Cleanup(func() { wifiOtomatis = true })
+	u := buatUji(t)
+	u.p.wifi.antarmuka = func() []string { return []string{"wlan0", "wlan1"} }
+	if r, _ := u.web("GET", "/api/v1/wifi", nil); r.StatusCode != 409 {
+		t.Fatalf("wifi terbuka tanpa plugin: %d", r.StatusCode)
+	}
+	if x := u.selesai("POST", "/api/v1/plugin/azzwifimanager", nil); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	_, isi := u.web("GET", "/api/v1/wifi", nil)
+	if d := urai(t, isi); d["mode"] != "mati" || d["ada_sandi"] != false {
+		t.Fatalf("keadaan awal: %s", isi)
+	}
+	for _, salah := range []map[string]any{
+		{"mode": "hotspot", "ssid": "Toko Maju"},                                              // tanpa sandi
+		{"mode": "hotspot", "ssid": "Toko Maju", "sandi": "pendek"},                           // sandi terlalu pendek
+		{"mode": "hotspot", "ssid": "Toko Maju", "sandi": "rahasia123", "antarmuka": "wlan9"}, // antarmuka tidak ada
+		{"mode": "hotspot", "ssid": "Toko Maju", "sandi": "rahasia123", "kanal": 13},
+		{"mode": "sambung", "ssid": "Rumah"},
+	} {
+		if r, isi := u.web("PUT", "/api/v1/wifi", salah); r.StatusCode != 400 {
+			t.Errorf("%v: %d %s", salah, r.StatusCode, isi)
+		}
+	}
+	if x := u.selesai("PUT", "/api/v1/wifi", map[string]any{"mode": "hotspot", "ssid": "Toko Maju", "sandi": "rahasia123"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	b, err := os.ReadFile(filepath.Join(u.p.folder, berkasWifi))
+	if err != nil || strings.Contains(string(b), "rahasia123") {
+		t.Fatalf("wifi.json: %v %s", err, b)
+	}
+	s, err := bacaWifi(filepath.Join(u.p.folder, berkasWifi))
+	if err != nil || s.Mode != wifiHotspot || s.Antarmuka != "wlan0" || s.Kunci != kunciWifi("Toko Maju", "rahasia123") || !s.Portal || s.Kanal != 6 {
+		t.Fatalf("isi wifi.json: %v %+v", err, s)
+	}
+	_, isi = u.web("GET", "/api/v1/wifi", nil)
+	if strings.Contains(isi, s.Kunci) || strings.Contains(isi, "rahasia123") || urai(t, isi)["ada_sandi"] != true || urai(t, isi)["portal"] != true {
+		t.Errorf("wifi_lihat: %s", isi)
+	}
+	// Firewall mengizinkan DHCP di antarmuka hotspot dan DNS halaman sambutan.
+	if _, err := u.p.tulisFirewall(contextUji); err != nil {
+		t.Fatal(err)
+	}
+	f, err := bacaFirewall(filepath.Join(u.p.folder, berkasFirewall))
+	if err != nil || f.Hotspot != "wlan0" {
+		t.Fatalf("firewall.json: %v %+v", err, f)
+	}
+	if n := naskahFirewall(f, nil); !strings.Contains(n, `iifname "wlan0" udp dport 67 accept`) || !strings.Contains(n, "5380") {
+		t.Errorf("aturan firewall untuk hotspot:\n%s", n)
+	}
+	// Nama diganti tanpa sandi ditolak, karena kuncinya terikat ke nama. Tanpa mengganti nama, sandi lama tetap dipakai.
+	if r, _ := u.web("PUT", "/api/v1/wifi", map[string]any{"mode": "hotspot", "ssid": "Nama Lain"}); r.StatusCode != 400 {
+		t.Errorf("nama baru tanpa sandi: %d", r.StatusCode)
+	}
+	if x := u.selesai("PUT", "/api/v1/wifi", map[string]any{"mode": "hotspot", "internet": true, "kanal": 11}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if s, _ := bacaWifi(filepath.Join(u.p.folder, berkasWifi)); s == nil || s.SSID != "Toko Maju" || !s.Internet || s.Portal || s.Kanal != 11 {
+		t.Errorf("setelah berbagi internet: %+v", s)
+	}
+	if x := u.selesai("PUT", "/api/v1/wifi", map[string]any{"mode": "hotspot"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+
+	// Halaman sambutan.
+	if r, isi := u.web("PUT", "/api/v1/wifi/sambutan", map[string]any{"judul": "Toko <b>Maju</b>", "keterangan": "Buka tiap hari\nJam 8", "templat": "senja",
+		"tautan": []string{"Kasir | 3000 | Untuk <kasir>", "Situs | https://contoh.example/a?b=1&c=2"}, "berita": []string{"Libur | Tutup tanggal 1"}}); r.StatusCode != 200 {
+		t.Fatalf("sambutan: %d %s", r.StatusCode, isi)
+	}
+	for _, salah := range []map[string]any{
+		{"judul": "A", "tautan": []string{"Kasir | javascript:alert(1)"}},
+		{"judul": "A", "tautan": []string{"Kasir | 70000"}},
+		{"judul": "A", "tautan": []string{" | 3000"}},
+		{"judul": "A", "templat": "pelangi"},
+		{"judul": " "},
+	} {
+		if r, isi := u.web("PUT", "/api/v1/wifi/sambutan", salah); r.StatusCode != 400 {
+			t.Errorf("%v: %d %s", salah, r.StatusCode, isi)
+		}
+	}
+	buka := func(jalur, host, dari string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", jalur, nil)
+		r.Host, r.RemoteAddr = host, dari
+		w := httptest.NewRecorder()
+		u.p.ServeHTTP(w, r)
+		return w
+	}
+	w := buka("/sambutan/", "10.77.0.1:8088", "10.77.0.21:40000")
+	html := w.Body.String()
+	for _, mau := range []string{`class="t-senja"`, "Toko &lt;b&gt;Maju&lt;/b&gt;", `href="http://10.77.0.1:3000/"`, "Untuk &lt;kasir&gt;", `href="https://contoh.example/a?b=1&amp;c=2"`, "<h3>Libur</h3>", "Tutup tanggal 1"} {
+		if !strings.Contains(html, mau) {
+			t.Errorf("halaman sambutan tidak memuat %q:\n%s", mau, html)
+		}
+	}
+	if w.Code != 200 || strings.Contains(html, "<b>Maju") || strings.Contains(html, "<script") {
+		t.Errorf("halaman sambutan: %d\n%s", w.Code, html)
+	}
+	if w := buka("/sambutan/gaya.css", "10.77.0.1:8088", "10.77.0.21:40000"); w.Code != 200 || !strings.Contains(w.Body.String(), ".t-senja") {
+		t.Errorf("gaya: %d", w.Code)
+	}
+	// HP yang memeriksa "apakah WiFi ini perlu login" dan alamat tanpa port diarahkan ke halaman sambutan.
+	for _, x := range [][2]string{{"/generate_204", "connectivitycheck.gstatic.com"}, {"/hotspot-detect.html", "captive.apple.com"}, {"/", "10.77.0.1"}} {
+		if w := buka(x[0], x[1], "10.77.0.21:40000"); w.Code != 302 || w.Header().Get("Location") != "http://10.77.0.1:"+strings.TrimPrefix(w.Header().Get("Location"), "http://10.77.0.1:") || !strings.HasSuffix(w.Header().Get("Location"), "/sambutan/") {
+			t.Errorf("%s%s dari hotspot: %d %s", x[1], x[0], w.Code, w.Header().Get("Location"))
+		}
+	}
+	// Panel sendiri tetap terbuka di port-nya, dan perangkat di luar hotspot tidak pernah dibelokkan.
+	if w := buka("/", "10.77.0.1:8088", "10.77.0.21:40000"); w.Code != 200 {
+		t.Errorf("panel dari hotspot: %d", w.Code)
+	}
+	if w := buka("/generate_204", "connectivitycheck.gstatic.com", "192.0.2.5:40000"); w.Code == 302 {
+		t.Error("perangkat di luar hotspot ikut dibelokkan")
+	}
+
+	// Gambar: hanya PNG, JPEG, dan WebP.
+	png := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 64)...)
+	kirim := func(jenis string, b []byte) int {
+		req, _ := http.NewRequest("POST", u.s.URL+"/api/v1/wifi/gambar?jenis="+jenis, bytes.NewReader(b))
+		req.Header.Set("Authorization", "Bearer "+u.token["kelola"])
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		return r.StatusCode
+	}
+	if a, b, c := kirim("logo", png), kirim("logo", []byte("<svg onload=alert(1)>")), kirim("lain", png); a != 201 || b != 415 || c != 400 {
+		t.Errorf("unggah gambar: %d %d %d", a, b, c)
+	}
+	if w := buka("/sambutan/logo", "10.77.0.1:8088", "10.77.0.21:40000"); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("logo: %d %s", w.Code, w.Header().Get("Content-Type"))
+	}
+	if w := buka("/sambutan/", "10.77.0.1:8088", "10.77.0.21:40000"); !strings.Contains(w.Body.String(), `class="logo"`) {
+		t.Error("logo tidak tampil di halaman")
+	}
+	if r, _ := u.web("DELETE", "/api/v1/wifi/gambar", map[string]any{"jenis": "logo"}); r.StatusCode != 200 {
+		t.Errorf("hapus gambar: %d", r.StatusCode)
+	}
+	if w := buka("/sambutan/logo", "10.77.0.1:8088", "10.77.0.21:40000"); w.Code != 404 {
+		t.Errorf("logo setelah dihapus: %d", w.Code)
+	}
+
+	// Mode sambung, lalu plugin dimatikan: WiFi ikut mati.
+	if x := u.selesai("PUT", "/api/v1/wifi", map[string]any{"mode": "sambung", "ssid": "Rumah", "sandi": "sandirumah1", "antarmuka": "wlan1"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if s, _ := bacaWifi(filepath.Join(u.p.folder, berkasWifi)); s == nil || s.Mode != wifiSambung || s.Antarmuka != "wlan1" || s.KunciSambung != kunciWifi("Rumah", "sandirumah1") {
+		t.Errorf("mode sambung: %+v", s)
+	}
+	if w := buka("/generate_204", "connectivitycheck.gstatic.com", "10.77.0.21:40000"); w.Code == 302 {
+		t.Error("masih dibelokkan padahal hotspot sudah mati")
+	}
+	if x := u.selesai("PUT", "/api/v1/plugin/azzwifimanager/aktif", map[string]any{"aktif": false}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if s, _ := bacaWifi(filepath.Join(u.p.folder, berkasWifi)); s == nil || s.Mode != wifiMati || u.p.modulAktif("wifi") {
+		t.Errorf("plugin dimatikan, tetapi WiFi masih menyala: %+v", s)
+	}
+	if r, _ := u.web("GET", "/api/v1/wifi", nil); r.StatusCode != 409 {
+		t.Errorf("wifi masih terbuka setelah plugin dimatikan: %d", r.StatusCode)
+	}
+}

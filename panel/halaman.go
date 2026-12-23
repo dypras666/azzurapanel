@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"sort"
 )
@@ -16,6 +17,8 @@ var (
 	// halamanPlugin memetakan kunci halaman ke bagian panel yang dibutuhkannya. Kosong berarti tidak butuh bagian apa pun.
 	halamanPlugin = map[string]string{}
 	opsHalaman    []func(p *Panel) []*Operasi
+	// halamanMati dipanggil saat plugin pemilik halaman dimatikan atau dihapus, untuk menghentikan yang dinyalakan dari halaman itu.
+	halamanMati = map[string]func(p *Panel, ctx context.Context, lapor func(string)) error{}
 )
 
 // daftarHalaman dipanggil dari init() berkas pemilik halaman, jadi menambah halaman tidak mengubah berkas lain.
@@ -41,4 +44,12 @@ func (p *Panel) butuhHalaman(kunci string) error {
 		return nil
 	}
 	return galat(409, "kemampuan ini milik plugin yang belum dipasang atau sedang dimatikan. Pasang atau aktifkan dulu di halaman Plugin")
+}
+
+// matikanHalaman menghentikan yang dinyalakan dari halaman sebuah plugin. Untuk kebanyakan halaman tidak ada apa-apa.
+func (p *Panel) matikanHalaman(ctx context.Context, m *Manifes, lapor func(string)) error {
+	if f := halamanMati[m.Halaman]; m.Jenis == "halaman" && f != nil {
+		return f(p, ctx, lapor)
+	}
+	return nil
 }
