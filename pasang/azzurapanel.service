@@ -1,0 +1,47 @@
+[Unit]
+Description=AzzuraPanel, panel server ringan
+Requires=azzurapanel.socket
+After=network.target azzurapanel.socket podman.socket mariadb.service azzuraoptimasi.service
+
+[Service]
+ExecStart=/usr/local/bin/azzurapanel
+Restart=always
+RestartSec=3
+Environment=GOMEMLIMIT=64MiB
+# Layanan yang juga punya skrip SysV (misalnya mariadb) dinyalakan dan dimatikan lewat systemd saja. Tanpa ini,
+# systemctl mencoba mengubah /etc dari dalam kotak pasir panel, dan itu tidak bisa.
+Environment=SYSTEMCTL_SKIP_SYSV=1
+MemoryMax=256M
+# Kalau proses cadangan kehabisan memori, hanya proses itu yang berhenti, panelnya tetap jalan.
+OOMPolicy=continue
+# Saat RAM STB habis, panel termasuk yang paling akhir dihentikan kernel, supaya STB tetap bisa diurus.
+OOMScoreAdjust=-500
+
+# Panel hanya bisa menulis ke folder datanya sendiri, ke /srv (kode aplikasi dan data container), dan ke folder Bun dan cloudflared.
+StateDirectory=azzurapanel
+StateDirectoryMode=0700
+ProtectSystem=strict
+ReadWritePaths=/srv /opt/azzurapanel
+UMask=0002
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

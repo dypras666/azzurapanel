@@ -1,0 +1,17 @@
+# Memperbarui AzzuraPanel ke rilis terbaru. Dijalankan panel (otomatis atau lewat tombol) sebagai root, di luar kotak pasirnya.
+# Sengaja tidak terikat pada azzurapanel.service: panel dimulai ulang di tengah pembaruan, dan ini harus tetap berjalan.
+[Unit]
+Description=AzzuraPanel: memperbarui panel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel perbarui
+# Kemajuannya dibaca panel dari berkas ini.
+StandardOutput=truncate:/run/azzurapanel/perbarui.log
+StandardError=inherit
+# Mengunduh paling lama 10 menit, memasang 5 menit, dan sisanya untuk memeriksa atau mengembalikan versi lama.
+TimeoutStartSec=20min
+# Kalau dihentikan di tengah jalan, versi lama sempat dikembalikan dulu.
+TimeoutStopSec=3min

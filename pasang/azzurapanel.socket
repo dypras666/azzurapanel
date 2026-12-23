@@ -1,0 +1,13 @@
+# Jalan masuk ke panel untuk Cloudflare Tunnel. Hanya cloudflared yang bisa memakainya, jadi panel bisa mempercayai
+# IP pengunjung yang disebut Cloudflare di sini, dan tidak mempercayainya di port biasa.
+[Unit]
+Description=Jalan masuk AzzuraPanel dari Cloudflare Tunnel
+
+[Socket]
+ListenStream=/run/azzurapanel/tunnel.sock
+SocketGroup=azzura-tunnel
+SocketMode=0660
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

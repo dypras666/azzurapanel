@@ -1,0 +1,21 @@
+# Setelan MariaDB dari AzzuraPanel, untuk server kecil dengan RAM sekitar 2 GB dan penyimpanan microSD.
+# Diukur di STB S905X: RAM saat menganggur turun dari 118 MB ke 71 MB, kecepatan baca dan tulisnya tetap.
+[mysqld]
+# Container dan perangkat lain di jaringan rumah bisa tersambung. Yang boleh masuk tetap hanya
+# pengguna yang dibuat dengan izin jaringan di panel. Akun root hanya bisa dipakai dari STB sendiri.
+bind-address            = 0.0.0.0
+# Tanpa ini, sambungan pertama dari tiap container menunggu jawaban DNS dulu.
+skip-name-resolve       = ON
+max_connections         = 60
+max_allowed_packet      = 64M
+innodb_buffer_pool_size = 128M
+table_open_cache        = 400
+performance_schema      = OFF
+# Penyangga dan utas yang ukurannya dibuat untuk server besar. Di kartu microSD, memperkecilnya tidak mengubah kecepatan.
+innodb_log_buffer_size  = 2M
+innodb_read_io_threads  = 2
+innodb_write_io_threads = 2
+innodb_purge_threads    = 1
+# Hanya dipakai tabel MyISAM dan Aria, yaitu tabel sistem. Tabel buatan panel semuanya InnoDB.
+key_buffer_size         = 1M
+aria_pagecache_buffer_size = 8M

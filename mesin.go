@@ -1,0 +1,212 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"os/exec"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// KeadaanApp adalah keadaan satu aplikasi menurut systemd.
+type KeadaanApp struct {
+	Keadaan    string    `json:"keadaan"` // jalan, berhenti, gagal
+	KodeKeluar int       `json:"kode_keluar"`
+	Kehabisan  bool      `json:"kehabisan_memori"`
+	Ulang      int       `json:"dicoba_lagi"` // berapa kali systemd menyalakannya lagi setelah berhenti sendiri
+	Mulai      time.Time `json:"mulai"`
+	Memori     uint64    `json:"memori"`
+	CPU        float64   `json:"cpu_persen"`
+}
+
+// Mesin menjalankan aplikasi Bun sebagai layanan systemd.
+type Mesin interface {
+	Keadaan(ctx context.Context, nama []string) (map[string]KeadaanApp, error)
+	Siapkan(ctx context.Context, nama string) error
+	Atur(ctx context.Context, s SpekAplikasi) error
+	Aksi(ctx context.Context, nama, aksi string) error
+	Lepas(ctx context.Context, nama string) error
+	Log(ctx context.Context, nama string, baris int) (string, error)
+	UjiBun(ctx context.Context, versi string) error
+	Terbuka(port int) bool // ada yang menjawab di port itu
+}
+
+type mesinSystemd struct {
+	mu    sync.Mutex
+	stat  map[string]sampelStat
+	gagal map[string]KeadaanApp // kegagalan terakhir yang terlihat
+}
+
+func buatMesin() *mesinSystemd {
+	return &mesinSystemd{stat: map[string]sampelStat{}, gagal: map[string]KeadaanApp{}}
+}
+
+// lamaStabil: aplikasi yang baru dinyalakan lagi oleh systemd dianggap masih gagal sampai bertahan selama ini.
+const lamaStabil = 20 * time.Second
+
+func unitApp(nama string) string { return "azzura-app@" + nama + ".service" }
+
+func (m *mesinSystemd) Keadaan(ctx context.Context, nama []string) (map[string]KeadaanApp, error) {
+	out := map[string]KeadaanApp{}
+	if len(nama) == 0 {
+		return out, nil
+	}
+	arg := []string{"show", "--no-pager", "--timestamp=unix", "-p", "ActiveState,SubState,Result,ExecMainStatus,NRestarts,MemoryCurrent,CPUUsageNSec,ActiveEnterTimestamp"}
+	for _, n := range nama {
+		arg = append(arg, unitApp(n))
+	}
+	s, err := jalankan(ctx, nil, "systemctl", arg...)
+	if err != nil {
+		return nil, err
+	}
+	for i, blok := range strings.Split(strings.TrimSpace(s), "\n\n") {
+		if i >= len(nama) {
+			break
+		}
+		out[nama[i]] = m.urai(nama[i], blok)
+	}
+	return out, nil
+}
+
+func (m *mesinSystemd) urai(nama, blok string) KeadaanApp {
+	v := map[string]string{}
+	for _, l := range strings.Split(blok, "\n") {
+		if k, x, ok := strings.Cut(l, "="); ok {
+			v[k] = x
+		}
+	}
+	k := KeadaanApp{Keadaan: "berhenti"}
+	k.Ulang, _ = strconv.Atoi(v["NRestarts"])
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	switch {
+	case v["ActiveState"] == "failed" || v["SubState"] == "auto-restart": // auto-restart berarti sedang menunggu dicoba lagi
+		k.Keadaan, k.Kehabisan = "gagal", v["Result"] == "oom-kill"
+		k.KodeKeluar, _ = strconv.Atoi(v["ExecMainStatus"])
+		m.gagal[nama] = k
+		return k
+	case v["ActiveState"] == "active" || v["ActiveState"] == "activating":
+		k.Keadaan = "jalan"
+	default:
+		k.Ulang = 0
+		return k
+	}
+	if n, err := strconv.ParseInt(strings.TrimPrefix(v["ActiveEnterTimestamp"], "@"), 10, 64); err == nil {
+		k.Mulai = time.Unix(n, 0)
+	}
+	if g, ada := m.gagal[nama]; ada && k.Ulang > 0 && (v["ActiveState"] == "activating" || time.Since(k.Mulai) < lamaStabil) {
+		g.Ulang = k.Ulang
+		return g
+	}
+	if n, err := strconv.ParseUint(v["MemoryCurrent"], 10, 64); err == nil && n < 1<<50 {
+		k.Memori = n
+	}
+	if n, err := strconv.ParseUint(v["CPUUsageNSec"], 10, 64); err == nil && n < 1<<63 {
+		k.CPU = hitungCPU(m.stat, nama, n/1000)
+	}
+	return k
+}
+
+// Siapkan memasang paket dan membangun aplikasi di layanan terpisah, dan menunggu sampai selesai.
+func (m *mesinSystemd) Siapkan(ctx context.Context, nama string) error {
+	unit := "azzura-siap@" + nama + ".service"
+	_, err := jalankan(ctx, nil, "systemctl", "start", unit)
+	if ctx.Err() != nil {
+		c, batal := context.WithTimeout(context.Background(), 30*time.Second)
+		defer batal()
+		_, _ = jalankan(c, nil, "systemctl", "stop", unit)
+		return galat(504, "pemasangan terlalu lama, dihentikan")
+	}
+	if err == nil {
+		return nil
+	}
+	s, _ := jalankan(ctx, nil, "systemctl", "show", "-P", "Result", unit)
+	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", unit)
+	switch strings.TrimSpace(s) {
+	case "oom-kill":
+		return galat(507, "pemasangan dihentikan karena kehabisan RAM. Bangun aplikasinya di PC, lalu unggah hasilnya")
+	case "timeout":
+		return galat(504, "pemasangan terlalu lama, dihentikan")
+	}
+	return errPasang
+}
+
+// errPasang: penyebabnya sudah ditulis peluncur di catatan pemasangan.
+var errPasang = errors.New("pemasangan gagal")
+
+func (m *mesinSystemd) Atur(ctx context.Context, s SpekAplikasi) error {
+	batas := "infinity"
+	if s.MemoriMB > 0 {
+		batas = strconv.Itoa(s.MemoriMB) + "M"
+	}
+	// Swap di STB adalah RAM yang dimampatkan, jadi ikut dibatasi supaya aplikasi yang bocor tidak memakan semuanya.
+	if _, err := jalankan(ctx, nil, "systemctl", "set-property", unitApp(s.Nama), "MemoryMax="+batas, "MemorySwapMax="+batas); err != nil {
+		return err
+	}
+	// Mengubah ini membuat systemd membaca ulang semua layanannya, jadi hanya dilakukan kalau memang berubah.
+	c, _ := perintah(ctx, "systemctl", "--quiet", "is-enabled", unitApp(s.Nama))
+	if sudah := c.Run() == nil; sudah == s.Otomatis {
+		return nil
+	}
+	_, err := jalankan(ctx, nil, "systemctl", "--quiet", map[bool]string{true: "enable", false: "disable"}[s.Otomatis], unitApp(s.Nama))
+	return err
+}
+
+func (m *mesinSystemd) Aksi(ctx context.Context, nama, aksi string) error {
+	kata := map[string]string{"mulai": "start", "henti": "stop", "ulang": "restart"}[aksi]
+	if kata == "" {
+		return galat(400, "aksi harus mulai, henti, atau ulang")
+	}
+	if kata != "stop" { // supaya tidak ditolak karena tadi terlalu sering gagal
+		_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", unitApp(nama))
+	}
+	_, err := jalankan(ctx, nil, "systemctl", kata, unitApp(nama))
+	return err
+}
+
+func (m *mesinSystemd) Lepas(ctx context.Context, nama string) error {
+	u := unitApp(nama)
+	if _, err := jalankan(ctx, nil, "systemctl", "--quiet", "disable", "--now", u); err != nil {
+		return err
+	}
+	_, _ = jalankan(ctx, nil, "systemctl", "stop", "azzura-siap@"+nama+".service")
+	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", u)
+	_, err := jalankan(ctx, nil, "systemctl", "revert", u)
+	return err
+}
+
+func (m *mesinSystemd) Log(ctx context.Context, nama string, baris int) (string, error) {
+	return jalankan(ctx, nil, "journalctl", "--no-pager", "-o", "short-iso", "-n", strconv.Itoa(baris), "-u", unitApp(nama))
+}
+
+func (m *mesinSystemd) UjiBun(ctx context.Context, versi string) error {
+	unit := "azzura-bun@" + versi + ".service"
+	c, e := perintah(ctx, "systemctl", "start", unit)
+	err := c.Run()
+	if err == nil {
+		return nil
+	}
+	if x := (*exec.ExitError)(nil); !errors.As(err, &x) {
+		return galatPerintah("systemctl", err, e)
+	}
+	kode, _ := jalankan(ctx, nil, "systemctl", "show", "-P", "ExecMainStatus", unit)
+	log, _ := jalankan(ctx, nil, "journalctl", "--no-pager", "-o", "cat", "-n", "12", "-t", "azzurapanel", "-u", unit)
+	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", unit)
+	if strings.TrimSpace(kode) == strconv.Itoa(kodeTakJalan) {
+		return galat(409, "Bun %s tidak bisa jalan di prosesor STB ini (Illegal instruction). Pilih versi lain", versi)
+	}
+	return galat(502, "Bun %s tidak lulus uji di STB ini: %s", versi, potong(strings.TrimSpace(log), 400))
+}
+
+func (m *mesinSystemd) Terbuka(port int) bool {
+	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 700*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
+}

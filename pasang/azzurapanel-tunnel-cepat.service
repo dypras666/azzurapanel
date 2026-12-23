@@ -1,0 +1,12 @@
+# Alamat sementara trycloudflare.com, untuk mencoba tanpa akun. Tertutup sendiri setelah 24 jam atau setelah STB dinyalakan ulang.
+[Unit]
+Description=Cloudflare Tunnel untuk alamat sementara
+After=network.target azzurapanel.socket
+
+[Service]
+Type=exec
+# Tujuannya dibaca dari cepat.yml. Isi --url tidak dipakai, tapi tanpa itu cloudflared menolak membuat alamat sementara.
+ExecStart=/opt/azzurapanel/cloudflared/cloudflared tunnel --config %d/cepat.yml --no-autoupdate --metrics 127.0.0.1:20242 --url http://127.0.0.1
+LoadCredential=cepat.yml:/var/lib/azzurapanel/tunnel/cepat.yml
+Restart=no
+RuntimeMaxSec=86400

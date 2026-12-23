@@ -1,0 +1,16 @@
+# Memasang tambalan keamanan Debian. Dijalankan azzurakeamanan.timer sekali sehari, lalu berhenti.
+[Unit]
+Description=AzzuraPanel: tambalan keamanan Debian
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel keamanan
+# Panel memakai reload-or-restart. Dengan baris ini permintaan kedua tidak memotong pemasangan yang sedang berjalan.
+ExecReload=/bin/true
+TimeoutStartSec=90min
+# Tidak boleh mengganggu aplikasi dan database yang sedang dipakai.
+Nice=10
+CPUWeight=30
+IOSchedulingClass=idle

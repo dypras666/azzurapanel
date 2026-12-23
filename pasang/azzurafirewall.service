@@ -1,0 +1,21 @@
+# Aturan firewall AzzuraPanel: satu tabel nftables bernama "inet azzurapanel". Aturannya dijalankan kernel,
+# jadi tidak ada proses yang tinggal. Tabel lain (milik Podman atau buatan sendiri) tidak disentuh.
+[Unit]
+Description=AzzuraPanel: firewall
+DefaultDependencies=no
+After=local-fs.target systemd-sysctl.service
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Layanan sekali jalan tidak punya batas waktu bawaan. Tanpa ini jaringan bisa tertahan saat STB menyala.
+TimeoutStartSec=30
+ExecStart=/usr/local/bin/azzurapanel firewall nyala
+ExecReload=/usr/local/bin/azzurapanel firewall nyala
+ExecStop=/usr/local/bin/azzurapanel firewall mati
+
+[Install]
+WantedBy=sysinit.target

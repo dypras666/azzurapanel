@@ -1,0 +1,25 @@
+{
+	"id": "adminer",
+	"nama": "Adminer",
+	"versi": "1.0.0",
+	"ket": "Halaman web untuk melihat dan mengubah isi database MariaDB di STB: tabel, baris, impor, dan ekspor.",
+	"kelompok": "database",
+	"jenis": "container",
+	"ukuran_mb": 150,
+	"ram_mb": 15,
+	"situs": "https://www.adminer.org",
+	"container": {
+		"image": "docker.io/library/adminer:6.3.2-standalone@sha256:9e38317aec122ba839744361d2d05d0ada789a2374973c78692473cb7b3785ae",
+		"port": 8080,
+		"buka": true,
+		"env": {
+			"ADMINER_DEFAULT_SERVER": "{db_host}:{db_port}"
+		},
+		"memori_mb": 160
+	},
+	"info": [
+		{"judul": "Cara masuk", "isi": "Pakai nama pengguna dan sandi database yang dibuat di halaman Database panel ini, bukan root. Pengguna itu harus boleh masuk dari perangkat lain, karena Adminer berjalan di container."},
+		{"judul": "Isian server", "isi": "{db_host}:{db_port} sudah terisi sendiri. Jangan diubah."},
+		{"judul": "Keamanan", "isi": "Alamatnya http://{ip}:{port}, untuk jaringan rumah saja. Jangan sambungkan ke domain umum. Matikan plugin ini kalau sedang tidak dipakai."}
+	]
+}

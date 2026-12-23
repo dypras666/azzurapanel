@@ -1,0 +1,11 @@
+# Mencoba satu versi Bun di prosesor ini sebelum dipakai aplikasi. %i adalah nomor versinya.
+[Unit]
+Description=Uji Bun %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel app uji %i
+PrivateNetwork=yes
+TimeoutStartSec=90
+MemoryMax=400M
+OOMScoreAdjust=500

@@ -1,0 +1,98 @@
+# Uji tiap kali ada kode yang masuk: Go, JavaScript, skrip shell, lalu coba membangun berkas rilis.
+name: Uji
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  uji:
+    name: Uji
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Hanya Go yang dipasang langkah "Siapkan Go" yang dipakai. Perintah go tidak mengunduh versi lain sendiri.
+      GOTOOLCHAIN: local
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Siapkan Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # Selalu rilis tambalan Go yang terbaru, karena perbaikan keamanan pustaka bawaan Go ikut masuk ke program.
+          check-latest: true
+          # Tidak ada pustaka luar, jadi tidak ada yang perlu disimpan di antara dua kali jalan.
+          cache: false
+
+      - name: gofmt
+        run: |
+          tak_rapi=$(gofmt -l .)
+          if [ -n "$tak_rapi" ]; then
+            printf '%s\n' "$tak_rapi"
+            echo "::error::Berkas di atas belum dirapikan. Jalankan: gofmt -w ."
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+      - name: Sintaks JavaScript
+        run: |
+          # Berkas di web/ dan skrip plugin adalah modul ES, jadi diperiksa sebagai modul.
+          for f in web/*.js plugin/*/index.js; do
+            [ -e "$f" ] || continue
+            node --check --input-type=module <"$f" || { echo "::error file=$f::Sintaks $f salah"; exit 1; }
+          done
+
+      - name: Sintaks skrip shell
+        run: |
+          for f in pasang.sh bangun.sh pasang/*.sh; do
+            [ -e "$f" ] || continue
+            bash -n "$f"
+            # Skrip ber-#!/bin/sh dijalankan dash di Debian, jadi diperiksa dengan sh juga.
+            IFS= read -r awal <"$f" || true
+            case "$awal" in
+              '#!/bin/sh'*) sh -n "$f" ;;
+            esac
+          done
+
+      - name: shellcheck
+        run: |
+          # Belum menggagalkan uji. Catatannya untuk dirapikan dulu.
+          shellcheck --severity=warning pasang.sh bangun.sh pasang/*.sh ||
+            echo "::warning::shellcheck punya catatan untuk skrip shell. Lihat keluaran langkah ini"
+
+      - name: Coba bangun rilis dan pemasangnya
+        run: |
+          # Dibangun dua kali: berkas rilis harus sama persis dari bangun ke bangun.
+          LEWATI_UJI=1 ARSITEKTUR="arm64 amd64" bash bangun.sh
+          cp dist/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS"
+          LEWATI_UJI=1 ARSITEKTUR="arm64 amd64" bash bangun.sh >/dev/null
+          cmp "$RUNNER_TEMP/SHA256SUMS" dist/SHA256SUMS
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+
+          # Pemasang mengunduh dari server lokal, memeriksa sha256 dan isi arsip, lalu berhenti sebelum memasang.
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8765/versi.txt
+          AZZURA_UJI=1 AZZURA_SUMBER=http://127.0.0.1:8765 bash dist/pasang.sh

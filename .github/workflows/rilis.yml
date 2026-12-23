@@ -1,0 +1,60 @@
+# Rilis: saat tag seperti v1.2.3 didorong, kode diuji, berkas rilis dibangun, lalu diterbitkan di GitHub Releases.
+# Nomor di tag harus sama dengan const Versi di inti.go. Kalau berbeda, bangun.sh menolak dan tidak ada yang terbit.
+name: Rilis
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rilis:
+    name: Bangun dan terbitkan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Hanya Go yang dipasang langkah "Siapkan Go" yang dipakai. Perintah go tidak mengunduh versi lain sendiri.
+      GOTOOLCHAIN: local
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Siapkan Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # Selalu rilis tambalan Go yang terbaru, karena perbaikan keamanan pustaka bawaan Go ikut masuk ke program.
+          check-latest: true
+          # Tidak ada pustaka luar, dan berkas rilis tidak boleh dibangun dari simpanan lama.
+          cache: false
+
+      - name: Sintaks JavaScript
+        run: |
+          # Berkas di web/ dan skrip plugin adalah modul ES, jadi diperiksa sebagai modul.
+          for f in web/*.js plugin/*/index.js; do
+            [ -e "$f" ] || continue
+            node --check --input-type=module <"$f" || { echo "::error file=$f::Sintaks $f salah"; exit 1; }
+          done
+
+      - name: Uji dan bangun
+        # bangun.sh menjalankan gofmt, go vet, go test, dan bash -n dulu, baru membangun isi dist/.
+        run: TAG="$GITHUB_REF_NAME" bash bangun.sh
+
+      - name: Terbitkan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "AzzuraPanel $GITHUB_REF_NAME" --generate-notes --verify-tag

@@ -1,0 +1,1318 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Plugin menambah kemampuan tanpa membesarkan panel: yang tidak dipasang tidak ada di STB, dan yang
+// tidak aktif tidak menjalankan proses apa pun. Ada dua jenis:
+//   - container: resep untuk Podman. Selama dimatikan container-nya tidak ada, datanya tetap di folder plugin;
+//   - alat: satu skrip kecil yang dijalankan Bun hanya saat ada pemicu atau tombol ditekan, lalu berhenti.
+
+const (
+	FolderPlugin = "/srv/plugin"             // data tiap plugin
+	FolderSkrip  = "/opt/azzurapanel/plugin" // skrip plugin jenis alat
+	awalanPlugin = "plugin-"                 // awalan nama container milik plugin
+	maksSkrip    = 512 << 10
+	umurKatalog  = 6 * time.Hour
+	portPlugin   = 8100 // port plugin container dipilihkan mulai dari sini
+	samaran      = "••••••••"
+)
+
+// alamatPlugin adalah tempat katalog diambil. Kosong berarti hanya katalog bawaan yang dipakai.
+var alamatPlugin = "https://raw.githubusercontent.com/dypras666/azzurapanel/main/plugin"
+
+//go:embed plugin/daftar.json plugin/*/index.js
+var pluginBawaan embed.FS
+
+var (
+	polaIDPlugin    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
+	polaNamaSetelan = regexp.MustCompile(`^[a-z][a-z0-9_]{0,30}$`)
+	polaVersiPlugin = regexp.MustCompile(`^\d{1,4}(?:\.\d{1,4}){0,3}$`)
+	polaVolPlugin   = regexp.MustCompile(`^([a-z][a-z0-9_-]{0,30}):(/[A-Za-z0-9/_.-]{1,200})$`)
+	polaIsian       = regexp.MustCompile(`\{([a-z_.]+)\}`)
+	polaHash        = regexp.MustCompile(`^[a-f0-9]{64}$`)
+
+	kelompokPlugin = []string{"cadangan", "database", "pemantauan", "notifikasi", "situs", "alat"}
+	pemicuPlugin   = []string{"masalah", "cadangan", "harian", "jam"}
+	// opKhusus adalah alamat API yang bukan operasi, tetapi boleh diminta plugin di manifesnya.
+	opKhusus = []string{"cadangan_unduh"}
+)
+
+// SetelanPlugin adalah satu isian yang ditanyakan ke pemilik STB.
+type SetelanPlugin struct {
+	Nama    string   `json:"nama"`
+	Judul   string   `json:"judul"`
+	Jenis   string   `json:"jenis"` // teks, angka, pilihan, saklar, sandi (rahasia satu baris), rahasia (rahasia beberapa baris)
+	Ket     string   `json:"ket,omitempty"`
+	Contoh  string   `json:"contoh,omitempty"`
+	Wajib   bool     `json:"wajib,omitempty"`
+	Bawaan  string   `json:"bawaan,omitempty"`
+	Pilihan []string `json:"pilihan,omitempty"`
+	Pola    string   `json:"pola,omitempty"`
+	Min     int      `json:"min,omitempty"`
+	Maks    int      `json:"maks,omitempty"`
+	Untuk   string   `json:"untuk,omitempty"` // "nama=nilai": hanya ditanyakan kalau setelan lain bernilai itu
+}
+
+func (s *SetelanPlugin) rahasia() bool { return s.Jenis == "sandi" || s.Jenis == "rahasia" }
+
+type TombolPlugin struct {
+	ID    string `json:"id"`
+	Judul string `json:"judul"`
+	Ket   string `json:"ket,omitempty"`
+}
+
+type BerkasPlugin struct {
+	SHA256 string `json:"sha256"`
+	Ukuran int    `json:"ukuran"`
+}
+
+type WadahPlugin struct {
+	Image    string            `json:"image"`
+	Port     int               `json:"port,omitempty"` // port di dalam container yang dibuka ke jaringan rumah
+	Buka     bool              `json:"buka,omitempty"` // port itu berisi halaman web
+	Env      map[string]string `json:"env,omitempty"`
+	Volume   []string          `json:"volume,omitempty"` // nama:/tujuan, disimpan di folder data plugin
+	Perintah []string          `json:"perintah,omitempty"`
+	MemoriMB int               `json:"memori_mb"`
+}
+
+type InfoPlugin struct {
+	Judul string `json:"judul"`
+	Isi   string `json:"isi"`
+}
+
+// Manifes menjelaskan satu plugin. Isinya data saja: yang menggambar halamannya tetap panel.
+type Manifes struct {
+	ID         string          `json:"id"`
+	Nama       string          `json:"nama"`
+	Versi      string          `json:"versi"`
+	Ket        string          `json:"ket"`
+	Kelompok   string          `json:"kelompok"`
+	Jenis      string          `json:"jenis"`           // container atau alat
+	Panel      string          `json:"panel,omitempty"` // versi panel paling rendah
+	Ukuran     int             `json:"ukuran_mb"`       // yang ditambahkan ke penyimpanan
+	RAM        int             `json:"ram_mb"`          // selama bekerja. Plugin jenis alat tidak memakai RAM saat diam
+	Situs      string          `json:"situs,omitempty"`
+	Setelan    []SetelanPlugin `json:"setelan,omitempty"`
+	Tombol     []TombolPlugin  `json:"tombol,omitempty"`
+	Pemicu     []string        `json:"pemicu,omitempty"`      // kapan skripnya dijalankan sendiri oleh panel
+	Operasi    []string        `json:"operasi,omitempty"`     // operasi panel yang boleh dipanggil skripnya
+	BatasMenit int             `json:"batas_menit,omitempty"` // lama terpanjang satu kali jalan, bawaannya 10
+	Berkas     *BerkasPlugin   `json:"berkas,omitempty"`
+	Container  *WadahPlugin    `json:"container,omitempty"`
+	Database   bool            `json:"database,omitempty"` // dibuatkan database MariaDB
+	Info       []InfoPlugin    `json:"info,omitempty"`
+}
+
+// PluginTerpasang disimpan satu berkas per plugin di folder data panel.
+type PluginTerpasang struct {
+	Manifes    Manifes           `json:"manifes"`
+	Setelan    map[string]string `json:"setelan"`
+	Aktif      bool              `json:"aktif"`
+	Port       int               `json:"port,omitempty"`
+	Sandi      string            `json:"sandi,omitempty"` // dibuat panel, dipakai manifes sebagai {sandi}
+	DB         string            `json:"db,omitempty"`
+	DBSandi    string            `json:"db_sandi,omitempty"`
+	Dipasang   time.Time         `json:"dipasang"`
+	Diperbarui time.Time         `json:"diperbarui"`
+	Terakhir   *HasilPlugin      `json:"terakhir,omitempty"`
+}
+
+type HasilPlugin struct {
+	Waktu    time.Time `json:"waktu"`
+	Pemicu   string    `json:"pemicu"`
+	Berhasil bool      `json:"berhasil"`
+	Pesan    string    `json:"pesan"`
+}
+
+type keadaanPlugin struct {
+	mu      sync.Mutex
+	token   map[string]*Pelaku // hash token sementara milik skrip yang sedang berjalan
+	jam     string             // jam dan hari terakhir pemicu berkala dijalankan
+	hari    string
+	periksa time.Time
+	masalah []string   // judul masalah pada pemeriksaan terakhir
+	giliran sync.Mutex // satu putaran pemicu berkala pada satu waktu
+
+	kunciKatalog sync.Mutex
+	katalog      []Manifes
+	sumber       string
+	sampai       time.Time
+	galat        string
+}
+
+// ---- manifes dan katalog ----
+
+func isiPola(s string, nilai map[string]string) (string, error) {
+	var salah error
+	out := polaIsian.ReplaceAllStringFunc(s, func(m string) string {
+		v, ada := nilai[m[1:len(m)-1]]
+		if !ada {
+			salah = fmt.Errorf("isian %s tidak dikenal", m)
+		}
+		return v
+	})
+	return out, salah
+}
+
+func (p *Panel) nilaiPola(x *PluginTerpasang) map[string]string {
+	n := map[string]string{"id": x.Manifes.ID, "sandi": x.Sandi, "port": strconv.Itoa(x.Port), "ip": p.sistem.IPRumah(),
+		"db": x.DB, "db_pengguna": x.DB, "db_sandi": x.DBSandi, "db_host": "host.containers.internal", "db_port": strconv.Itoa(PortDB)}
+	for _, s := range x.Manifes.Setelan {
+		n["setelan."+s.Nama] = x.Setelan[s.Nama]
+	}
+	return n
+}
+
+func (p *Panel) periksaManifes(m *Manifes) error {
+	salah := func(f string, a ...any) error {
+		return fmt.Errorf("plugin %s: %s", potong(m.ID, 40), fmt.Sprintf(f, a...))
+	}
+	switch {
+	case !polaIDPlugin.MatchString(m.ID):
+		return salah("id tidak sah")
+	case m.Nama == "" || len(m.Nama) > 40 || m.Ket == "" || len(m.Ket) > 400 || !polaVersiPlugin.MatchString(m.Versi):
+		return salah("nama, keterangan, atau versi tidak sah")
+	case !slices.Contains(kelompokPlugin, m.Kelompok):
+		return salah("kelompok %q tidak dikenal", m.Kelompok)
+	case m.Panel != "" && !polaVersiPlugin.MatchString(m.Panel), m.Situs != "" && !strings.HasPrefix(m.Situs, "https://"):
+		return salah("versi panel atau alamat situsnya tidak sah")
+	case len(m.Setelan) > 24 || len(m.Tombol) > 6 || len(m.Info) > 8 || m.BatasMenit < 0 || m.BatasMenit > 120 || m.Ukuran < 0 || m.RAM < 0:
+		return salah("isinya melebihi batas")
+	}
+	nama := map[string]bool{}
+	for i := range m.Setelan {
+		s := &m.Setelan[i]
+		if !polaNamaSetelan.MatchString(s.Nama) || nama[s.Nama] || s.Judul == "" || len(s.Judul) > 60 || len(s.Ket) > 600 || len(s.Bawaan) > 200 {
+			return salah("setelan %q tidak sah", potong(s.Nama, 40))
+		}
+		switch s.Jenis {
+		case "teks", "sandi", "rahasia", "angka", "saklar":
+		case "pilihan":
+			if len(s.Pilihan) == 0 || len(s.Pilihan) > 20 {
+				return salah("setelan %s tidak punya pilihan", s.Nama)
+			}
+		default:
+			return salah("jenis setelan %q tidak dikenal", potong(s.Jenis, 20))
+		}
+		if _, err := regexp.Compile(s.Pola); err != nil {
+			return salah("pola setelan %s tidak sah", s.Nama)
+		}
+		nama[s.Nama] = true
+	}
+	for _, s := range m.Setelan {
+		if k, _, ada := strings.Cut(s.Untuk, "="); s.Untuk != "" && (!ada || !nama[k] || k == s.Nama) {
+			return salah("syarat setelan %s tidak sah", s.Nama)
+		}
+	}
+	tombol := map[string]bool{}
+	for _, t := range m.Tombol {
+		if !polaNamaSetelan.MatchString(t.ID) || tombol[t.ID] || t.Judul == "" || len(t.Judul) > 40 || len(t.Ket) > 200 {
+			return salah("tombol %q tidak sah", potong(t.ID, 40))
+		}
+		tombol[t.ID] = true
+	}
+	contoh := p.nilaiPola(&PluginTerpasang{Manifes: *m})
+	uji := func(s string) bool { _, err := isiPola(s, contoh); return err == nil }
+	for _, x := range m.Info {
+		if x.Judul == "" || len(x.Judul) > 60 || len(x.Isi) > 400 || !uji(x.Isi) {
+			return salah("keterangan %q tidak sah", potong(x.Judul, 40))
+		}
+	}
+	switch m.Jenis {
+	case "alat":
+		if m.Berkas == nil || !polaHash.MatchString(m.Berkas.SHA256) || m.Berkas.Ukuran <= 0 || m.Berkas.Ukuran > maksSkrip || m.Container != nil || m.Database {
+			return salah("keterangan skripnya tidak sah")
+		}
+		for _, x := range m.Pemicu {
+			if !slices.Contains(pemicuPlugin, x) {
+				return salah("pemicu %q tidak dikenal", potong(x, 20))
+			}
+		}
+		for _, id := range m.Operasi {
+			if op := p.perID[id]; !slices.Contains(opKhusus, id) && (op == nil || op.Izin > IzinKelola) {
+				return salah("operasi %q tidak ada atau tidak boleh dipakai plugin", potong(id, 40))
+			}
+		}
+	case "container":
+		c := m.Container
+		if c == nil || m.Berkas != nil || len(m.Pemicu)+len(m.Operasi)+len(m.Tombol) > 0 {
+			return salah("plugin container hanya berisi resep container")
+		}
+		// Tanpa tag, isi image bisa berubah diam-diam.
+		if nama := c.Image[strings.LastIndex(c.Image, "/")+1:]; !polaImage.MatchString(c.Image) || !strings.ContainsAny(nama, ":@") {
+			return salah("image harus ditulis lengkap dengan tag-nya")
+		}
+		if c.Port < 0 || c.Port > 65535 || c.Buka && c.Port == 0 || c.MemoriMB < 16 || c.MemoriMB > 2048 || len(c.Env) > 40 || len(c.Volume) > 6 || len(c.Perintah) > 30 {
+			return salah("port, memori, atau jumlah isinya tidak sah")
+		}
+		for k, v := range c.Env {
+			if !polaEnv.MatchString(k) || len(v) > 2000 || !uji(v) {
+				return salah("variabel %q tidak sah", potong(k, 40))
+			}
+		}
+		for _, v := range c.Volume {
+			if !polaVolPlugin.MatchString(v) || strings.Contains(v, "..") {
+				return salah("volume %q tidak sah", potong(v, 60))
+			}
+		}
+		for _, v := range c.Perintah {
+			if len(v) > 500 || !uji(v) {
+				return salah("perintahnya tidak sah")
+			}
+		}
+	default:
+		return salah("jenis %q tidak dikenal", potong(m.Jenis, 20))
+	}
+	return nil
+}
+
+func (m *Manifes) butuhPanel() bool { return m.Panel != "" && bandingVersi(m.Panel, Versi) > 0 }
+
+// uraiKatalog membuang manifes yang tidak lolos pemeriksaan. Fungsi lapor menerima alasannya.
+func (p *Panel) uraiKatalog(b []byte, lapor func(error)) ([]Manifes, error) {
+	var k struct {
+		Format int       `json:"format"`
+		Plugin []Manifes `json:"plugin"`
+	}
+	if err := json.Unmarshal(b, &k); err != nil {
+		return nil, fmt.Errorf("katalog plugin tidak terbaca: %w", err)
+	}
+	if k.Format != 1 {
+		return nil, fmt.Errorf("katalog plugin memakai format %d, panel ini hanya mengerti format 1", k.Format)
+	}
+	out, ada := []Manifes{}, map[string]bool{}
+	for i := range k.Plugin {
+		m := &k.Plugin[i]
+		if err := p.periksaManifes(m); err != nil {
+			lapor(err)
+			continue
+		}
+		if !ada[m.ID] {
+			ada[m.ID] = true
+			out = append(out, *m)
+		}
+	}
+	return out, nil
+}
+
+func (p *Panel) katalogBawaan() []Manifes {
+	b, _ := pluginBawaan.ReadFile("plugin/daftar.json")
+	l, _ := p.uraiKatalog(b, func(error) {})
+	return l
+}
+
+// katalog memberi daftar plugin yang bisa dipasang. Katalog di GitHub hanya diambil saat halaman Plugin dibuka,
+// paling sering enam jam sekali, jadi tidak ada yang berjalan di latar untuk ini.
+func (p *Panel) katalog(ctx context.Context, segar bool) (l []Manifes, sumber, peringatan string) {
+	k := &p.plugin
+	k.kunciKatalog.Lock()
+	defer k.kunciKatalog.Unlock()
+	if k.katalog != nil && !segar && time.Now().Before(k.sampai) {
+		return k.katalog, k.sumber, k.galat
+	}
+	k.katalog, k.sumber, k.sampai, k.galat = p.katalogBawaan(), "bawaan", time.Now().Add(umurKatalog), ""
+	if alamatPlugin == "" {
+		return k.katalog, k.sumber, ""
+	}
+	c, batal := context.WithTimeout(ctx, 12*time.Second)
+	defer batal()
+	var jauh []Manifes
+	r, err := ambilHTTP(c, alamatPlugin+"/daftar.json", "application/json")
+	if err == nil {
+		var b []byte
+		b, err = io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		r.Body.Close()
+		if err == nil {
+			jauh, err = p.uraiKatalog(b, func(error) {})
+		}
+	}
+	if err != nil {
+		// Tanpa internet, plugin bawaan tetap bisa dipasang. Dicoba lagi sepuluh menit kemudian.
+		k.galat, k.sampai = "Katalog terbaru belum terambil, yang tampil plugin bawaan panel: "+err.Error(), time.Now().Add(10*time.Minute)
+		return k.katalog, k.sumber, k.galat
+	}
+	gabung := slices.Clone(k.katalog)
+	for _, m := range jauh {
+		i := slices.IndexFunc(gabung, func(x Manifes) bool { return x.ID == m.ID })
+		switch {
+		case i >= 0 && m.butuhPanel(): // versi bawaan masih bisa dipakai panel ini
+		case i >= 0:
+			gabung[i] = m
+		default:
+			gabung = append(gabung, m)
+		}
+	}
+	k.katalog, k.sumber = gabung, "github"
+	return k.katalog, k.sumber, ""
+}
+
+func (p *Panel) cariKatalog(ctx context.Context, id string) (*Manifes, error) {
+	l, _, _ := p.katalog(ctx, false)
+	for i := range l {
+		if l[i].ID == id {
+			m := l[i]
+			return &m, nil
+		}
+	}
+	return nil, galat(404, "plugin %s tidak ada di katalog", potong(id, 40))
+}
+
+// ambilSkrip memberi skrip plugin yang isinya persis seperti yang dicatat katalog.
+func (p *Panel) ambilSkrip(ctx context.Context, m *Manifes) ([]byte, error) {
+	cocok := func(b []byte) bool {
+		h := sha256.Sum256(b)
+		return len(b) == m.Berkas.Ukuran && hex.EncodeToString(h[:]) == m.Berkas.SHA256
+	}
+	if b, err := pluginBawaan.ReadFile("plugin/" + m.ID + "/index.js"); err == nil && cocok(b) {
+		return b, nil
+	}
+	if alamatPlugin == "" {
+		return nil, galat(502, "skrip plugin %s tidak ada di panel ini", m.Nama)
+	}
+	r, err := ambilHTTP(ctx, alamatPlugin+"/"+m.ID+"/index.js", "")
+	if err != nil {
+		return nil, err
+	}
+	defer r.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(r.Body, maksSkrip+1))
+	if err != nil {
+		return nil, galat(502, "skrip plugin %s tidak terunduh sampai selesai", m.Nama)
+	}
+	if !cocok(b) {
+		return nil, galat(502, "skrip plugin %s berbeda dari yang dicatat katalog, jadi tidak dipasang", m.Nama)
+	}
+	return b, nil
+}
+
+// ---- setelan ----
+
+func tampak(s *SetelanPlugin, nilai map[string]string) bool {
+	k, v, ada := strings.Cut(s.Untuk, "=")
+	return !ada || nilai[k] == v
+}
+
+// rapikanSetelan memeriksa isian menurut manifes. Yang tidak disebut memakai nilai lama, lalu nilai bawaan.
+// Isian rahasia yang dikosongkan berarti tidak diubah.
+func rapikanSetelan(m *Manifes, baru, lama map[string]string) (map[string]string, error) {
+	out, kenal := map[string]string{}, map[string]bool{}
+	for i := range m.Setelan {
+		s := &m.Setelan[i]
+		kenal[s.Nama] = true
+		v, ada := baru[s.Nama]
+		v = strings.TrimSpace(v)
+		if w, punya := lama[s.Nama]; punya && (!ada || s.rahasia() && (v == "" || v == tersamar || v == samaran)) {
+			v = w
+		} else if !ada {
+			v = s.Bawaan
+		}
+		if s.Jenis == "saklar" && v == "" {
+			v = "tidak"
+		}
+		out[s.Nama] = v
+	}
+	for k := range baru {
+		if !kenal[k] {
+			return nil, galat(400, "setelan %q tidak dikenal plugin ini", potong(k, 40))
+		}
+	}
+	for i := range m.Setelan {
+		s := &m.Setelan[i]
+		v := out[s.Nama]
+		if !tampak(s, out) {
+			continue
+		}
+		if v == "" {
+			if s.Wajib {
+				return nil, galat(400, "%s wajib diisi", s.Judul)
+			}
+			continue
+		}
+		switch s.Jenis {
+		case "angka":
+			n, err := strconv.Atoi(v)
+			if err != nil || n < s.Min || s.Maks > 0 && n > s.Maks {
+				return nil, galat(400, "%s harus berupa angka, paling kecil %d", s.Judul, s.Min)
+			}
+			out[s.Nama] = strconv.Itoa(n)
+		case "pilihan":
+			if !slices.Contains(s.Pilihan, v) {
+				return nil, galat(400, "%s harus salah satu dari: %s", s.Judul, strings.Join(s.Pilihan, ", "))
+			}
+		case "saklar":
+			if v != "ya" && v != "tidak" {
+				return nil, galat(400, "%s harus ya atau tidak", s.Judul)
+			}
+		case "rahasia":
+			if len(v) > 8000 {
+				return nil, galat(400, "%s terlalu panjang", s.Judul)
+			}
+		default:
+			if len(v) > 1000 || strings.ContainsAny(v, "\r\n\x00") {
+				return nil, galat(400, "%s terlalu panjang atau berisi baris baru", s.Judul)
+			}
+		}
+		if ok, _ := regexp.MatchString(`^(?:`+s.Pola+`)$`, v); s.Pola != "" && !ok {
+			contoh := ""
+			if s.Contoh != "" {
+				contoh = ". Contoh yang benar: " + s.Contoh
+			}
+			return nil, galat(400, "%s tidak sah%s", s.Judul, contoh)
+		}
+	}
+	return out, nil
+}
+
+// ---- penyimpanan ----
+
+func (p *Panel) berkasPlugin(id string) string {
+	return filepath.Join(p.folder, "plugin", id+".json")
+}
+func (p *Panel) berkasMasalah() string { return filepath.Join(p.folder, "masalah.json") }
+func (p *Panel) berkasMasukan(id string) string {
+	return filepath.Join(p.folder, "plugin", id+".masukan")
+}
+
+func (p *Panel) bacaPlugin(id string) (*PluginTerpasang, error) {
+	if !polaIDPlugin.MatchString(id) {
+		return nil, galat(404, "plugin %s tidak ada", potong(id, 40))
+	}
+	b, err := os.ReadFile(p.berkasPlugin(id))
+	if err != nil {
+		return nil, galat(404, "plugin %s belum dipasang", id)
+	}
+	var x PluginTerpasang
+	if err := json.Unmarshal(b, &x); err != nil || x.Manifes.ID != id {
+		return nil, galat(500, "catatan plugin %s rusak", id)
+	}
+	if x.Setelan == nil {
+		x.Setelan = map[string]string{}
+	}
+	return &x, nil
+}
+
+func (p *Panel) simpanPlugin(x *PluginTerpasang) error {
+	b, err := json.MarshalIndent(x, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(p.berkasPlugin(x.Manifes.ID)), 0o700); err != nil {
+		return err
+	}
+	return tulisUtuh(p.berkasPlugin(x.Manifes.ID), b)
+}
+
+func (p *Panel) pluginTerpasang() []*PluginTerpasang {
+	l, _ := filepath.Glob(filepath.Join(p.folder, "plugin", "*.json"))
+	out := []*PluginTerpasang{}
+	for _, f := range l {
+		if x, err := p.bacaPlugin(strings.TrimSuffix(filepath.Base(f), ".json")); err == nil {
+			out = append(out, x)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Manifes.Nama < out[j].Manifes.Nama })
+	return out
+}
+
+func (p *Panel) adaPluginAlat() bool {
+	return slices.ContainsFunc(p.pluginTerpasang(), func(x *PluginTerpasang) bool { return x.Manifes.Jenis == "alat" })
+}
+
+// pesanPlugin menahan satu plugin supaya tidak dikerjakan dua hal sekaligus.
+func (p *Panel) pesanPlugin(id string) (func(), error) {
+	k := "plugin/" + id
+	p.kunciSibuk.Lock()
+	defer p.kunciSibuk.Unlock()
+	if p.sibuk[k] {
+		return nil, galat(409, "plugin %s sedang dikerjakan, tunggu sampai selesai", id)
+	}
+	p.sibuk[k] = true
+	return func() {
+		p.kunciSibuk.Lock()
+		delete(p.sibuk, k)
+		p.kunciSibuk.Unlock()
+	}, nil
+}
+
+func (p *Panel) tugasPlugin(judul, id string, f func(ctx context.Context, lapor func(string)) (any, error)) (any, error) {
+	lepas, err := p.pesanPlugin(id)
+	if err != nil {
+		return nil, err
+	}
+	t, err := p.tugas.Mulai(judul, 45*time.Minute, func(ctx context.Context, lapor func(string)) (any, error) {
+		defer lepas()
+		return f(ctx, lapor)
+	})
+	if err != nil {
+		lepas()
+		return nil, err
+	}
+	return t, nil
+}
+
+// ---- plugin container ----
+
+func (p *Panel) spekPlugin(x *PluginTerpasang) (SpekContainer, error) {
+	c, n := x.Manifes.Container, p.nilaiPola(x)
+	s := SpekContainer{Nama: awalanPlugin + x.Manifes.ID, Image: c.Image, Env: map[string]string{}, MemoriMB: c.MemoriMB, Otomatis: true, plugin: x.Manifes.ID}
+	if c.Port > 0 {
+		s.Port = []string{fmt.Sprintf("%d:%d", x.Port, c.Port)}
+	}
+	var err error
+	for k, v := range c.Env {
+		if s.Env[k], err = isiPola(v, n); err != nil {
+			return s, err
+		}
+	}
+	for _, v := range c.Volume {
+		nama, tujuan, _ := strings.Cut(v, ":")
+		s.Volume = append(s.Volume, FolderPlugin+"/"+x.Manifes.ID+"/"+nama+":"+tujuan)
+	}
+	for _, v := range c.Perintah {
+		if v, err = isiPola(v, n); err != nil {
+			return s, err
+		}
+		s.Perintah = append(s.Perintah, v)
+	}
+	return s, nil
+}
+
+func (p *Panel) matikanWadah(ctx context.Context, id string) error {
+	err := p.wadah.Hapus(ctx, awalanPlugin+id)
+	if g := (*Galat)(nil); errors.As(err, &g) && g.Status == 404 {
+		return nil
+	}
+	return err
+}
+
+// nyalakanWadah membuat ulang container plugin dari manifesnya. Datanya ada di folder plugin, jadi tidak ikut hilang.
+func (p *Panel) nyalakanWadah(ctx context.Context, x *PluginTerpasang, lapor func(string)) error {
+	s, err := p.spekPlugin(x)
+	if err != nil {
+		return err
+	}
+	for _, v := range x.Manifes.Container.Volume {
+		nama, _, _ := strings.Cut(v, ":")
+		d := filepath.Join(p.folderPlugin, x.Manifes.ID, nama)
+		if err := os.MkdirAll(d, 0o777); err != nil {
+			return err
+		}
+		// Tiap image memakai penggunanya sendiri. Folder induknya hanya bisa dimasuki root dan panel.
+		_ = os.Chmod(d, 0o777)
+	}
+	if err := p.matikanWadah(ctx, x.Manifes.ID); err != nil {
+		return err
+	}
+	_, err = p.wadah.Buat(ctx, s, lapor)
+	return err
+}
+
+// databasePlugin membuatkan database di server utama. Sisa pemasangan sebelumnya dipakai lagi dengan sandi baru.
+func (p *Panel) databasePlugin(ctx context.Context, x *PluginTerpasang) error {
+	db, _, err := p.basis(serverUtama)
+	if err != nil {
+		return err
+	}
+	nama, sandi := "plugin_"+strings.ReplaceAll(x.Manifes.ID, "-", "_"), sandiAcak(24)
+	if len(nama) > 32 {
+		nama = nama[:32]
+	}
+	if _, err := p.adaDB(ctx, serverUtama, nama); err == nil {
+		if err := db.GantiSandi(ctx, nama, sandi); err != nil {
+			return err
+		}
+	} else if err := db.Buat(ctx, nama, nama, sandi, true); err != nil {
+		return err
+	}
+	x.DB, x.DBSandi = nama, sandi
+	return nil
+}
+
+func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, setelan map[string]string, lapor func(string)) (any, error) {
+	kini := time.Now()
+	x, _ := p.bacaPlugin(m.ID)
+	baru := x == nil
+	if baru {
+		x = &PluginTerpasang{Aktif: true, Dipasang: kini}
+	}
+	x.Manifes, x.Setelan, x.Diperbarui = *m, setelan, kini
+	data := filepath.Join(p.folderPlugin, m.ID)
+	if err := os.MkdirAll(data, 0o770); err != nil {
+		return nil, err
+	}
+	switch m.Jenis {
+	case "alat":
+		versi, err := p.bunBawaan(ctx)
+		if err == nil {
+			err = p.pasangBun(ctx, versi, lapor)
+		}
+		if err != nil {
+			return nil, err
+		}
+		lapor("Mengambil skrip " + m.Nama)
+		b, err := p.ambilSkrip(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		f := filepath.Join(p.folderSkrip, m.ID, "index.js")
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			return nil, err
+		}
+		// Skripnya dibaca pengguna aplikasi, bukan root.
+		if err := errorPertama(tulisUtuh(f, b), os.Chmod(f, 0o644)); err != nil {
+			return nil, err
+		}
+	case "container":
+		dbBaru := false
+		buang := func() {
+			if !baru {
+				return
+			}
+			c, selesai := context.WithTimeout(context.Background(), 30*time.Second)
+			defer selesai()
+			_ = p.matikanWadah(c, m.ID)
+			if db, _, err := p.basis(serverUtama); err == nil && dbBaru {
+				_ = db.Hapus(c, x.DB)
+			}
+			_ = os.Remove(p.berkasPlugin(m.ID))
+			_ = os.RemoveAll(data)
+		}
+		if m.Container.Port > 0 && x.Port == 0 {
+			p.kunciPort.Lock()
+			port, err := p.cariPort(ctx, portPlugin)
+			if x.Port = port; err == nil {
+				err = p.simpanPlugin(x) // tercatat sebelum kunci dilepas, supaya port ini tidak diberikan ke yang lain
+			}
+			p.kunciPort.Unlock()
+			if err != nil {
+				buang()
+				return nil, err
+			}
+		}
+		if x.Sandi == "" {
+			x.Sandi = sandiAcak(24)
+		}
+		if m.Database && x.DB == "" {
+			lapor("Membuat database")
+			if err := p.databasePlugin(ctx, x); err != nil {
+				buang()
+				return nil, err
+			}
+			dbBaru = true
+		}
+		if err := p.simpanPlugin(x); err != nil {
+			buang()
+			return nil, err
+		}
+		if x.Aktif {
+			if err := p.nyalakanWadah(ctx, x, lapor); err != nil {
+				buang()
+				return nil, err
+			}
+		}
+	}
+	if err := p.simpanPlugin(x); err != nil {
+		return nil, err
+	}
+	return map[string]any{"pesan": "Plugin " + m.Nama + " terpasang", "id": m.ID, "port": x.Port}, nil
+}
+
+func (p *Panel) hapusPlugin(ctx context.Context, x *PluginTerpasang, hapusData bool, lapor func(string)) (any, error) {
+	m, pesan := &x.Manifes, "Plugin "+x.Manifes.Nama+" dihapus"
+	if m.Jenis == "container" && p.modulAktif("container") {
+		if err := p.lepasTujuan(ctx, "container", awalanPlugin+m.ID); err != nil {
+			return nil, err
+		}
+		lapor("Menghapus container")
+		if err := p.matikanWadah(ctx, m.ID); err != nil {
+			return nil, err
+		}
+		_ = p.wadah.HapusImage(ctx, imageLengkap(m.Container.Image)) // gagal kalau masih dipakai container lain, dan itu tidak apa-apa
+	}
+	if x.DB != "" && hapusData {
+		lapor("Mencadangkan lalu menghapus database " + x.DB)
+		db, err := p.adaDB(ctx, serverUtama, x.DB)
+		if g := (*Galat)(nil); errors.As(err, &g) && g.Status == 404 {
+			db = nil
+		} else if err != nil {
+			return nil, err
+		}
+		if db != nil {
+			if _, err := p.cadangkanDB(ctx, serverUtama, x.DB, "sebelum-hapus"); err != nil {
+				return nil, fmt.Errorf("database %s tidak dihapus karena gagal dicadangkan: %w", x.DB, err)
+			}
+			if err := db.Hapus(ctx, x.DB); err != nil {
+				return nil, err
+			}
+		}
+	} else if x.DB != "" {
+		pesan += ". Database " + x.DB + " dibiarkan, bisa dihapus di halaman Database"
+	}
+	if hapusData {
+		if err := os.RemoveAll(filepath.Join(p.folderPlugin, m.ID)); err != nil {
+			return nil, err
+		}
+	} else if l, _ := os.ReadDir(filepath.Join(p.folderPlugin, m.ID)); len(l) > 0 {
+		pesan += ". Datanya masih ada di " + FolderPlugin + "/" + m.ID
+	} else {
+		_ = os.Remove(filepath.Join(p.folderPlugin, m.ID))
+	}
+	_ = os.RemoveAll(filepath.Join(p.folderSkrip, m.ID))
+	_ = os.Remove(p.berkasMasukan(m.ID))
+	return map[string]any{"pesan": pesan}, os.Remove(p.berkasPlugin(m.ID))
+}
+
+// ---- plugin alat ----
+
+// pelakuPlugin mengenali token sementara yang dipegang skrip plugin selama ia berjalan.
+func (p *Panel) pelakuPlugin(token, ip string) *Pelaku {
+	k := &p.plugin
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if len(k.token) == 0 {
+		return nil
+	}
+	o := k.token[hashKunci(token)]
+	// Skripnya berjalan di STB ini, jadi token yang datang dari tempat lain pasti bocoran.
+	if a, err := netip.ParseAddr(ip); o == nil || err != nil || !a.Unmap().IsLoopback() {
+		return nil
+	}
+	salin := *o
+	salin.IP = ip
+	return &salin
+}
+
+// barisAkhir memberi baris terakhir yang berisi, yaitu pesan hasil dari skrip.
+func barisAkhir(s string) string {
+	l := strings.Split(strings.TrimSpace(s), "\n")
+	return potong(strings.TrimSpace(l[len(l)-1]), 300)
+}
+
+// jalankanPlugin menjalankan skrip plugin sekali sampai selesai, lalu mencatat hasilnya.
+// Selama berjalan, skrip memegang token yang hanya berlaku untuk operasi di manifesnya.
+func (p *Panel) jalankanPlugin(ctx context.Context, id, pemicu, tombol string, data any, lapor func(string)) (string, error) {
+	lepas, err := p.pesanPlugin(id)
+	if err != nil {
+		return "", err
+	}
+	defer lepas()
+	x, err := p.bacaPlugin(id)
+	if err != nil {
+		return "", err
+	}
+	m := &x.Manifes
+	if m.Jenis != "alat" || !x.Aktif {
+		return "", galat(409, "plugin %s sedang dimatikan", m.Nama)
+	}
+	bun := p.bunTerpasang()
+	if len(bun) == 0 {
+		return "", galat(409, "Bun belum terpasang. Pasang lagi plugin %s", m.Nama)
+	}
+	token, k := awalanToken+kunciAcak(), &p.plugin
+	k.mu.Lock()
+	if k.token == nil {
+		k.token = map[string]*Pelaku{}
+	}
+	k.token[hashKunci(token)] = &Pelaku{Lewat: "plugin", Nama: "plugin " + m.ID, Izin: IzinKelola, boleh: append([]string{}, m.Operasi...)}
+	k.mu.Unlock()
+	defer func() {
+		k.mu.Lock()
+		delete(k.token, hashKunci(token))
+		k.mu.Unlock()
+	}()
+	masukan, err := json.Marshal(map[string]any{"pemicu": pemicu, "tombol": tombol, "setelan": x.Setelan, "data": data, "host": p.host, "ip": p.sistem.IPRumah(), "folder": FolderPlugin + "/" + m.ID,
+		"panel": map[string]any{"alamat": fmt.Sprintf("http://127.0.0.1:%d/api/v1", p.port), "token": token, "versi": Versi}})
+	if err != nil {
+		return "", err
+	}
+	// Baris pertama untuk peluncur, sisanya diteruskan ke skrip lewat masukan standar.
+	if err := tulisUtuh(p.berkasMasukan(id), append([]byte(bun[0].Versi+"\n"), masukan...)); err != nil {
+		return "", err
+	}
+	defer os.Remove(p.berkasMasukan(id))
+	batas := time.Duration(m.BatasMenit) * time.Minute
+	if batas == 0 {
+		batas = 10 * time.Minute
+	}
+	ctx, batal := context.WithTimeout(ctx, batas)
+	defer batal()
+
+	berhenti, usai := make(chan struct{}), make(chan struct{})
+	go func() { // kemajuan dibaca dari catatan skrip, tanpa sambungan yang terus terbuka
+		defer close(usai)
+		t, sudah := time.NewTicker(700*time.Millisecond), 0
+		defer t.Stop()
+		for jalan := true; jalan; {
+			select {
+			case <-t.C:
+			case <-berhenti:
+				jalan = false
+			}
+			if lapor == nil {
+				continue
+			}
+			s := p.mesinPlugin.Catatan(id)
+			baris := strings.Split(s, "\n")
+			if jalan || !strings.HasSuffix(s, "\n") {
+				baris = baris[:len(baris)-1] // baris terakhir mungkin belum selesai ditulis
+			}
+			if len(baris) < sudah {
+				sudah = 0
+			}
+			for _, b := range baris[sudah:] {
+				if b = strings.TrimSpace(b); b != "" {
+					lapor(potong(b, 200))
+				}
+			}
+			sudah = len(baris)
+		}
+	}()
+	err = p.mesinPlugin.Jalankan(ctx, id)
+	close(berhenti)
+	<-usai
+	pesan := barisAkhir(p.mesinPlugin.Catatan(id))
+	if errors.Is(err, errPlugin) {
+		if pesan == "" {
+			pesan = "skripnya berhenti tanpa memberi alasan"
+		}
+		err = galat(502, "%s", pesan)
+	}
+	x.Terakhir = &HasilPlugin{Waktu: time.Now(), Pemicu: pemicu, Berhasil: err == nil, Pesan: pesan}
+	if tombol != "" {
+		x.Terakhir.Pemicu = "tombol " + tombol
+	}
+	if err != nil {
+		x.Terakhir.Pesan = potong(err.Error(), 300)
+	}
+	if e := p.simpanPlugin(x); err == nil {
+		err = e
+	}
+	return pesan, err
+}
+
+// luncurkanPlugin dipanggil azzura-plugin@.service di dalam kotak pasir, sebagai pengguna aplikasi.
+func luncurkanPlugin(id string) error {
+	b, err := os.ReadFile(filepath.Join(os.Getenv("CREDENTIALS_DIRECTORY"), "masukan"))
+	if err != nil {
+		return fmt.Errorf("masukan plugin tidak terbaca, perintah ini hanya untuk dipakai systemd: %w", err)
+	}
+	versi, isi, _ := strings.Cut(string(b), "\n")
+	if !polaIDPlugin.MatchString(id) || !polaVersiBun.MatchString(versi) {
+		return errors.New("masukan plugin tidak sah")
+	}
+	folder := FolderPlugin + "/" + id
+	if err := os.Chdir(folder); err != nil {
+		return err
+	}
+	c := exec.Command(FolderBun+"/"+versi+"/bun", "run", FolderSkrip+"/"+id+"/index.js")
+	c.Stdin, c.Stdout, c.Stderr = strings.NewReader(isi), os.Stdout, os.Stderr
+	c.Env = []string{"PATH=" + FolderBun + "/" + versi + ":/usr/local/bin:/usr/bin:/bin", "HOME=" + folder, "LANG=C.UTF-8", "NO_COLOR=1", "DO_NOT_TRACK=1",
+		"TMPDIR=/tmp", "BUN_RUNTIME_TRANSPILER_CACHE_PATH=0", "AZZURA_PLUGIN=" + id}
+	if tz := os.Getenv("TZ"); tz != "" {
+		c.Env = append(c.Env, "TZ="+tz)
+	}
+	err = c.Run()
+	if e := (*exec.ExitError)(nil); errors.As(err, &e) {
+		os.Exit(max(e.ExitCode(), 1))
+	}
+	return err
+}
+
+// ---- pemicu ----
+
+// pelanggan memberi plugin alat aktif yang meminta dijalankan pada satu pemicu.
+func (p *Panel) pelanggan(pemicu string) []*PluginTerpasang {
+	return slices.DeleteFunc(p.pluginTerpasang(), func(x *PluginTerpasang) bool {
+		return !x.Aktif || x.Manifes.Jenis != "alat" || !slices.Contains(x.Manifes.Pemicu, pemicu)
+	})
+}
+
+// picu menjalankan pelanggan satu pemicu bergantian, supaya RAM yang dipakai tetap kecil.
+func (p *Panel) picu(ctx context.Context, pemicu string, data any) {
+	for _, x := range p.pelanggan(pemicu) {
+		if ctx.Err() != nil {
+			return
+		}
+		if _, err := p.jalankanPlugin(ctx, x.Manifes.ID, pemicu, "", data, nil); err != nil {
+			if g := (*Galat)(nil); errors.As(err, &g) && g.Status == 409 {
+				continue // sedang dikerjakan hal lain
+			}
+			p.riwayat.Tambah(Catatan{Pelaku: "plugin " + x.Manifes.ID, Lewat: "otomatis", Aksi: "Plugin " + x.Manifes.Nama, Isian: "pemicu: " + pemicu, Hasil: "gagal", Alasan: potong(err.Error(), 300)})
+		}
+	}
+}
+
+// jedaMasalah adalah jarak antara dua pemeriksaan untuk pemicu "masalah".
+var jedaMasalah = 5 * time.Minute
+
+// pemicuBerkala dipanggil semenit sekali. Kalau tidak ada plugin yang berlangganan, ia tidak mengerjakan apa-apa.
+func (p *Panel) pemicuBerkala(ctx context.Context, kini time.Time) {
+	k := &p.plugin
+	if !k.giliran.TryLock() {
+		return
+	}
+	defer k.giliran.Unlock()
+	butuh := map[string]bool{}
+	for _, x := range p.pluginTerpasang() {
+		if x.Aktif && x.Manifes.Jenis == "alat" {
+			for _, s := range x.Manifes.Pemicu {
+				butuh[s] = true
+			}
+		}
+	}
+	if len(butuh) == 0 {
+		return
+	}
+	jam, hari := kini.Format("2006-01-02T15"), kini.Format("2006-01-02")
+	k.mu.Lock()
+	if k.jam == "" { // baru menyala: jangan langsung menjalankan apa-apa
+		k.jam, k.hari = jam, hari
+		if kini.Hour() < 7 {
+			k.hari = kini.AddDate(0, 0, -1).Format("2006-01-02")
+		}
+	}
+	tiapJam, harian := jam != k.jam, hari != k.hari && kini.Hour() >= 7 && kini.Year() >= 2026
+	cek := butuh["masalah"] && kini.Sub(k.periksa) >= jedaMasalah
+	if cek && k.periksa.IsZero() { // panel baru menyala: lanjutkan dari yang terakhir dikabarkan
+		if b, err := os.ReadFile(p.berkasMasalah()); err == nil {
+			_ = json.Unmarshal(b, &k.masalah)
+		}
+	}
+	if k.jam = jam; harian {
+		k.hari = hari
+	}
+	if cek {
+		k.periksa = kini
+	}
+	lalu := k.masalah
+	k.mu.Unlock()
+
+	if cek {
+		l := p.periksaServer(ctx)
+		judul := []string{}
+		for _, x := range l {
+			judul = append(judul, x.Judul)
+		}
+		sort.Strings(judul)
+		k.mu.Lock()
+		k.masalah = judul
+		k.mu.Unlock()
+		if !slices.Equal(judul, lalu) {
+			if b, err := json.Marshal(judul); err == nil {
+				_ = tulisUtuh(p.berkasMasalah(), b)
+			}
+			baru := slices.DeleteFunc(slices.Clone(judul), func(s string) bool { return slices.Contains(lalu, s) })
+			selesai := slices.DeleteFunc(slices.Clone(lalu), func(s string) bool { return slices.Contains(judul, s) })
+			p.picu(ctx, "masalah", map[string]any{"masalah": l, "baru": baru, "selesai": selesai})
+		}
+	}
+	if tiapJam && butuh["jam"] {
+		p.picu(ctx, "jam", nil)
+	}
+	if harian && butuh["harian"] {
+		p.picu(ctx, "harian", nil)
+	}
+}
+
+// periksaPlugin melaporkan plugin yang terakhir kali gagal saat dijalankan sendiri oleh panel.
+func (p *Panel) periksaPlugin(tambah func(tingkat, bagian, saran, judul string, a ...any)) {
+	for _, x := range p.pluginTerpasang() {
+		if t := x.Terakhir; x.Aktif && t != nil && !t.Berhasil && !strings.HasPrefix(t.Pemicu, "tombol") {
+			tambah("awas", "plugin", "Buka halaman Plugin, lalu periksa setelan dan catatannya.", "Plugin %s gagal: %s", x.Manifes.Nama, potong(t.Pesan, 120))
+		}
+	}
+}
+
+// ---- operasi ----
+
+func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]Container) map[string]any {
+	out := map[string]any{"id": m.ID, "nama": m.Nama, "versi": m.Versi, "ket": m.Ket, "kelompok": m.Kelompok, "jenis": m.Jenis, "ukuran_mb": m.Ukuran, "ram_mb": m.RAM, "situs": m.Situs,
+		"setelan": m.Setelan, "tombol": m.Tombol, "pemicu": m.Pemicu, "terpasang": x != nil}
+	butuh := []string{}
+	if m.Jenis == "container" && !p.modulAktif("container") {
+		butuh = append(butuh, "container")
+	}
+	if m.Database && !p.modulAktif("database") {
+		butuh = append(butuh, "database")
+	}
+	if out["butuh"] = butuh; m.butuhPanel() {
+		out["butuh_panel"] = m.Panel
+	}
+	if m.Container != nil {
+		out["image"], out["buka"] = m.Container.Image, m.Container.Buka
+	}
+	if x == nil {
+		return out
+	}
+	// Yang berlaku adalah manifes saat dipasang. Versi di katalog hanya dipakai untuk menawarkan pembaruan.
+	t := &x.Manifes
+	out["versi_terpasang"], out["ada_pembaruan"] = t.Versi, bandingVersi(m.Versi, t.Versi) > 0 && !m.butuhPanel()
+	out["setelan"], out["tombol"], out["pemicu"] = t.Setelan, t.Tombol, t.Pemicu
+	out["aktif"], out["port"], out["dipasang"], out["terakhir"] = x.Aktif, x.Port, x.Dipasang, x.Terakhir
+	keadaan := map[bool]string{true: "siap", false: "mati"}[x.Aktif]
+	if c, ada := wadah[awalanPlugin+t.ID]; t.Jenis == "container" && x.Aktif {
+		if keadaan = "hilang"; ada {
+			keadaan, out["memori"] = c.Keadaan, c.Memori
+		}
+	}
+	out["keadaan"] = keadaan
+	return out
+}
+
+// rinciPlugin menambahkan nilai setelan dan keterangan pakai. Yang rahasia hanya ikut kalau diminta.
+func (p *Panel) rinciPlugin(x *PluginTerpasang, terbuka bool) map[string]any {
+	nilai, terisi, n := map[string]string{}, []string{}, p.nilaiPola(x)
+	for i := range x.Manifes.Setelan {
+		s := &x.Manifes.Setelan[i]
+		if !s.rahasia() {
+			nilai[s.Nama] = x.Setelan[s.Nama]
+			continue
+		}
+		if x.Setelan[s.Nama] != "" {
+			terisi = append(terisi, s.Nama)
+			if !terbuka {
+				n["setelan."+s.Nama] = samaran
+			}
+		}
+	}
+	if !terbuka {
+		for _, k := range []string{"sandi", "db_sandi"} {
+			if n[k] != "" {
+				n[k] = samaran
+			}
+		}
+	}
+	info := []InfoPlugin{}
+	for _, i := range x.Manifes.Info {
+		isi, _ := isiPola(i.Isi, n)
+		info = append(info, InfoPlugin{i.Judul, isi})
+	}
+	return map[string]any{"nilai": nilai, "terisi": terisi, "info": info, "db": x.DB}
+}
+
+func (p *Panel) opsPlugin() []*Operasi {
+	id := Param{Nama: "id", Jenis: "string", Ket: "ID plugin dari plugin_daftar", Wajib: true, Pola: polaIDPlugin, PolaKet: "pakai ID dari plugin_daftar"}
+	setelan := Param{Nama: "setelan", Jenis: "peta", Ket: "Isian plugin menurut daftar setelan di plugin_daftar. Yang tidak disebut tidak diubah; isian rahasia yang dikosongkan juga tidak diubah", Pola: polaNamaSetelan, PolaKet: "pakai nama setelan dari plugin_daftar", Rahasia: true}
+	syarat := func(m *Manifes) error {
+		if m.butuhPanel() {
+			return galat(409, "plugin %s butuh AzzuraPanel %s atau lebih baru. Perbarui panel dulu", m.Nama, m.Panel)
+		}
+		if m.Jenis == "container" {
+			if err := p.butuhModul("container"); err != nil {
+				return err
+			}
+		}
+		if m.Database {
+			return p.butuhModul("database")
+		}
+		return nil
+	}
+	return []*Operasi{
+		{ID: "plugin_daftar", Judul: "Daftar plugin", Metode: "GET", Jalur: "/plugin", Izin: IzinBaca,
+			Param: []Param{{Nama: "segarkan", Jenis: "boolean", Ket: "true: ambil lagi katalog dari GitHub sekarang juga", Bawaan: false}},
+			Ket:   "Plugin yang terpasang dan yang bisa dipasang, beserta pemakaian RAM dan penyimpanannya. Plugin yang tidak aktif tidak menjalankan proses apa pun.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				katalog, sumber, peringatan := p.katalog(ctx, a.B("segarkan"))
+				pasang, wadah, perlu := map[string]*PluginTerpasang{}, map[string]Container{}, false
+				terpasang := p.pluginTerpasang()
+				for _, x := range terpasang {
+					pasang[x.Manifes.ID], perlu = x, perlu || x.Manifes.Jenis == "container" && x.Aktif
+				}
+				if perlu {
+					if l, err := p.wadahAda(ctx); err == nil {
+						for _, c := range l {
+							wadah[c.Nama] = c
+						}
+					}
+				}
+				out, ada := []map[string]any{}, map[string]bool{}
+				for i := range katalog {
+					m := &katalog[i]
+					ada[m.ID] = true
+					out = append(out, p.ringkasPlugin(m, pasang[m.ID], wadah))
+				}
+				for _, x := range terpasang { // sudah tidak ada di katalog, tetapi masih bisa dipakai
+					if !ada[x.Manifes.ID] {
+						out = append(out, p.ringkasPlugin(&x.Manifes, x, wadah))
+					}
+				}
+				return map[string]any{"plugin": out, "sumber": sumber, "peringatan": peringatan, "kelompok": kelompokPlugin}, nil
+			}},
+		{ID: "plugin_lihat", Judul: "Rincian plugin", Metode: "GET", Jalur: "/plugin/{id}", Izin: IzinBaca, Param: []Param{id},
+			Ket: "Setelan satu plugin yang terpasang dan keterangan cara memakainya. Sandi dan isian rahasia disembunyikan.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				return p.rinciPlugin(x, false), nil
+			}},
+		{ID: "plugin_rahasia", Judul: "Lihat sandi plugin", Metode: "GET", Jalur: "/plugin/{id}/rahasia", Izin: IzinKelola, Param: []Param{id},
+			Ket: "Keterangan cara memakai plugin dengan sandi yang dibuat panel ditampilkan apa adanya, misalnya alamat sambungan ke databasenya.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"info": p.rinciPlugin(x, true)["info"]}, nil
+			}},
+		{ID: "plugin_pasang", Judul: "Pasang atau perbarui plugin", Metode: "POST", Jalur: "/plugin/{id}", Izin: IzinKelola, Param: []Param{id, setelan},
+			Ket: "Memasang plugin dari katalog lalu mengaktifkannya, atau memperbaruinya ke versi katalog kalau sudah terpasang. Berjalan sebagai tugas.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				m, err := p.cariKatalog(ctx, a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				if err := syarat(m); err != nil {
+					return nil, err
+				}
+				var lama map[string]string
+				if x, err := p.bacaPlugin(m.ID); err == nil {
+					lama = x.Setelan
+				}
+				nilai, err := rapikanSetelan(m, a.P("setelan"), lama)
+				if err != nil {
+					return nil, err
+				}
+				return p.tugasPlugin("Memasang plugin "+m.Nama, m.ID, func(ctx context.Context, lapor func(string)) (any, error) {
+					return p.pasangPlugin(ctx, m, nilai, lapor)
+				})
+			}},
+		{ID: "plugin_aktif", Judul: "Aktifkan atau matikan plugin", Metode: "PUT", Jalur: "/plugin/{id}/aktif", Izin: IzinKelola,
+			Param: []Param{id, {Nama: "aktif", Jenis: "boolean", Ket: "true untuk mengaktifkan, false untuk mematikan", Wajib: true}},
+			Ket:   "Plugin yang dimatikan tidak menjalankan apa pun: container-nya dibuang dan skripnya tidak dipanggil. Data dan setelannya tetap ada. Berjalan sebagai tugas.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				aktif, m := a.B("aktif"), &x.Manifes
+				if aktif {
+					if err := syarat(m); err != nil {
+						return nil, err
+					}
+				}
+				kata := map[bool]string{true: "Mengaktifkan", false: "Mematikan"}[aktif]
+				return p.tugasPlugin(kata+" plugin "+m.Nama, m.ID, func(ctx context.Context, lapor func(string)) (any, error) {
+					x, err := p.bacaPlugin(m.ID)
+					if err != nil {
+						return nil, err
+					}
+					if m.Jenis == "container" && aktif {
+						err = p.nyalakanWadah(ctx, x, lapor)
+					} else if m.Jenis == "container" && p.modulAktif("container") {
+						lapor("Menghentikan container")
+						err = p.matikanWadah(ctx, m.ID)
+					}
+					if err != nil {
+						return nil, err
+					}
+					x.Aktif = aktif
+					return beres("Plugin %s %s", m.Nama, map[bool]string{true: "aktif", false: "dimatikan"}[aktif]), p.simpanPlugin(x)
+				})
+			}},
+		{ID: "plugin_setel", Judul: "Ubah setelan plugin", Metode: "PUT", Jalur: "/plugin/{id}/setelan", Izin: IzinKelola, Param: []Param{id, setelan},
+			Ket: "Menyimpan setelan plugin. Plugin container yang sedang aktif dibuat ulang supaya memakai setelan baru; datanya tidak hilang. Berjalan sebagai tugas.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				m := &x.Manifes
+				nilai, err := rapikanSetelan(m, a.P("setelan"), x.Setelan)
+				if err != nil {
+					return nil, err
+				}
+				return p.tugasPlugin("Menyimpan setelan "+m.Nama, m.ID, func(ctx context.Context, lapor func(string)) (any, error) {
+					x, err := p.bacaPlugin(m.ID)
+					if err != nil {
+						return nil, err
+					}
+					x.Setelan = nilai
+					if err := p.simpanPlugin(x); err != nil {
+						return nil, err
+					}
+					if m.Jenis == "container" && x.Aktif {
+						if err := p.nyalakanWadah(ctx, x, lapor); err != nil {
+							return nil, err
+						}
+					}
+					return beres("Setelan %s disimpan", m.Nama), nil
+				})
+			}},
+		{ID: "plugin_jalankan", Judul: "Jalankan tombol plugin", Metode: "POST", Jalur: "/plugin/{id}/jalankan", Izin: IzinKelola,
+			Param: []Param{id, {Nama: "tombol", Jenis: "string", Ket: "ID tombol dari daftar tombol plugin itu", Wajib: true, Pola: polaNamaSetelan, PolaKet: "pakai ID tombol dari plugin_daftar"}},
+			Ket:   "Menjalankan skrip plugin sekali untuk satu tombolnya, misalnya mengirim cadangan sekarang atau mengirim pesan uji. Berjalan sebagai tugas.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				m := &x.Manifes
+				i := slices.IndexFunc(m.Tombol, func(t TombolPlugin) bool { return t.ID == a.S("tombol") })
+				if i < 0 {
+					return nil, galat(404, "plugin %s tidak punya tombol %s", m.Nama, a.S("tombol"))
+				}
+				if !x.Aktif {
+					return nil, galat(409, "plugin %s sedang dimatikan", m.Nama)
+				}
+				return p.tugas.Mulai(m.Nama+": "+m.Tombol[i].Judul, 125*time.Minute, func(ctx context.Context, lapor func(string)) (any, error) {
+					pesan, err := p.jalankanPlugin(ctx, m.ID, "", m.Tombol[i].ID, nil, lapor)
+					if pesan == "" {
+						pesan = "Selesai"
+					}
+					return map[string]any{"pesan": pesan, "log": p.mesinPlugin.Catatan(m.ID)}, err
+				})
+			}},
+		{ID: "plugin_log", Judul: "Catatan plugin", Metode: "GET", Jalur: "/plugin/{id}/log", Izin: IzinBaca,
+			Param: []Param{id, {Nama: "baris", Jenis: "integer", Ket: "Jumlah baris terakhir", Min: 1, Maks: 2000, Bawaan: 200}},
+			Ket:   "Keluaran skrip plugin saat terakhir dijalankan, atau log container-nya.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				if x.Manifes.Jenis == "alat" {
+					l := strings.Split(strings.TrimRight(p.mesinPlugin.Catatan(x.Manifes.ID), "\n"), "\n")
+					return map[string]any{"log": strings.Join(l[max(0, len(l)-a.I("baris")):], "\n")}, nil
+				}
+				if !x.Aktif || !p.modulAktif("container") {
+					return map[string]any{"log": ""}, nil
+				}
+				s, err := p.wadah.Log(ctx, awalanPlugin+x.Manifes.ID, a.I("baris"))
+				return map[string]any{"log": s}, err
+			}},
+		{ID: "plugin_hapus", Judul: "Hapus plugin", Metode: "DELETE", Jalur: "/plugin/{id}", Izin: IzinPenuh,
+			Param: []Param{id, {Nama: "hapus_data", Jenis: "boolean", Ket: "true: folder data dan database plugin ikut dihapus selamanya (database dicadangkan dulu). false: datanya dibiarkan", Bawaan: false}},
+			Ket:   "Menghapus plugin beserta container, skrip, dan alamat publiknya. Datanya hanya ikut dihapus kalau diminta. Berjalan sebagai tugas.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				return p.tugasPlugin("Menghapus plugin "+x.Manifes.Nama, x.Manifes.ID, func(ctx context.Context, lapor func(string)) (any, error) {
+					return p.hapusPlugin(ctx, x, a.B("hapus_data"), lapor)
+				})
+			}},
+	}
+}

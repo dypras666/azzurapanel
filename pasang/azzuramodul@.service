@@ -1,0 +1,14 @@
+# Memasang paket Debian untuk satu atau beberapa bagian panel, misalnya "database-container".
+# Dijalankan AzzuraPanel sebagai root, di luar kotak pasirnya.
+[Unit]
+Description=AzzuraPanel: memasang bagian %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel modul %i
+# Kemajuannya dibaca panel dari berkas ini.
+StandardOutput=truncate:/run/azzurapanel/modul.log
+StandardError=inherit
+TimeoutStartSec=45min

@@ -1,0 +1,23 @@
+# Satu kali jalan sebuah plugin jenis alat. Dikelola AzzuraPanel; batas bersama ada di azzura-.service.d/pasir.conf.
+# Tidak ada yang tinggal di memori: begitu skripnya selesai, layanannya berhenti.
+[Unit]
+Description=Plugin %i
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel app plugin %i
+SyslogIdentifier=plugin-%i
+LoadCredential=masukan:/var/lib/azzurapanel/plugin/%i.masukan
+BindPaths=-/srv/plugin/%i
+StandardOutput=truncate:/run/azzurapanel/plugin-%i.log
+StandardError=inherit
+TimeoutStartSec=2h
+TasksMax=128
+# Plugin tidak boleh mengganggu aplikasi dan database: prioritasnya rendah dan memorinya dibatasi.
+Nice=10
+CPUWeight=30
+IOWeight=30
+MemoryMax=320M
+MemorySwapMax=160M
+OOMScoreAdjust=600

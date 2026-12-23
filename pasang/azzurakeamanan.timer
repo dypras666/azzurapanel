@@ -1,0 +1,12 @@
+# Jam pembaruan keamanan harian. Bagian "Pembaruan keamanan" di AzzuraPanel menyalakan dan mematikannya.
+[Unit]
+Description=AzzuraPanel: pembaruan keamanan harian
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+RandomizedDelaySec=30min
+# Kalau STB sedang mati pada jamnya, dikerjakan begitu menyala lagi.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

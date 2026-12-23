@@ -1,0 +1,21 @@
+{
+	"id": "uji-kecepatan",
+	"nama": "Uji Kecepatan",
+	"versi": "1.0.0",
+	"ket": "Mengukur kecepatan internet STB ke server Cloudflare: unduh, unggah, dan jeda. Uji ini memakai kuota internet, paling banyak sekitar 130 MB sekali uji pada ukuran sedang. Colokan LAN STB sendiri dibatasi 100 Mbps.",
+	"kelompok": "alat",
+	"jenis": "alat",
+	"ukuran_mb": 1,
+	"ram_mb": 45,
+	"situs": "https://speed.cloudflare.com",
+	"setelan": [
+		{"nama": "ukuran", "judul": "Ukuran uji", "jenis": "pilihan", "pilihan": ["kecil", "sedang", "besar"], "bawaan": "sedang", "ket": "Batas kuota sekali uji: kecil 55 MB, sedang 130 MB, besar 210 MB. Internet yang lambat memakai lebih sedikit, karena tiap arah diukur sekitar 9 detik saja. Untuk internet 50 Mbps ke atas, pilih besar supaya hasilnya lebih tepat."}
+	],
+	"tombol": [
+		{"id": "ukur", "judul": "Ukur sekarang", "ket": "Sekitar 20 detik. Memakai kuota internet."}
+	],
+	"batas_menit": 3,
+	"info": [
+		{"judul": "Supaya hasilnya tepat", "isi": "Hentikan dulu unduhan dan tontonan di perangkat lain. Hasil 20 uji terakhir disimpan di folder data plugin, di berkas riwayat.json."}
+	]
+}

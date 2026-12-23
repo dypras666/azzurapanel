@@ -1,0 +1,24 @@
+# Satu aplikasi Bun. Dikelola AzzuraPanel; setelan bersama ada di azzura-.service.d/pasir.conf.
+[Unit]
+Description=Aplikasi %i
+After=network.target mariadb.service
+StartLimitIntervalSec=600
+StartLimitBurst=15
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/azzurapanel app jalan %i
+SyslogIdentifier=%i
+LoadCredential=spek:/var/lib/azzurapanel/aplikasi/%i.json
+BindPaths=/srv/aplikasi/%i
+# Yang berhenti sendiri dicoba lagi dengan jeda 2 sampai 30 detik, dan menyerah setelah sekitar lima menit gagal terus.
+Restart=always
+RestartSec=2
+RestartSteps=6
+RestartMaxDelaySec=30
+TimeoutStopSec=10
+TasksMax=512
+OOMScoreAdjust=200
+
+[Install]
+WantedBy=multi-user.target

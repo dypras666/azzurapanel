@@ -1,0 +1,19 @@
+# Alamat publik yang tetap. Baru dinyalakan panel saat ada yang dibuka ke internet; batasnya ada di azzurapanel-.service.d/pasir.conf.
+[Unit]
+Description=Cloudflare Tunnel untuk alamat publik
+After=network.target azzurapanel.socket
+ConditionPathExists=/var/lib/azzurapanel/tunnel/token
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/opt/azzurapanel/cloudflared/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:20241 run --token-file %d/token
+LoadCredential=token:/var/lib/azzurapanel/tunnel/token
+# Selama internet putus, dicoba terus dengan jeda 3 detik sampai 1 menit.
+Restart=always
+RestartSec=3
+RestartSteps=5
+RestartMaxDelaySec=60
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,23 @@
+{
+	"id": "notifikasi-telegram",
+	"nama": "Notifikasi Telegram",
+	"versi": "1.0.0",
+	"ket": "Mengirim pesan Telegram saat panel menemukan masalah baru di STB, misalnya penyimpanan hampir penuh atau database mati. Panel memeriksa tiap 5 menit. Kalau internet STB mati, pesan pada saat itu tidak terkirim.",
+	"kelompok": "notifikasi",
+	"jenis": "alat",
+	"ukuran_mb": 1,
+	"ram_mb": 40,
+	"situs": "https://core.telegram.org/bots",
+	"setelan": [
+		{"nama": "token", "judul": "Token bot", "jenis": "sandi", "wajib": true, "pola": "[0-9]{6,12}:[A-Za-z0-9_-]{30,50}", "contoh": "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789", "ket": "Buka @BotFather di Telegram, kirim /newbot, lalu salin token yang diberikan."},
+		{"nama": "chat_id", "judul": "Chat ID tujuan", "jenis": "teks", "wajib": true, "pola": "-?[0-9]{4,20}|@[A-Za-z][A-Za-z0-9_]{3,31}", "contoh": "123456789", "ket": "Nomor chat penerima pesan. Kirim pesan ke @userinfobot untuk melihat nomor Anda. Nomor grup diawali tanda minus. Untuk kanal boleh memakai @nama_kanal."},
+		{"nama": "kabari_selesai", "judul": "Kabari juga saat masalah selesai", "jenis": "saklar", "bawaan": "ya"}
+	],
+	"tombol": [
+		{"id": "uji", "judul": "Kirim pesan uji", "ket": "Memastikan token dan chat ID sudah benar."}
+	],
+	"pemicu": ["masalah"],
+	"info": [
+		{"judul": "Sebelum mengirim pesan uji", "isi": "Buka bot Anda di Telegram dan tekan Mulai. Kalau tujuannya grup, masukkan bot itu ke grupnya. Bot tidak bisa mengirim pesan lebih dulu ke orang yang belum pernah menekan Mulai."}
+	]
+}

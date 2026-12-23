@@ -1,0 +1,34 @@
+{
+	"id": "valkey",
+	"nama": "Valkey",
+	"versi": "1.0.0",
+	"ket": "Penyimpan data sementara yang sangat cepat untuk cache dan antrean aplikasi. Cocok untuk aplikasi yang meminta Redis. Bawaannya data hilang saat Valkey dimulai ulang; penyimpanan tetap bisa dinyalakan di setelan.",
+	"kelompok": "database",
+	"jenis": "container",
+	"ukuran_mb": 54,
+	"ram_mb": 15,
+	"situs": "https://valkey.io",
+	"setelan": [
+		{"nama": "maks_mb", "judul": "RAM untuk data (MB)", "jenis": "angka", "bawaan": "64", "min": 16, "maks": 128, "ket": "Batas isi data, dari 16 sampai 128 MB."},
+		{"nama": "saat_penuh", "judul": "Kalau RAM itu penuh", "jenis": "pilihan", "pilihan": ["buang yang lama tidak dipakai", "tolak data baru"], "bawaan": "buang yang lama tidak dipakai", "ket": "Untuk cache, biarkan yang lama dibuang. Untuk antrean, pilih tolak data baru supaya antrean tidak hilang."},
+		{"nama": "simpan", "judul": "Simpan data ke penyimpanan", "jenis": "saklar", "bawaan": "tidak", "ket": "Data tetap ada setelah Valkey dimulai ulang, tetapi kartu memori lebih sering ditulisi. Data yang ada saat setelan ini diubah tidak ikut terbawa."}
+	],
+	"container": {
+		"image": "docker.io/valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c",
+		"port": 6379,
+		"env": {
+			"SANDI": "{sandi}",
+			"MAKS_MB": "{setelan.maks_mb}",
+			"SAAT_PENUH": "{setelan.saat_penuh}",
+			"SIMPAN": "{setelan.simpan}"
+		},
+		"volume": ["data:/data"],
+		"perintah": ["sh", "-c", "aof=no; [ \"$SIMPAN\" = ya ] && aof=yes; penuh=allkeys-lru; [ \"$SAAT_PENUH\" = 'tolak data baru' ] && penuh=noeviction; exec docker-entrypoint.sh valkey-server --requirepass \"$SANDI\" --maxmemory \"${MAKS_MB}mb\" --maxmemory-policy $penuh --appendonly $aof --save ''"],
+		"memori_mb": 288
+	},
+	"info": [
+		{"judul": "Alamat dari aplikasi di STB", "isi": "redis://:{sandi}@127.0.0.1:{port}/0"},
+		{"judul": "Alamat dari container lain", "isi": "redis://:{sandi}@host.containers.internal:{port}/0"},
+		{"judul": "Dari perangkat lain di rumah", "isi": "Server {ip}, port {port}, sandi {sandi}. Nama pengguna dikosongkan. Jangan buka port ini ke internet."}
+	]
+}

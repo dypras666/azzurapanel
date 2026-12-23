@@ -1,0 +1,36 @@
+{
+	"id": "postgresql",
+	"nama": "PostgreSQL",
+	"versi": "1.0.0",
+	"ket": "Database PostgreSQL 18 untuk aplikasi yang tidak bisa memakai MariaDB. Setelannya sudah disesuaikan untuk STB dengan RAM 2 GB. Pemasangan pertama perlu waktu sebentar untuk menyiapkan data.",
+	"kelompok": "database",
+	"jenis": "container",
+	"ukuran_mb": 360,
+	"ram_mb": 50,
+	"situs": "https://www.postgresql.org",
+	"container": {
+		"image": "docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
+		"port": 5432,
+		"env": {
+			"POSTGRES_PASSWORD": "{sandi}"
+		},
+		"volume": ["data:/var/lib/postgresql"],
+		"perintah": [
+			"postgres",
+			"-c", "shared_buffers=32MB",
+			"-c", "effective_cache_size=256MB",
+			"-c", "work_mem=2MB",
+			"-c", "maintenance_work_mem=32MB",
+			"-c", "max_connections=30",
+			"-c", "max_parallel_workers_per_gather=0",
+			"-c", "max_wal_size=256MB",
+			"-c", "jit=off"
+		],
+		"memori_mb": 384
+	},
+	"info": [
+		{"judul": "Alamat dari aplikasi di STB", "isi": "postgresql://postgres:{sandi}@127.0.0.1:{port}/postgres"},
+		{"judul": "Alamat dari container lain", "isi": "postgresql://postgres:{sandi}@host.containers.internal:{port}/postgres"},
+		{"judul": "Dari perangkat lain di rumah", "isi": "Server {ip}, port {port}, pengguna postgres, sandi {sandi}, database postgres. Jangan buka port ini ke internet."}
+	]
+}

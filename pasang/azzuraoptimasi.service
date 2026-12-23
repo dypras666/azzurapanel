@@ -1,0 +1,15 @@
+# Setelan kernel supaya STB hemat RAM dan tetap tanggap. Dinyalakan dan dimatikan lewat bagian "Optimasi STB" di AzzuraPanel.
+[Unit]
+Description=AzzuraPanel: optimasi STB
+# Armbian menyetel CPU dan penyimpanan sendiri saat menyala. Setelan ini harus datang sesudahnya.
+After=armbian-hardware-optimize.service cpufrequtils.service basic.target
+Before=mariadb.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/azzurapanel optimasi nyala
+ExecStop=/usr/local/bin/azzurapanel optimasi mati
+
+[Install]
+WantedBy=multi-user.target

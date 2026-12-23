@@ -1,0 +1,22 @@
+# Hasil bangun dan uji
+/dist/
+/uji/
+/azzurapanel
+/pasang/azzurapanel
+*.exe
+*.test
+*.out
+
+# Berkas editor dan sistem operasi
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+*.swo
+*.bak
+*.orig
+.idea/
+.vscode/
+*.code-workspace
+*.stackdump

@@ -1,0 +1,144 @@
+#!/bin/sh
+# Pasang atau perbarui AzzuraPanel di Debian 13 / Armbian. Aman dijalankan berulang kali.
+# Taruh program "azzurapanel" di folder yang sama, lalu jalankan sebagai root: sh pasang.sh
+#
+# Yang dipasang hanya panelnya. Bagian lain (MariaDB, container, firewall, dan seterusnya) dipilih di panel saat
+# pertama dibuka, dan paket Debian-nya baru diunduh saat itu. Untuk langsung memasangnya dari sini:
+#
+#   AZZURA_MODUL=database,container sh pasang.sh
+#
+# Pilihannya: aplikasi, database, container, domain, optimasi, pembaruan. Tanpa AZZURA_MODUL, yang menyala sejak
+# awal adalah optimasi dan pembaruan (pembaruan keamanan Debian otomatis). AZZURA_MODUL= (kosong) berarti panel saja.
+# AZZURA_PEMBARUAN=1 dipakai pembaruan otomatis: tidak ada paket yang dipasang dan kode awal tidak ditampilkan.
+set -eu
+cd "$(dirname "$0")"
+gagal() { echo "GAGAL: $1" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || gagal "jalankan sebagai root"
+[ -f azzurapanel ] || gagal "program azzurapanel tidak ada di folder ini"
+chmod 755 azzurapanel
+VERSI=$(./azzurapanel versi) || gagal "program azzurapanel ini bukan untuk jenis prosesor server ini"
+command -v systemctl >/dev/null 2>&1 || gagal "systemd tidak ada di sistem ini"
+
+perbarui=${AZZURA_PEMBARUAN:-0}
+paket='' nyala=''
+for m in $(printf %s "${AZZURA_MODUL:-}" | tr ',' ' '); do
+	case $m in
+		database | container) paket="$paket-$m" ;;
+		optimasi) nyala="$nyala azzuraoptimasi.service" ;;
+		pembaruan) nyala="$nyala azzurakeamanan.timer" ;;
+		aplikasi | domain) ;; # tidak butuh paket Debian, jadi sudah menyala sejak awal
+		firewall | waf) gagal "AZZURA_MODUL: $m dinyalakan dari halaman Plugin di panel, supaya port yang sedang dipakai tidak ikut tertutup" ;;
+		*) gagal "AZZURA_MODUL: bagian \"$m\" tidak dikenal. Pilihannya: aplikasi, database, container, domain, optimasi, pembaruan" ;;
+	esac
+done
+# Bagian yang menyala sejak awal dinyalakan satu kali saja, yaitu saat berkas layanannya pertama kali dipasang.
+# Kalau nanti dimatikan dari panel, pembaruan berikutnya tidak menyalakannya lagi.
+if [ -z "${AZZURA_MODUL+x}" ]; then
+	[ -e /etc/systemd/system/azzuraoptimasi.service ] || nyala="$nyala azzuraoptimasi.service"
+	[ -e /etc/systemd/system/azzurakeamanan.timer ] || nyala="$nyala azzurakeamanan.timer"
+fi
+
+# Salin hanya kalau isinya berbeda. Hasilnya 0 kalau ada yang berubah.
+salin() { # asal tujuan mode
+	cmp -s "$1" "$2" && return 1
+	mkdir -p "$(dirname "$2")"
+	install -m "$3" "$1" "$2.baru"
+	mv -f "$2.baru" "$2"
+}
+
+db=tidak panel=tidak tunnel=tidak unit=tidak
+# Setelan MariaDB hanya diperbarui kalau bagian database sudah pernah dinyalakan. Saat pertama dinyalakan, panel yang menaruhnya.
+maria=/etc/mysql/mariadb.conf.d/90-azzurapanel.cnf
+if [ -e $maria ]; then
+	salin mariadb.cnf $maria 644 && db=ya
+fi
+salin podman.conf /etc/systemd/system/podman.service.d/azzurapanel.conf 644 && unit=ya
+for u in azzurapanel.socket azzurapanel.service; do
+	salin $u "/etc/systemd/system/$u" 644 && unit=ya panel=ya
+done
+for u in azzura-app@.service azzura-siap@.service azzura-bun@.service azzura-plugin@.service azzuramodul@.service \
+	azzuraoptimasi.service azzuraperbarui.service azzurafirewall.service azzurakeamanan.service azzurakeamanan.timer; do
+	salin $u "/etc/systemd/system/$u" 644 && unit=ya
+done
+salin pasir.conf /etc/systemd/system/azzura-.service.d/pasir.conf 644 && unit=ya
+for u in azzurapanel-tunnel.service azzurapanel-tunnel-cepat.service; do
+	salin $u "/etc/systemd/system/$u" 644 && unit=ya tunnel=ya
+done
+salin tunnel.conf /etc/systemd/system/azzurapanel-.service.d/pasir.conf 644 && unit=ya tunnel=ya
+
+# Panel berbicara ke GitHub, Docker Hub, dan Cloudflare lewat HTTPS, jadi daftar sertifikat harus ada.
+if [ ! -s /etc/ssl/certs/ca-certificates.crt ] && [ "$perbarui" != 1 ]; then
+	echo "Memasang ca-certificates"
+	export DEBIAN_FRONTEND=noninteractive
+	apt-get -qq -o DPkg::Lock::Timeout=300 update
+	apt-get -qq -y -o DPkg::Lock::Timeout=300 -o Dpkg::Use-Pty=0 --no-install-recommends install ca-certificates
+fi
+
+salin azzurapanel /usr/local/bin/azzurapanel 755 && panel=ya
+salin copot.sh /opt/azzurapanel/copot.sh 755 || true
+
+# Aplikasi Bun dan skrip plugin berjalan sebagai pengguna biasa tanpa login. Berkas baru di foldernya selalu bisa
+# ditulis panel dan pengguna itu.
+getent passwd azzura-app >/dev/null || useradd --system --user-group --no-create-home --home-dir /srv/aplikasi --shell /usr/sbin/nologin azzura-app
+install -d -o root -g azzura-app -m 2750 /srv/aplikasi /srv/plugin
+install -d -m 755 /opt/azzurapanel/bun /opt/azzurapanel/cloudflared /opt/azzurapanel/plugin
+# cloudflared punya pengguna sendiri, supaya hanya ia yang bisa memakai soket khusus ke panel.
+getent passwd azzura-tunnel >/dev/null || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin azzura-tunnel
+
+# Alamat panel ditampilkan di layar TV, di atas tulisan login.
+antarmuka=$(ip -o -4 route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
+if [ -n "$antarmuka" ]; then
+	mkdir -p /etc/issue.d
+	printf '\n  AzzuraPanel: http://\\4{%s}:8088\n\n' "$antarmuka" > /etc/issue.d/azzurapanel.issue
+fi
+
+# Memuat ulang systemd butuh lebih dari satu detik di STB, jadi hanya dikerjakan kalau ada yang berubah.
+layanan="azzurapanel.socket azzurapanel.service"
+# shellcheck disable=SC2086
+if [ $unit = ya ] || systemctl show -P NeedDaemonReload $layanan azzurapanel-tunnel.service | grep -q yes; then
+	systemctl daemon-reload
+fi
+# shellcheck disable=SC2086
+[ "$(systemctl is-enabled $layanan 2>/dev/null | grep -cx enabled)" = 2 ] || systemctl -q enable $layanan
+if [ -n "$nyala" ]; then
+	# shellcheck disable=SC2086
+	systemctl -q enable --now $nyala
+	# Setelan RAM dari optimasi baru dipakai MariaDB setelah ia dimulai ulang.
+	case $nyala in *optimasi*) db=ya ;; esac
+fi
+# Di pemasangan baru MariaDB belum ada, jadi hanya dimulai ulang kalau memang sedang jalan.
+if [ $db = ya ] && systemctl -q is-active mariadb.service; then
+	systemctl restart mariadb.service
+fi
+# Soketnya tidak bisa dinyalakan selama panel versi lama masih jalan.
+systemctl -q is-active azzurapanel.socket || systemctl stop azzurapanel.service
+if [ $panel = ya ]; then
+	systemctl restart azzurapanel.service
+else
+	systemctl start azzurapanel.service
+fi
+[ $tunnel = tidak ] || systemctl try-restart azzurapanel-tunnel.service
+
+i=0
+until /usr/local/bin/azzurapanel sehat 2>/dev/null; do
+	i=$((i + 1))
+	[ $i -lt 100 ] || { journalctl --no-pager -n 20 -u azzurapanel.service; gagal "panel tidak menjawab"; }
+	sleep 0.2
+done
+
+if [ -n "$paket" ]; then
+	echo "Memasang bagian: $(printf %s "${paket#-}" | tr '-' ' ')"
+	/usr/local/bin/azzurapanel modul "${paket#-}" || gagal "bagian ${paket#-} belum terpasang. Panelnya sendiri sudah jalan, jadi bagian itu bisa dinyalakan lagi dari halaman Plugin"
+fi
+
+ip=$(ip -o -4 addr show dev "${antarmuka:-lo}" | sed -n 's/.* inet \([0-9.]*\).*/\1/p' | head -n 1)
+echo
+if [ "$perbarui" != 1 ] && kode=$(/usr/local/bin/azzurapanel kode 2>/dev/null); then
+	echo "AzzuraPanel $VERSI siap. Buka alamat ini dari HP atau PC di jaringan yang sama:"
+	echo
+	echo "  http://$ip:8088/#kode=$kode"
+	echo
+	echo "Kode di belakang tanda pagar hanya untuk membuat sandi pertama. Kalau lupa, jalankan: azzurapanel kode"
+else
+	echo "AzzuraPanel $VERSI jalan di http://$ip:8088"
+fi

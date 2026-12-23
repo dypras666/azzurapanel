@@ -1,0 +1,456 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+)
+
+func init() { alamatPlugin = "" } // uji tidak pernah menghubungi GitHub
+
+// katalogUji menyediakan katalog dan skrip plugin dari server sementara, seperti yang nanti diambil dari GitHub.
+func katalogUji(t *testing.T, skrip map[string][]byte, m ...Manifes) {
+	t.Helper()
+	for i := range m {
+		if b := skrip[m[i].ID]; b != nil {
+			h := sha256.Sum256(b)
+			m[i].Berkas = &BerkasPlugin{SHA256: hex.EncodeToString(h[:]), Ukuran: len(b)}
+		}
+	}
+	daftar, _ := json.Marshal(map[string]any{"format": 1, "plugin": m})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id, nama, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+		switch {
+		case r.URL.Path == "/daftar.json":
+			_, _ = w.Write(daftar)
+		case nama == "index.js" && skrip[id] != nil:
+			_, _ = w.Write(skrip[id])
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	alamatPlugin = s.URL
+	t.Cleanup(func() { s.Close(); alamatPlugin = "" })
+}
+
+var alatUji = Manifes{ID: "uji-alat", Nama: "Uji Alat", Versi: "1.0.0", Ket: "Plugin untuk uji.", Kelompok: "alat", Jenis: "alat", RAM: 30,
+	Setelan: []SetelanPlugin{
+		{Nama: "tujuan", Judul: "Tujuan", Jenis: "pilihan", Pilihan: []string{"a", "b"}, Bawaan: "a"},
+		{Nama: "kunci", Judul: "Kunci", Jenis: "sandi", Wajib: true},
+		{Nama: "khusus_b", Judul: "Khusus b", Jenis: "teks", Wajib: true, Untuk: "tujuan=b"},
+		{Nama: "nyala", Judul: "Nyala", Jenis: "saklar"},
+	},
+	Tombol:  []TombolPlugin{{ID: "uji", Judul: "Uji sekarang"}},
+	Pemicu:  []string{"cadangan"},
+	Operasi: []string{"cadangan_daftar", "cadangan_unduh"},
+	Info:    []InfoPlugin{{Judul: "Kunci", Isi: "Kuncinya {setelan.kunci}"}}}
+
+func TestPluginAlat(t *testing.T) {
+	u := buatUji(t)
+	skrip := []byte("console.log('halo')\n")
+	katalogUji(t, map[string][]byte{"uji-alat": skrip}, alatUji)
+	jalur := "/api/v1/plugin/uji-alat"
+	tugas := func(nama string, r *http.Response, isi string) *Tugas {
+		t.Helper()
+		if r.StatusCode != 202 {
+			t.Fatalf("%s: %d %s", nama, r.StatusCode, isi)
+		}
+		x := u.tungguTugas(isi)
+		if x.Galat != "" {
+			t.Fatalf("%s: %s", nama, x.Galat)
+		}
+		return x
+	}
+
+	r, isi := u.api("baca", "GET", "/api/v1/plugin", nil)
+	l, _ := urai(t, isi)["plugin"].([]any)
+	// Plugin bawaan panel ikut tampil di daftar, jadi yang dicari hanya plugin uji.
+	i := slices.IndexFunc(l, func(x any) bool { return x.(map[string]any)["id"] == "uji-alat" })
+	if r.StatusCode != 200 || i < 0 || l[i].(map[string]any)["terpasang"] != false || urai(t, isi)["sumber"] != "github" {
+		t.Fatalf("daftar: %d %s", r.StatusCode, isi)
+	}
+	if r, _ := u.api("baca", "POST", jalur, map[string]any{"setelan": map[string]string{"kunci": "x"}}); r.StatusCode != 403 {
+		t.Errorf("izin baca bisa memasang plugin: %d", r.StatusCode)
+	}
+	for nama, setelan := range map[string]map[string]string{"wajib kosong": {}, "pilihan salah": {"kunci": "x", "tujuan": "c"}, "tidak dikenal": {"kunci": "x", "lain": "y"}, "syarat belum lengkap": {"kunci": "x", "tujuan": "b"}} {
+		if r, isi := u.api("kelola", "POST", jalur, map[string]any{"setelan": setelan}); r.StatusCode != 400 {
+			t.Errorf("%s: %d %s", nama, r.StatusCode, isi)
+		}
+	}
+	if r, _ := u.api("kelola", "POST", "/api/v1/plugin/tidak-ada", nil); r.StatusCode != 404 {
+		t.Errorf("plugin di luar katalog: %d", r.StatusCode)
+	}
+
+	r, isi = u.api("kelola", "POST", jalur, map[string]any{"setelan": map[string]string{"kunci": "rahasia-123"}})
+	tugas("pasang", r, isi)
+	if b, err := os.ReadFile(filepath.Join(u.p.folderSkrip, "uji-alat", "index.js")); err != nil || !bytes.Equal(b, skrip) {
+		t.Fatalf("skrip tidak tersimpan: %v", err)
+	}
+	r, isi = u.api("baca", "GET", jalur, nil)
+	m := urai(t, isi)
+	if r.StatusCode != 200 || strings.Contains(isi, "rahasia-123") || m["nilai"].(map[string]any)["tujuan"] != "a" || m["nilai"].(map[string]any)["nyala"] != "tidak" || len(m["terisi"].([]any)) != 1 {
+		t.Errorf("rincian membocorkan rahasia atau isinya salah: %s", isi)
+	}
+	if r, _ := u.api("baca", "GET", jalur+"/rahasia", nil); r.StatusCode != 403 {
+		t.Errorf("izin baca bisa melihat rahasia: %d", r.StatusCode)
+	}
+	if r, isi := u.api("kelola", "GET", jalur+"/rahasia", nil); r.StatusCode != 200 || !strings.Contains(isi, "Kuncinya rahasia-123") {
+		t.Errorf("rahasia: %d %s", r.StatusCode, isi)
+	}
+
+	// Isian rahasia yang dikosongkan tidak berubah; syarat "untuk" baru berlaku setelah pilihannya dipilih.
+	r, isi = u.api("kelola", "PUT", jalur+"/setelan", map[string]any{"setelan": map[string]string{"tujuan": "b", "khusus_b": "isi", "kunci": ""}})
+	tugas("setel", r, isi)
+	if x, err := u.p.bacaPlugin("uji-alat"); err != nil || x.Setelan["kunci"] != "rahasia-123" || x.Setelan["khusus_b"] != "isi" {
+		t.Errorf("setelan setelah diubah: %v %+v", err, x)
+	}
+
+	if r, _ := u.api("kelola", "POST", jalur+"/jalankan", map[string]any{"tombol": "lain"}); r.StatusCode != 404 {
+		t.Errorf("tombol yang tidak ada: %d", r.StatusCode)
+	}
+	r, isi = u.api("kelola", "POST", jalur+"/jalankan", map[string]any{"tombol": "uji"})
+	if h, _ := tugas("jalankan", r, isi).Hasil.(map[string]any); h["pesan"] == "" || h["pesan"] == nil {
+		t.Errorf("tombol tidak memberi pesan: %+v", h)
+	}
+	if x, _ := u.p.bacaPlugin("uji-alat"); x.Terakhir == nil || !x.Terakhir.Berhasil || x.Terakhir.Pemicu != "tombol uji" {
+		t.Errorf("hasil tombol tidak dicatat: %+v", x.Terakhir)
+	}
+	if _, err := os.Stat(u.p.berkasMasukan("uji-alat")); err == nil {
+		t.Error("berkas masukan berisi token tertinggal setelah skrip selesai")
+	}
+	if len(u.p.plugin.token) != 0 {
+		t.Error("token sementara plugin masih berlaku setelah skrip selesai")
+	}
+	if r, isi := u.api("baca", "GET", jalur+"/log", nil); r.StatusCode != 200 || urai(t, isi)["log"] == "" {
+		t.Errorf("log: %d %s", r.StatusCode, isi)
+	}
+
+	u.p.picu(contextUji, "cadangan", map[string]any{"berkas": []string{"a.sql.gz"}})
+	if x, _ := u.p.bacaPlugin("uji-alat"); x.Terakhir == nil || x.Terakhir.Pemicu != "cadangan" {
+		t.Errorf("pemicu cadangan tidak menjalankan plugin: %+v", x.Terakhir)
+	}
+
+	r, isi = u.api("kelola", "PUT", jalur+"/aktif", map[string]any{"aktif": false})
+	tugas("matikan", r, isi)
+	if r, _ := u.api("kelola", "POST", jalur+"/jalankan", map[string]any{"tombol": "uji"}); r.StatusCode != 409 {
+		t.Errorf("plugin mati masih bisa dijalankan: %d", r.StatusCode)
+	}
+	if len(u.p.pelanggan("cadangan")) != 0 {
+		t.Error("plugin mati masih berlangganan pemicu")
+	}
+
+	if r, _ := u.api("kelola", "DELETE", jalur, nil); r.StatusCode != 403 {
+		t.Errorf("izin kelola bisa menghapus plugin: %d", r.StatusCode)
+	}
+	r, isi = u.api("penuh", "DELETE", jalur, nil)
+	tugas("hapus", r, isi)
+	if r, _ := u.api("baca", "GET", jalur, nil); r.StatusCode != 404 {
+		t.Errorf("plugin masih ada setelah dihapus: %d", r.StatusCode)
+	}
+	if _, err := os.Stat(filepath.Join(u.p.folderSkrip, "uji-alat")); err == nil {
+		t.Error("skrip tertinggal setelah plugin dihapus")
+	}
+}
+
+func TestSkripPluginDiperiksa(t *testing.T) {
+	u := buatUji(t)
+	m := alatUji
+	katalogUji(t, map[string][]byte{"uji-alat": []byte("console.log('asli')\n")}, m)
+	// Katalog sudah diambil; sesudah itu isi skrip di server diganti orang.
+	if _, err := u.p.cariKatalog(contextUji, "uji-alat"); err != nil {
+		t.Fatal(err)
+	}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("console.log('palsu')\n")) }))
+	defer s.Close()
+	alamatPlugin = s.URL
+	r, isi := u.api("kelola", "POST", "/api/v1/plugin/uji-alat", map[string]any{"setelan": map[string]string{"kunci": "x"}})
+	if r.StatusCode != 202 {
+		t.Fatalf("%d %s", r.StatusCode, isi)
+	}
+	if x := u.tungguTugas(isi); !strings.Contains(x.Galat, "berbeda dari yang dicatat katalog") {
+		t.Errorf("skrip yang diubah tetap dipasang: %q", x.Galat)
+	}
+	if _, err := os.Stat(filepath.Join(u.p.folderSkrip, "uji-alat", "index.js")); err == nil {
+		t.Error("skrip palsu tersimpan")
+	}
+}
+
+func TestTokenPlugin(t *testing.T) {
+	u := buatUji(t)
+	token := awalanToken + kunciAcak()
+	u.p.plugin.token = map[string]*Pelaku{hashKunci(token): {Lewat: "plugin", Nama: "plugin uji", Izin: IzinKelola, boleh: []string{"cadangan_daftar"}}}
+	minta := func(metode, jalur string) int {
+		r, _ := u.minta(metode, "/api/v1"+jalur, nil, func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) })
+		return r.StatusCode
+	}
+	if k := minta("GET", "/cadangan"); k != 200 {
+		t.Errorf("operasi yang diminta manifes ditolak: %d", k)
+	}
+	for _, x := range [][2]string{{"GET", "/database"}, {"GET", "/plugin"}, {"POST", "/cadangan"}, {"GET", "/cadangan/x_manual_20260101-000000.sql.gz/unduh"}, {"GET", "/operasi"}} {
+		if k := minta(x[0], x[1]); k != 403 && !(x[1] == "/operasi" && k == 200) {
+			t.Errorf("%s %s: token plugin boleh memakai operasi di luar manifesnya: %d", x[0], x[1], k)
+		}
+	}
+	r, isi := u.minta("GET", "/api/v1/operasi", nil, func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) })
+	if l, _ := urai(t, isi)["operasi"].([]any); r.StatusCode != 200 || len(l) != 1 {
+		t.Errorf("daftar operasi untuk token plugin: %d, %d operasi", r.StatusCode, len(l))
+	}
+	if r, _ := u.minta("POST", "/mcp", []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{`+metaUji+`}}`), func(r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+token)
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		r.Header.Set("MCP-Protocol-Version", "2026-07-28")
+		r.Header.Set("Mcp-Method", "tools/list")
+	}); r.StatusCode == 200 {
+		t.Error("token plugin diterima di MCP")
+	}
+	if o := u.p.pelakuPlugin(token, "192.168.1.20"); o != nil {
+		t.Error("token plugin diterima dari luar STB")
+	}
+	u.p.plugin.token = nil
+	if k := minta("GET", "/cadangan"); k != 401 {
+		t.Errorf("token plugin masih berlaku setelah skripnya selesai: %d", k)
+	}
+}
+
+func TestPluginContainer(t *testing.T) {
+	u := buatUji(t)
+	katalogUji(t, nil, Manifes{ID: "uji-wadah", Nama: "Uji Wadah", Versi: "2.1", Ket: "Container untuk uji.", Kelompok: "database", Jenis: "container", Ukuran: 40, RAM: 12,
+		Setelan:   []SetelanPlugin{{Nama: "batas", Judul: "Batas memori", Jenis: "angka", Bawaan: "64", Min: 16, Maks: 512}},
+		Container: &WadahPlugin{Image: "docker.io/valkey/valkey:8-alpine", Port: 6379, Env: map[string]string{"SANDI": "{sandi}", "BATAS": "{setelan.batas}"}, Volume: []string{"data:/data"}, MemoriMB: 96},
+		Info:      []InfoPlugin{{Judul: "Alamat", Isi: "redis://:{sandi}@{ip}:{port}"}}})
+	jalur := "/api/v1/plugin/uji-wadah"
+	selesai := func(nama string, r *http.Response, isi string) {
+		t.Helper()
+		if r.StatusCode != 202 {
+			t.Fatalf("%s: %d %s", nama, r.StatusCode, isi)
+		}
+		if x := u.tungguTugas(isi); x.Galat != "" {
+			t.Fatalf("%s: %s", nama, x.Galat)
+		}
+	}
+	r, isi := u.api("kelola", "POST", jalur, nil)
+	selesai("pasang", r, isi)
+	x, err := u.p.bacaPlugin("uji-wadah")
+	if err != nil || x.Port < portPlugin || len(x.Sandi) < 16 || !x.Aktif {
+		t.Fatalf("catatan plugin: %v %+v", err, x)
+	}
+	c, err := u.p.wadah.Lihat(contextUji, awalanPlugin+"uji-wadah")
+	if err != nil {
+		t.Fatalf("container plugin tidak dibuat: %v", err)
+	}
+	_ = c
+	if siapa := u.p.portDipakai(contextUji)[x.Port]; siapa == "" {
+		t.Error("port plugin tidak tercatat sebagai terpakai")
+	}
+	if r, isi := u.api("baca", "GET", jalur, nil); r.StatusCode != 200 || strings.Contains(isi, x.Sandi) || !strings.Contains(isi, samaran) {
+		t.Errorf("rincian membocorkan sandi: %s", isi)
+	}
+	if r, isi := u.api("kelola", "GET", jalur+"/rahasia", nil); r.StatusCode != 200 || !strings.Contains(isi, "redis://:"+x.Sandi+"@") {
+		t.Errorf("rahasia: %d %s", r.StatusCode, isi)
+	}
+	// Container milik plugin tidak bisa dihapus atau ditiru dari halaman Container.
+	if r, _ := u.api("penuh", "DELETE", "/api/v1/container/"+awalanPlugin+"uji-wadah", nil); r.StatusCode != 409 {
+		t.Errorf("container plugin bisa dihapus dari halaman Container: %d", r.StatusCode)
+	}
+	if r, _ := u.api("kelola", "POST", "/api/v1/container", map[string]any{"nama": awalanPlugin + "lain", "image": "docker.io/library/redis:7-alpine"}); r.StatusCode != 400 {
+		t.Errorf("awalan nama plugin bisa dipakai container biasa: %d", r.StatusCode)
+	}
+	r, isi = u.api("kelola", "PUT", jalur+"/aktif", map[string]any{"aktif": false})
+	selesai("matikan", r, isi)
+	if _, err := u.p.wadah.Lihat(contextUji, awalanPlugin+"uji-wadah"); err == nil {
+		t.Error("plugin yang dimatikan masih punya container")
+	}
+	r, isi = u.api("kelola", "PUT", jalur+"/aktif", map[string]any{"aktif": true})
+	selesai("aktifkan", r, isi)
+	if y, _ := u.p.bacaPlugin("uji-wadah"); y.Port != x.Port || y.Sandi != x.Sandi {
+		t.Error("port atau sandi plugin berubah setelah dimatikan lalu diaktifkan lagi")
+	}
+	r, isi = u.api("penuh", "DELETE", jalur+"?hapus_data=true", nil)
+	selesai("hapus", r, isi)
+	if _, err := u.p.wadah.Lihat(contextUji, awalanPlugin+"uji-wadah"); err == nil {
+		t.Error("container tertinggal setelah plugin dihapus")
+	}
+	if _, err := os.Stat(filepath.Join(u.p.folderPlugin, "uji-wadah")); err == nil {
+		t.Error("folder data tertinggal walau diminta dihapus")
+	}
+}
+
+func TestManifesDitolak(t *testing.T) {
+	u := buatUji(t)
+	baik := func() Manifes {
+		return Manifes{ID: "contoh", Nama: "Contoh", Versi: "1.0", Ket: "Contoh.", Kelompok: "alat", Jenis: "container", Container: &WadahPlugin{Image: "docker.io/library/redis:7-alpine", MemoriMB: 64}}
+	}
+	if m := baik(); u.p.periksaManifes(&m) != nil {
+		t.Fatal("manifes yang benar ditolak")
+	}
+	for nama, ubah := range map[string]func(*Manifes){
+		"id aneh":                func(m *Manifes) { m.ID = "../x" },
+		"image tanpa tag":        func(m *Manifes) { m.Container.Image = "docker.io/library/redis" },
+		"volume keluar folder":   func(m *Manifes) { m.Container.Volume = []string{"data:/data/../../etc"} },
+		"memori berlebihan":      func(m *Manifes) { m.Container.MemoriMB = 4096 },
+		"isian tak dikenal":      func(m *Manifes) { m.Container.Env = map[string]string{"A": "{rahasia_panel}"} },
+		"kelompok tak dikenal":   func(m *Manifes) { m.Kelompok = "lain" },
+		"container dengan skrip": func(m *Manifes) { m.Operasi = []string{"cadangan_daftar"} },
+		"alat tanpa hash":        func(m *Manifes) { m.Jenis, m.Container = "alat", nil },
+		"alat minta izin penuh": func(m *Manifes) {
+			m.Jenis, m.Container, m.Berkas, m.Operasi = "alat", nil, &BerkasPlugin{SHA256: strings.Repeat("a", 64), Ukuran: 10}, []string{"plugin_hapus"}
+		},
+		"alat minta operasi tak ada": func(m *Manifes) {
+			m.Jenis, m.Container, m.Berkas, m.Operasi = "alat", nil, &BerkasPlugin{SHA256: strings.Repeat("a", 64), Ukuran: 10}, []string{"tidak_ada"}
+		},
+		"skrip terlalu besar": func(m *Manifes) {
+			m.Jenis, m.Container, m.Berkas = "alat", nil, &BerkasPlugin{SHA256: strings.Repeat("a", 64), Ukuran: maksSkrip + 1}
+		},
+	} {
+		m := baik()
+		if ubah(&m); u.p.periksaManifes(&m) == nil {
+			t.Errorf("%s: manifes diterima", nama)
+		}
+	}
+}
+
+func TestModul(t *testing.T) {
+	u := buatUji(t)
+	aktif := func() []any {
+		_, isi := u.web("GET", "/api/v1/saya", nil)
+		l, _ := urai(t, isi)["modul"].([]any)
+		return l
+	}
+	if l := aktif(); len(l) != len(daftarModul)-1 || slices.Contains(l, any("waf")) {
+		t.Fatalf("bagian aktif di awal: %v", l)
+	}
+	r, isi := u.api("baca", "GET", "/api/v1/modul", nil)
+	if l, _ := urai(t, isi)["modul"].([]any); r.StatusCode != 200 || len(l) != len(daftarModul) || l[0].(map[string]any)["kelompok"] != "utama" {
+		t.Fatalf("daftar bagian: %d %s", r.StatusCode, isi)
+	}
+	if r, _ := u.api("kelola", "POST", "/api/v1/modul/domain/matikan", nil); r.StatusCode != 403 {
+		t.Errorf("izin kelola bisa mematikan bagian panel: %d", r.StatusCode)
+	}
+	// Yang masih dipakai tidak bisa dimatikan.
+	if r, isi := u.api("penuh", "POST", "/api/v1/modul/container/matikan", nil); r.StatusCode != 409 {
+		t.Errorf("bagian Container dimatikan padahal ada container yang jalan: %d %s", r.StatusCode, isi)
+	}
+
+	if r, isi := u.api("baca", "GET", "/api/v1/alamat", nil); r.StatusCode != 200 {
+		t.Fatalf("alamat sebelum dimatikan: %d %s", r.StatusCode, isi)
+	}
+	n := len(u.p.alatMCP(&Pelaku{Izin: IzinPenuh}))
+	if r, isi := u.api("penuh", "POST", "/api/v1/modul/domain/matikan", nil); r.StatusCode != 200 {
+		t.Fatalf("matikan domain: %d %s", r.StatusCode, isi)
+	}
+	if slices.Contains(aktif(), any("domain")) {
+		t.Error("domain masih tercatat aktif")
+	}
+	if r, isi := u.api("baca", "GET", "/api/v1/alamat", nil); r.StatusCode != 409 || !strings.Contains(isi, "sedang mati") {
+		t.Errorf("operasi bagian yang mati masih jalan: %d %s", r.StatusCode, isi)
+	}
+	if m := len(u.p.alatMCP(&Pelaku{Izin: IzinPenuh})); m >= n {
+		t.Errorf("alat MCP bagian yang mati masih ditawarkan: %d, tadinya %d", m, n)
+	}
+	_, isi = u.api("baca", "GET", "/api/v1/operasi", nil)
+	if strings.Contains(isi, `"domain_daftar"`) {
+		t.Error("operasi bagian yang mati masih ada di daftar operasi")
+	}
+	if _, isi := u.api("baca", "GET", "/api/v1/openapi.json", nil); strings.Contains(isi, `"/domain"`) {
+		t.Error("operasi bagian yang mati masih ada di OpenAPI")
+	}
+
+	r, isi = u.api("penuh", "POST", "/api/v1/modul", map[string]any{"modul": []string{"domain", "waf"}})
+	if r.StatusCode != 202 {
+		t.Fatalf("nyalakan: %d %s", r.StatusCode, isi)
+	}
+	if x := u.tungguTugas(isi); x.Galat != "" {
+		t.Fatal(x.Galat)
+	}
+	if l := aktif(); len(l) != len(daftarModul) {
+		t.Errorf("setelah dinyalakan semua: %v", l)
+	}
+	if r, isi := u.api("baca", "GET", "/api/v1/alamat", nil); r.StatusCode != 200 {
+		t.Errorf("operasi belum kembali setelah bagiannya dinyalakan: %d %s", r.StatusCode, isi)
+	}
+	if r, isi := u.api("penuh", "POST", "/api/v1/modul/waf/matikan", nil); r.StatusCode != 200 || slices.Contains(aktif(), any("waf")) {
+		t.Errorf("matikan waf: %d %s", r.StatusCode, isi)
+	}
+	if r, _ := u.api("penuh", "POST", "/api/v1/modul", map[string]any{"modul": []string{"lain"}}); r.StatusCode != 400 {
+		t.Errorf("bagian yang tidak dikenal: %d", r.StatusCode)
+	}
+}
+
+// TestKatalog memastikan plugin/daftar.json cocok dengan isi folder plugin/.
+// Menyusunnya ulang setelah menambah atau mengubah plugin: AZZURA_TULIS_KATALOG=1 go test -run TestKatalog .
+func TestKatalog(t *testing.T) {
+	u := buatUji(t)
+	folder, err := os.ReadDir("plugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	semua := []Manifes{}
+	for _, f := range folder {
+		if !f.IsDir() {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join("plugin", f.Name(), "manifes.json"))
+		if err != nil {
+			t.Errorf("%s: manifes.json tidak ada", f.Name())
+			continue
+		}
+		var m Manifes
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.DisallowUnknownFields()
+		if err := d.Decode(&m); err != nil || m.ID != f.Name() || m.Berkas != nil {
+			t.Errorf("%s: manifes.json tidak terbaca, id-nya beda dari nama folder, atau memuat \"berkas\" (itu diisi sendiri): %v", f.Name(), err)
+			continue
+		}
+		if m.Jenis == "alat" {
+			js, err := os.ReadFile(filepath.Join("plugin", f.Name(), "index.js"))
+			if err != nil || bytes.Contains(js, []byte("\r")) {
+				t.Errorf("%s: index.js tidak ada atau memakai akhir baris Windows: %v", f.Name(), err)
+				continue
+			}
+			h := sha256.Sum256(js)
+			m.Berkas = &BerkasPlugin{SHA256: hex.EncodeToString(h[:]), Ukuran: len(js)}
+		}
+		if err := u.p.periksaManifes(&m); err != nil {
+			t.Error(err)
+			continue
+		}
+		semua = append(semua, m)
+	}
+	sort.SliceStable(semua, func(i, j int) bool {
+		a, b := slices.Index(kelompokPlugin, semua[i].Kelompok), slices.Index(kelompokPlugin, semua[j].Kelompok)
+		return a < b || a == b && semua[i].ID < semua[j].ID
+	})
+	var baru bytes.Buffer
+	e := json.NewEncoder(&baru)
+	e.SetEscapeHTML(false)
+	e.SetIndent("", "\t")
+	if err := e.Encode(map[string]any{"format": 1, "plugin": semua}); err != nil {
+		t.Fatal(err)
+	}
+	if t.Failed() {
+		return
+	}
+	if os.Getenv("AZZURA_TULIS_KATALOG") == "1" {
+		if err := os.WriteFile(filepath.Join("plugin", "daftar.json"), baru.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("plugin/daftar.json ditulis ulang: %d plugin", len(semua))
+		return
+	}
+	lama, _ := os.ReadFile(filepath.Join("plugin", "daftar.json"))
+	if !bytes.Equal(bytes.ReplaceAll(lama, []byte("\r\n"), []byte("\n")), baru.Bytes()) {
+		t.Error("plugin/daftar.json tidak cocok dengan isi folder plugin/. Susun ulang: AZZURA_TULIS_KATALOG=1 go test -run TestKatalog .")
+	}
+	if l := u.p.katalogBawaan(); len(l) != len(semua) {
+		t.Errorf("katalog bawaan berisi %d plugin, seharusnya %d", len(l), len(semua))
+	}
+}

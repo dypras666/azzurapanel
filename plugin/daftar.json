@@ -1,0 +1,442 @@
+{
+	"format": 1,
+	"plugin": [
+		{
+			"id": "cadangan-otomatis",
+			"nama": "Cadangan Otomatis",
+			"versi": "1.0.0",
+			"ket": "Mengirim cadangan database ke luar STB setiap kali cadangan harian selesai: ke S3 dan yang sejenis (Cloudflare R2, Backblaze B2, MinIO), ke layanan yang didukung rclone (Google Drive, OneDrive, Dropbox, dan banyak lagi), dan ke Telegram. Cadangan harian yang sudah lama dihapus sendiri dari tujuan. Hanya berjalan saat mengirim, lalu berhenti.",
+			"kelompok": "cadangan",
+			"jenis": "alat",
+			"ukuran_mb": 75,
+			"ram_mb": 60,
+			"setelan": [
+				{
+					"nama": "ke_s3",
+					"judul": "Kirim ke S3",
+					"jenis": "saklar",
+					"ket": "Untuk AWS S3 dan layanan yang memakai cara yang sama: Cloudflare R2, Backblaze B2, Wasabi, MinIO, dan lain-lain."
+				},
+				{
+					"nama": "s3_endpoint",
+					"judul": "Alamat endpoint",
+					"jenis": "teks",
+					"ket": "Alamat server S3. Kosongkan untuk AWS S3. Untuk Cloudflare R2, salin dari halaman bucket di dasbor Cloudflare.",
+					"contoh": "https://ID-AKUN.r2.cloudflarestorage.com",
+					"pola": "https?://.+",
+					"untuk": "ke_s3=ya"
+				},
+				{
+					"nama": "s3_region",
+					"judul": "Region",
+					"jenis": "teks",
+					"ket": "Biarkan auto untuk Cloudflare R2 dan MinIO. Untuk AWS S3 dan layanan lain, isi region bucket-nya.",
+					"contoh": "ap-southeast-1",
+					"bawaan": "auto",
+					"pola": "[A-Za-z0-9-]{1,40}",
+					"untuk": "ke_s3=ya"
+				},
+				{
+					"nama": "s3_bucket",
+					"judul": "Bucket",
+					"jenis": "teks",
+					"ket": "Nama bucket yang sudah ada. Plugin ini tidak membuat bucket.",
+					"contoh": "cadangan-stb",
+					"wajib": true,
+					"pola": "[A-Za-z0-9][A-Za-z0-9._-]{1,62}",
+					"untuk": "ke_s3=ya"
+				},
+				{
+					"nama": "s3_kunci",
+					"judul": "Access Key ID",
+					"jenis": "teks",
+					"ket": "Sebaiknya kunci yang hanya berlaku untuk bucket itu, dengan izin menulis, melihat daftar, dan menghapus. Di Cloudflare R2 namanya Object Read & Write.",
+					"wajib": true,
+					"untuk": "ke_s3=ya"
+				},
+				{
+					"nama": "s3_rahasia",
+					"judul": "Secret Access Key",
+					"jenis": "sandi",
+					"wajib": true,
+					"untuk": "ke_s3=ya"
+				},
+				{
+					"nama": "s3_awalan",
+					"judul": "Folder di bucket",
+					"jenis": "teks",
+					"ket": "Boleh kosong. Cadangan disimpan di FOLDER/NAMA-STB/ di dalam bucket.",
+					"contoh": "cadangan",
+					"pola": "[A-Za-z0-9][A-Za-z0-9._/-]{0,199}",
+					"untuk": "ke_s3=ya"
+				},
+				{
+					"nama": "ke_rclone",
+					"judul": "Kirim lewat rclone",
+					"jenis": "saklar",
+					"ket": "Untuk Google Drive, OneDrive, Dropbox, pCloud, MEGA, SFTP, dan layanan lain yang didukung rclone. Saat pertama dipakai, program rclone diunduh ke STB dan memakai sekitar 74 MB penyimpanan."
+				},
+				{
+					"nama": "rclone_conf",
+					"judul": "Konfigurasi rclone",
+					"jenis": "rahasia",
+					"ket": "Di PC atau laptop: pasang rclone, jalankan \"rclone config\" untuk membuat remote dan masuk ke akunnya, lalu jalankan \"rclone config show NAMA\". Salin seluruh keluarannya ke sini, mulai dari baris [NAMA]. Isinya sama seperti sandi: siapa pun yang memegangnya bisa membuka akun itu.",
+					"wajib": true,
+					"untuk": "ke_rclone=ya"
+				},
+				{
+					"nama": "rclone_tujuan",
+					"judul": "Tujuan rclone",
+					"jenis": "teks",
+					"ket": "Nama remote dari konfigurasi di atas, titik dua, lalu foldernya. Cadangan disimpan di FOLDER/NAMA-STB/.",
+					"contoh": "gdrive:Cadangan-STB",
+					"wajib": true,
+					"pola": "[A-Za-z0-9_.+@][A-Za-z0-9_.+@ -]*:.*",
+					"untuk": "ke_rclone=ya"
+				},
+				{
+					"nama": "ke_telegram",
+					"judul": "Kirim ke Telegram",
+					"jenis": "saklar",
+					"ket": "Cadangan dikirim sebagai dokumen ke satu chat. Bot hanya boleh mengirim berkas sampai 50 MB, jadi cadangan di atas 45 MB dipecah menjadi beberapa bagian dan harus disambung lagi sebelum dipakai."
+				},
+				{
+					"nama": "tg_token",
+					"judul": "Token bot",
+					"jenis": "sandi",
+					"ket": "Buat bot lewat @BotFather di Telegram, lalu salin tokennya ke sini.",
+					"contoh": "123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+					"wajib": true,
+					"pola": "\\d{5,}:[A-Za-z0-9_-]{20,}",
+					"untuk": "ke_telegram=ya"
+				},
+				{
+					"nama": "tg_chat",
+					"judul": "ID chat",
+					"jenis": "teks",
+					"ket": "Angka ID akun, grup, atau kanal yang menerima cadangan. Cara melihatnya: kirim pesan apa saja ke bot itu, buka https://api.telegram.org/botTOKEN/getUpdates di peramban dengan TOKEN diganti token bot, lalu lihat angka id di bagian chat. Untuk grup atau kanal, masukkan dulu bot ke dalamnya.",
+					"contoh": "123456789",
+					"wajib": true,
+					"pola": "-?\\d{1,20}|@[A-Za-z]\\w{3,}",
+					"untuk": "ke_telegram=ya"
+				},
+				{
+					"nama": "retensi",
+					"judul": "Cadangan harian yang disimpan di tujuan",
+					"jenis": "angka",
+					"ket": "Jumlah cadangan harian terbaru tiap database yang dibiarkan di S3 dan rclone. Yang lebih lama dihapus dari tujuan setelah kiriman berhasil. Cadangan manual dan berkas lain di folder itu tidak pernah dihapus. Isi 0 untuk tidak menghapus apa pun. Kiriman di Telegram tidak dihapus.",
+					"bawaan": "7",
+					"maks": 365
+				}
+			],
+			"tombol": [
+				{
+					"id": "kirim",
+					"judul": "Kirim sekarang",
+					"ket": "Mengirim cadangan terbaru tiap database ke semua tujuan yang dinyalakan."
+				},
+				{
+					"id": "uji",
+					"judul": "Uji tujuan",
+					"ket": "Mencoba menulis lalu menghapus satu berkas kecil di S3 dan rclone, dan mengirim satu pesan ke Telegram."
+				}
+			],
+			"pemicu": [
+				"cadangan"
+			],
+			"operasi": [
+				"cadangan_daftar",
+				"cadangan_unduh"
+			],
+			"batas_menit": 120,
+			"berkas": {
+				"sha256": "7845ee7ee4bf262576bdf90a377a6e2c8dbc5fc69dabc9eb46f16f5a8707f30a",
+				"ukuran": 48522
+			},
+			"info": [
+				{
+					"judul": "Kapan dikirim",
+					"isi": "Setiap kali cadangan harian panel selesai, cadangan yang baru dibuat dikirim ke semua tujuan yang dinyalakan. Cadangan yang dibuat dengan tombol Cadangkan tidak dikirim sendiri. Tombol Kirim sekarang mengirim cadangan terbaru tiap database kapan saja, termasuk yang dibuat dengan tangan."
+				},
+				{
+					"judul": "Letak berkas di tujuan",
+					"isi": "S3: FOLDER/NAMA-STB/ di dalam bucket. rclone: FOLDER/NAMA-STB/ di remote. Telegram: sebagai dokumen di chat tujuan. Nama berkasnya sama dengan yang ada di panel."
+				},
+				{
+					"judul": "Memulihkan",
+					"isi": "Unduh berkas .sql.gz dari tujuan, lalu di halaman Database tekan Impor SQL dan pilih berkas itu."
+				},
+				{
+					"judul": "Berkas besar di Telegram",
+					"isi": "Cadangan di atas 45 MB dikirim sebagai .bagian01, .bagian02, dan seterusnya. Unduh semua bagian ke satu folder, lalu sambung. Di Linux atau macOS: cat NAMA.sql.gz.bagian* > NAMA.sql.gz. Di Windows: copy /b NAMA.sql.gz.bagian* NAMA.sql.gz. Bagian terakhir memuat sha256 berkas utuhnya untuk dicocokkan."
+				},
+				{
+					"judul": "Penyimpanan dan memori",
+					"isi": "Selama mengirim, tiap cadangan disalin sementara ke penyimpanan STB, bukan ke RAM, lalu dihapus lagi. Sediakan ruang kosong sebesar cadangan terbesar. Program rclone hanya diunduh kalau tujuan rclone dinyalakan."
+				}
+			]
+		},
+		{
+			"id": "adminer",
+			"nama": "Adminer",
+			"versi": "1.0.0",
+			"ket": "Halaman web untuk melihat dan mengubah isi database MariaDB di STB: tabel, baris, impor, dan ekspor.",
+			"kelompok": "database",
+			"jenis": "container",
+			"ukuran_mb": 150,
+			"ram_mb": 15,
+			"situs": "https://www.adminer.org",
+			"container": {
+				"image": "docker.io/library/adminer:6.3.2-standalone@sha256:9e38317aec122ba839744361d2d05d0ada789a2374973c78692473cb7b3785ae",
+				"port": 8080,
+				"buka": true,
+				"env": {
+					"ADMINER_DEFAULT_SERVER": "{db_host}:{db_port}"
+				},
+				"memori_mb": 160
+			},
+			"info": [
+				{
+					"judul": "Cara masuk",
+					"isi": "Pakai nama pengguna dan sandi database yang dibuat di halaman Database panel ini, bukan root. Pengguna itu harus boleh masuk dari perangkat lain, karena Adminer berjalan di container."
+				},
+				{
+					"judul": "Isian server",
+					"isi": "{db_host}:{db_port} sudah terisi sendiri. Jangan diubah."
+				},
+				{
+					"judul": "Keamanan",
+					"isi": "Alamatnya http://{ip}:{port}, untuk jaringan rumah saja. Jangan sambungkan ke domain umum. Matikan plugin ini kalau sedang tidak dipakai."
+				}
+			]
+		},
+		{
+			"id": "postgresql",
+			"nama": "PostgreSQL",
+			"versi": "1.0.0",
+			"ket": "Database PostgreSQL 18 untuk aplikasi yang tidak bisa memakai MariaDB. Setelannya sudah disesuaikan untuk STB dengan RAM 2 GB. Pemasangan pertama perlu waktu sebentar untuk menyiapkan data.",
+			"kelompok": "database",
+			"jenis": "container",
+			"ukuran_mb": 360,
+			"ram_mb": 50,
+			"situs": "https://www.postgresql.org",
+			"container": {
+				"image": "docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
+				"port": 5432,
+				"env": {
+					"POSTGRES_PASSWORD": "{sandi}"
+				},
+				"volume": [
+					"data:/var/lib/postgresql"
+				],
+				"perintah": [
+					"postgres",
+					"-c",
+					"shared_buffers=32MB",
+					"-c",
+					"effective_cache_size=256MB",
+					"-c",
+					"work_mem=2MB",
+					"-c",
+					"maintenance_work_mem=32MB",
+					"-c",
+					"max_connections=30",
+					"-c",
+					"max_parallel_workers_per_gather=0",
+					"-c",
+					"max_wal_size=256MB",
+					"-c",
+					"jit=off"
+				],
+				"memori_mb": 384
+			},
+			"info": [
+				{
+					"judul": "Alamat dari aplikasi di STB",
+					"isi": "postgresql://postgres:{sandi}@127.0.0.1:{port}/postgres"
+				},
+				{
+					"judul": "Alamat dari container lain",
+					"isi": "postgresql://postgres:{sandi}@host.containers.internal:{port}/postgres"
+				},
+				{
+					"judul": "Dari perangkat lain di rumah",
+					"isi": "Server {ip}, port {port}, pengguna postgres, sandi {sandi}, database postgres. Jangan buka port ini ke internet."
+				}
+			]
+		},
+		{
+			"id": "valkey",
+			"nama": "Valkey",
+			"versi": "1.0.0",
+			"ket": "Penyimpan data sementara yang sangat cepat untuk cache dan antrean aplikasi. Cocok untuk aplikasi yang meminta Redis. Bawaannya data hilang saat Valkey dimulai ulang; penyimpanan tetap bisa dinyalakan di setelan.",
+			"kelompok": "database",
+			"jenis": "container",
+			"ukuran_mb": 54,
+			"ram_mb": 15,
+			"situs": "https://valkey.io",
+			"setelan": [
+				{
+					"nama": "maks_mb",
+					"judul": "RAM untuk data (MB)",
+					"jenis": "angka",
+					"ket": "Batas isi data, dari 16 sampai 128 MB.",
+					"bawaan": "64",
+					"min": 16,
+					"maks": 128
+				},
+				{
+					"nama": "saat_penuh",
+					"judul": "Kalau RAM itu penuh",
+					"jenis": "pilihan",
+					"ket": "Untuk cache, biarkan yang lama dibuang. Untuk antrean, pilih tolak data baru supaya antrean tidak hilang.",
+					"bawaan": "buang yang lama tidak dipakai",
+					"pilihan": [
+						"buang yang lama tidak dipakai",
+						"tolak data baru"
+					]
+				},
+				{
+					"nama": "simpan",
+					"judul": "Simpan data ke penyimpanan",
+					"jenis": "saklar",
+					"ket": "Data tetap ada setelah Valkey dimulai ulang, tetapi kartu memori lebih sering ditulisi. Data yang ada saat setelan ini diubah tidak ikut terbawa.",
+					"bawaan": "tidak"
+				}
+			],
+			"container": {
+				"image": "docker.io/valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c",
+				"port": 6379,
+				"env": {
+					"MAKS_MB": "{setelan.maks_mb}",
+					"SAAT_PENUH": "{setelan.saat_penuh}",
+					"SANDI": "{sandi}",
+					"SIMPAN": "{setelan.simpan}"
+				},
+				"volume": [
+					"data:/data"
+				],
+				"perintah": [
+					"sh",
+					"-c",
+					"aof=no; [ \"$SIMPAN\" = ya ] && aof=yes; penuh=allkeys-lru; [ \"$SAAT_PENUH\" = 'tolak data baru' ] && penuh=noeviction; exec docker-entrypoint.sh valkey-server --requirepass \"$SANDI\" --maxmemory \"${MAKS_MB}mb\" --maxmemory-policy $penuh --appendonly $aof --save ''"
+				],
+				"memori_mb": 288
+			},
+			"info": [
+				{
+					"judul": "Alamat dari aplikasi di STB",
+					"isi": "redis://:{sandi}@127.0.0.1:{port}/0"
+				},
+				{
+					"judul": "Alamat dari container lain",
+					"isi": "redis://:{sandi}@host.containers.internal:{port}/0"
+				},
+				{
+					"judul": "Dari perangkat lain di rumah",
+					"isi": "Server {ip}, port {port}, sandi {sandi}. Nama pengguna dikosongkan. Jangan buka port ini ke internet."
+				}
+			]
+		},
+		{
+			"id": "notifikasi-telegram",
+			"nama": "Notifikasi Telegram",
+			"versi": "1.0.0",
+			"ket": "Mengirim pesan Telegram saat panel menemukan masalah baru di STB, misalnya penyimpanan hampir penuh atau database mati. Panel memeriksa tiap 5 menit. Kalau internet STB mati, pesan pada saat itu tidak terkirim.",
+			"kelompok": "notifikasi",
+			"jenis": "alat",
+			"ukuran_mb": 1,
+			"ram_mb": 40,
+			"situs": "https://core.telegram.org/bots",
+			"setelan": [
+				{
+					"nama": "token",
+					"judul": "Token bot",
+					"jenis": "sandi",
+					"ket": "Buka @BotFather di Telegram, kirim /newbot, lalu salin token yang diberikan.",
+					"contoh": "123456789:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789",
+					"wajib": true,
+					"pola": "[0-9]{6,12}:[A-Za-z0-9_-]{30,50}"
+				},
+				{
+					"nama": "chat_id",
+					"judul": "Chat ID tujuan",
+					"jenis": "teks",
+					"ket": "Nomor chat penerima pesan. Kirim pesan ke @userinfobot untuk melihat nomor Anda. Nomor grup diawali tanda minus. Untuk kanal boleh memakai @nama_kanal.",
+					"contoh": "123456789",
+					"wajib": true,
+					"pola": "-?[0-9]{4,20}|@[A-Za-z][A-Za-z0-9_]{3,31}"
+				},
+				{
+					"nama": "kabari_selesai",
+					"judul": "Kabari juga saat masalah selesai",
+					"jenis": "saklar",
+					"bawaan": "ya"
+				}
+			],
+			"tombol": [
+				{
+					"id": "uji",
+					"judul": "Kirim pesan uji",
+					"ket": "Memastikan token dan chat ID sudah benar."
+				}
+			],
+			"pemicu": [
+				"masalah"
+			],
+			"berkas": {
+				"sha256": "c618751e0b46131a8bf6411a4aa2e7889370e1d3c09aa107c82b2bd439bb9ac8",
+				"ukuran": 4060
+			},
+			"info": [
+				{
+					"judul": "Sebelum mengirim pesan uji",
+					"isi": "Buka bot Anda di Telegram dan tekan Mulai. Kalau tujuannya grup, masukkan bot itu ke grupnya. Bot tidak bisa mengirim pesan lebih dulu ke orang yang belum pernah menekan Mulai."
+				}
+			]
+		},
+		{
+			"id": "uji-kecepatan",
+			"nama": "Uji Kecepatan",
+			"versi": "1.0.0",
+			"ket": "Mengukur kecepatan internet STB ke server Cloudflare: unduh, unggah, dan jeda. Uji ini memakai kuota internet, paling banyak sekitar 130 MB sekali uji pada ukuran sedang. Colokan LAN STB sendiri dibatasi 100 Mbps.",
+			"kelompok": "alat",
+			"jenis": "alat",
+			"ukuran_mb": 1,
+			"ram_mb": 45,
+			"situs": "https://speed.cloudflare.com",
+			"setelan": [
+				{
+					"nama": "ukuran",
+					"judul": "Ukuran uji",
+					"jenis": "pilihan",
+					"ket": "Batas kuota sekali uji: kecil 55 MB, sedang 130 MB, besar 210 MB. Internet yang lambat memakai lebih sedikit, karena tiap arah diukur sekitar 9 detik saja. Untuk internet 50 Mbps ke atas, pilih besar supaya hasilnya lebih tepat.",
+					"bawaan": "sedang",
+					"pilihan": [
+						"kecil",
+						"sedang",
+						"besar"
+					]
+				}
+			],
+			"tombol": [
+				{
+					"id": "ukur",
+					"judul": "Ukur sekarang",
+					"ket": "Sekitar 20 detik. Memakai kuota internet."
+				}
+			],
+			"batas_menit": 3,
+			"berkas": {
+				"sha256": "730aa65bc3a8ede673cc83ea9dbf023597a69dc9e14e8581b256273e0c51d652",
+				"ukuran": 5938
+			},
+			"info": [
+				{
+					"judul": "Supaya hasilnya tepat",
+					"isi": "Hentikan dulu unduhan dan tontonan di perangkat lain. Hasil 20 uji terakhir disimpan di folder data plugin, di berkas riwayat.json."
+				}
+			]
+		}
+	]
+}
