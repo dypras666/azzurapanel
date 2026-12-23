@@ -70,6 +70,7 @@ Plugin adalah kemampuan tambahan yang dipasang dari halaman **Plugin** dengan sa
 | Adminer | container | halaman web untuk melihat dan mengubah isi database |
 | PostgreSQL | container | PostgreSQL 18 dengan setelan untuk RAM kecil |
 | Valkey | container | pengganti Redis untuk cache dan antrean |
+| Mosquitto | container | server MQTT untuk rumah pintar dan IoT (sensor, ESP32, Home Assistant), hemat RAM dan CPU |
 
 Katalognya ada di folder [`plugin/`](plugin) repo ini. Panel mengambil katalog terbaru dari sini dan mencocokkan sha256 tiap skrip sebelum memasangnya.
 

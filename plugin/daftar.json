@@ -396,6 +396,127 @@
 			]
 		},
 		{
+			"id": "mosquitto",
+			"nama": "Mosquitto",
+			"versi": "1.0.0",
+			"ket": "Server MQTT untuk rumah pintar dan IoT: sensor, ESP32, Home Assistant, Node-RED. Perangkat masuk dengan nama pengguna dan sandi. Setelannya sudah dibuat hemat RAM, CPU, dan kartu memori. Pesan tersimpan dan antrean perangkat tetap ada setelah dimulai ulang.",
+			"kelompok": "alat",
+			"jenis": "container",
+			"ukuran_mb": 30,
+			"ram_mb": 9,
+			"situs": "https://mosquitto.org",
+			"setelan": [
+				{
+					"nama": "pengguna",
+					"judul": "Nama pengguna",
+					"jenis": "teks",
+					"ket": "Semua perangkat masuk dengan nama ini dan sandi yang dibuat panel. Hanya huruf, angka, garis bawah, dan tanda hubung, paling panjang 32 huruf.",
+					"contoh": "mqtt",
+					"wajib": true,
+					"bawaan": "mqtt",
+					"pola": "[A-Za-z0-9][A-Za-z0-9_-]{0,31}"
+				},
+				{
+					"nama": "maks_sambungan",
+					"judul": "Sambungan terbanyak",
+					"jenis": "angka",
+					"ket": "Jumlah perangkat yang boleh tersambung bersamaan, dari 10 sampai 1000. Perangkat berikutnya ditolak sampai ada yang putus.",
+					"wajib": true,
+					"bawaan": "100",
+					"min": 10,
+					"maks": 1000
+				},
+				{
+					"nama": "maks_pesan_kb",
+					"judul": "Ukuran pesan terbesar (KB)",
+					"jenis": "angka",
+					"ket": "Pesan yang lebih besar ditolak dan pengirimnya diputus. Dari 16 sampai 4096 KB. Untuk sensor dan saklar 64 KB sudah lebih dari cukup; foto dari kamera perlu lebih besar.",
+					"wajib": true,
+					"bawaan": "1024",
+					"min": 16,
+					"maks": 4096
+				},
+				{
+					"nama": "catat_sambungan",
+					"judul": "Catat sambungan di log",
+					"jenis": "saklar",
+					"ket": "Nyalakan sebentar saat mencari tahu kenapa sebuah perangkat tidak bisa tersambung. Selama menyala, tiap perangkat yang masuk, putus, atau ditolak tercatat di log.",
+					"bawaan": "tidak"
+				}
+			],
+			"container": {
+				"image": "docker.io/library/eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4",
+				"port": 1883,
+				"env": {
+					"CATAT": "{setelan.catat_sambungan}",
+					"MAKS_PESAN_KB": "{setelan.maks_pesan_kb}",
+					"PENGGUNA": "{setelan.pengguna}",
+					"SANDI": "{sandi}"
+				},
+				"volume": [
+					"data:/mosquitto/data",
+					"log:/mosquitto/log"
+				],
+				"perintah": [
+					"sh",
+					"-c",
+					"set -e; umask 077; cd /mosquitto/config; rm -f sandi; printf '%s\\n%s\\n' \"$SANDI\" \"$SANDI\" | mosquitto_passwd -I 100 -c sandi \"$PENGGUNA\" >/dev/null; catat=false; [ \"$CATAT\" = ya ] && catat=true; printf '%s\\n' \"$@\" \"max_packet_size $(((MAKS_PESAN_KB + 1) * 1024))\" \"connection_messages $catat\" >mosquitto.conf; chown mosquitto:mosquitto sandi mosquitto.conf; unset SANDI; exec mosquitto -c mosquitto.conf",
+					"sh",
+					"listener 1883",
+					"max_connections {setelan.maks_sambungan}",
+					"allow_anonymous false",
+					"plugin /usr/lib/mosquitto_password_file.so",
+					"plugin_opt_password_file /mosquitto/config/sandi",
+					"persistence true",
+					"persistence_location /mosquitto/data",
+					"autosave_interval 3600",
+					"persistent_client_expiration 7d",
+					"global_max_clients 2000",
+					"max_inflight_messages 20",
+					"max_queued_messages 1000",
+					"max_queued_bytes 8388608",
+					"memory_limit 67108864",
+					"sys_interval 0",
+					"log_dest stdout",
+					"log_type error",
+					"log_type warning",
+					"log_type notice",
+					"log_timestamp false"
+				],
+				"memori_mb": 128
+			},
+			"info": [
+				{
+					"judul": "Alamat dari aplikasi di STB",
+					"isi": "mqtt://{setelan.pengguna}:{sandi}@127.0.0.1:{port}"
+				},
+				{
+					"judul": "Alamat dari container lain",
+					"isi": "mqtt://{setelan.pengguna}:{sandi}@host.containers.internal:{port}"
+				},
+				{
+					"judul": "Dari perangkat lain di rumah",
+					"isi": "Server {ip}, port {port}, pengguna {setelan.pengguna}, sandi {sandi}. Tanpa TLS."
+				},
+				{
+					"judul": "Contoh menerima pesan",
+					"isi": "mosquitto_sub -h {ip} -p {port} -u {setelan.pengguna} -P {sandi} -t 'rumah/#' -v"
+				},
+				{
+					"judul": "Contoh mengirim pesan",
+					"isi": "mosquitto_pub -h {ip} -p {port} -u {setelan.pengguna} -P {sandi} -t rumah/uji -m halo"
+				},
+				{
+					"judul": "Penyimpanan",
+					"isi": "Pesan tersimpan (retained) dan antrean perangkat ditulis ke kartu memori sejam sekali dan saat Mosquitto dimatikan dari panel. Kalau listrik padam, perubahan paling lama satu jam terakhir bisa hilang."
+				},
+				{
+					"judul": "Keamanan",
+					"isi": "Sambungannya tidak dienkripsi, jadi sandi dan isi pesan bisa terbaca di jaringan. Pakai di jaringan rumah saja. Jangan buka port {port} ke internet dan jangan diteruskan dari router."
+				}
+			]
+		},
+		{
 			"id": "uji-kecepatan",
 			"nama": "Uji Kecepatan",
 			"versi": "1.0.0",
