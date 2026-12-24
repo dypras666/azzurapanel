@@ -266,7 +266,7 @@ func (p *Panel) jalankanMCP(w http.ResponseWriter, r *http.Request, o *Pelaku, m
 		jawabMCP(w, 200, m.ID, lengkapi(h, baru))
 	case m.Method == "tools/call":
 		op := p.perID[q.Name]
-		if op == nil {
+		if op == nil || op.Senyap {
 			galatMCP(w, 200, m.ID, rpcIsianSalah, "Unknown tool: "+potong(q.Name, 100), nil)
 			return
 		}
@@ -283,7 +283,7 @@ func (p *Panel) jalankanMCP(w http.ResponseWriter, r *http.Request, o *Pelaku, m
 func (p *Panel) alatMCP(o *Pelaku) []map[string]any {
 	out, tersedia := []map[string]any{}, p.opTersedia()
 	for _, op := range p.ops {
-		if op.Izin > o.Izin || !tersedia(op) {
+		if op.Izin > o.Izin || !tersedia(op) || op.Senyap {
 			continue
 		}
 		out = append(out, map[string]any{"name": op.ID, "title": op.Judul, "description": op.Ket, "inputSchema": op.skemaIsian(),
