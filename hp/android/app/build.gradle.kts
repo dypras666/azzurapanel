@@ -1,8 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Kunci rilis tidak ikut di repo. Letaknya dibaca dari AZZURA_KUNCI_HP, atau dari hp/android/key.properties.
+val berkasKunci = System.getenv("AZZURA_KUNCI_HP")?.let { File(it) } ?: rootProject.file("key.properties")
+val kunci = Properties().apply { if (berkasKunci.exists()) berkasKunci.inputStream().use { load(it) } }
 
 android {
     namespace = "io.github.dypras666.azzurapanel"
@@ -29,11 +35,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (berkasKunci.exists()) {
+            create("rilis") {
+                storeFile = file(kunci.getProperty("storeFile"))
+                storePassword = kunci.getProperty("storePassword")
+                keyAlias = kunci.getProperty("keyAlias")
+                keyPassword = kunci.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Tanpa kunci rilis, dipakai kunci uji supaya tetap bisa dibangun. APK seperti itu jangan dibagikan.
+            signingConfig = signingConfigs.findByName("rilis") ?: signingConfigs.getByName("debug")
         }
     }
 }
