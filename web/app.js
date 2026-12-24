@@ -4,7 +4,7 @@ import { bagianWaktu, h, ikon, pukul, tambal } from './dom.js';
 import { hidup, kepala, kosong, menuBawah, terpasang } from './bagian.js';
 import { gerbang, halaman, keluar, menuTambahan } from './halaman.js';
 import { info, isiInfo, kotakGalat, memuat, minta, pantauYangJalan } from './inti.js';
-import { aturWidget, bukaLatar, ingat, ingatan, menuApung, menuMeja, pakaiTema, temaKini, warnaApp } from './meja.js';
+import { aturWidget, balikTema, bukaLatar, ingat, ingatan, menuApung, menuMeja, pakaiTema, temaKini, warnaApp } from './meja.js';
 import { panduan } from './panduan.js';
 import { tawarkanPembaruan } from './plugin.js';
 
@@ -66,6 +66,7 @@ function susunKerangka() {
       h('button', { type: 'button', 'aria-label': tj('Menu panel'), title: tj('Menu panel'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: menuPanel }, h('img', { src: '/ikon.svg', alt: '', width: 20, height: 20 })),
       judulBilah, h('span.bilah-host', null, info.host),
       h('button', { type: 'button', 'aria-label': tj('Ganti latar'), title: tj('Ganti latar'), onclick: bukaLatar }, ikon('latar')),
+      h('button', { type: 'button', 'aria-label': tj('Ganti tema terang atau gelap'), title: tj('Ganti tema terang atau gelap'), onclick: balikTema }, ikon('tema')),
       jamBilah),
     pita,
     h('div.jendela', null,
@@ -146,7 +147,8 @@ function pindah() {
     if (sebelumnya) isi.focus({ preventScroll: true });
     perbarui(giliran);
   }
-  document.title = (kunci && !['baru', 'sambung', 'tambah'].includes(kunci) ? kunci + ' · ' : '') + H.judul + ' · AzzuraPanel';
+  const namaKunci = H.namaKunci ? H.namaKunci(kunci) : !['baru', 'sambung', 'tambah'].includes(kunci) && kunci;
+  document.title = (namaKunci ? namaKunci + ' · ' : '') + H.judul + ' · AzzuraPanel';
   if (lembarnya && lembarnya.kunci !== nama + '/' + kunci) {
     const L = lembarnya;
     lembarnya = null;

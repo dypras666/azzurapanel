@@ -56,7 +56,7 @@ const ringkasan = {
     return papan([
       { k: 'status', judul: tj('Keadaan STB'), u: 'panjang', kelas: 'sapa', kepala: false, isi: [gambarSTB(tingkat), h('div', null, h('h1', null, l.length ? tj`Ada ${l.length} hal yang perlu dicek` : tj('Semua berjalan normal')),
         h('p', null, tj`${s.host} sudah menyala ${lama(s.nyala_detik)}` + (ip ? tj`, alamatnya ${ip}` : '')),
-        info.pembaruan && h('a.baru', { href: '#/pengaturan' }, ikon('unduh'), tj`AzzuraPanel ${info.pembaruan} sudah tersedia`))] },
+        info.pembaruan && h('a.baru', { href: '#/pengaturan/pembaruan' }, ikon('unduh'), tj`AzzuraPanel ${info.pembaruan} sudah tersedia`))] },
       l.length > 0 && { k: 'masalah', judul: tj('Perlu dicek'), u: 'lebar', wajib: true, isi: h('ul.masalah', null, l.map((x) => h('li.' + x.tingkat, null, ikon('awas'), h('strong', null, tjs(x.judul)), h('p', null, tjs(x.saran)),
         tujuanMasalah(x) && h('a.tombol.polos.ringkas', { href: '#/' + tujuanMasalah(x) }, tj('Buka ') + (halaman[x.bagian]?.judul || tj('setelan')))))) },
       widgetJam(), widgetTanggal(), cpu, ram,
@@ -383,35 +383,52 @@ const pengaturan = {
     const host = kolom({ name: 'host', nilai: s.host_tambahan.join(', '), placeholder: 'panel.rumah.net' });
     const kirim = async (ubah) => { Object.assign(s, await minta('PUT', 'setelan', { cadangan_aktif: s.cadangan_aktif, cadangan_jam: s.cadangan_jam, cadangan_simpan: s.cadangan_simpan, host_tambahan: s.host_tambahan, ...ubah })); segarkan(); kabar('selesai', tj('Pengaturan disimpan')); };
     const lama2 = kolomSandi({ name: 'lama', autocomplete: 'current-password' }), baru = kolomSandi({ name: 'baru', autocomplete: 'new-password' });
-    const versi = h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Pembaruan panel'))), kartuVersi());
+    const di = (k, ...bagian) => bagian.map((b) => b && (b.dataset.kelompok = k, b));
     return [
       kepala(tj('Pengaturan')),
-      info.pembaruan && versi, // didahulukan kalau ada yang baru
-      hidup('database') && h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Cadangan harian'))), h('div.kotak.isi-kotak', null, formulir([h('label.centang', null, h('input', { type: 'checkbox', name: 'aktif', checked: s.cadangan_aktif }), tj('Cadangkan semua database tiap hari')),
-        h('div.dua.rapat', null, ruang(tj('Mulai pukul'), jamnya), ruang(tj('Simpan'), simpan)), info.zona && h('p.bantu', null, tj`Jamnya menurut jam STB, zona waktu ${info.zona}.`)], (f) => kirim({ cadangan_aktif: f.has('aktif'), cadangan_jam: Number(jamnya.value), cadangan_simpan: Number(simpan.value) }), tj('Simpan jadwal')))),
-      h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Tampilan', 'pengaturan'))), h('div.kotak.isi-kotak.isian', null,
-        h('div', null, h('div.pilah', { role: 'group', 'aria-label': tj('Tema') }, [['', tj('Ikuti perangkat')], ['terang', tj('Terang')], ['gelap', tj('Gelap')]].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === temaKini()), onclick: (e) => {
-          pakaiTema(k);
-          for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
-        } }, t)))),
+      h('div.atur', null, h('nav.atur-menu', { 'aria-label': tj('Bagian pengaturan') }, kelompokAtur().map(([k, t, i]) => h('a', { href: '#/pengaturan/' + k, 'data-k': k }, ikon(i), h('span', null, t), k === 'pembaruan' && info.pembaruan && h('span.titik-baru', { title: tj('Ada versi baru') })))), h('div.atur-isi', null,
+      di('cadangan', hidup('database') && h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Cadangan harian'))), h('div.kotak.isi-kotak', null, formulir([h('label.centang', null, h('input', { type: 'checkbox', name: 'aktif', checked: s.cadangan_aktif }), tj('Cadangkan semua database tiap hari')),
+        h('div.dua.rapat', null, ruang(tj('Mulai pukul'), jamnya), ruang(tj('Simpan'), simpan)), info.zona && h('p.bantu', null, tj`Jamnya menurut jam STB, zona waktu ${info.zona}.`)], (f) => kirim({ cadangan_aktif: f.has('aktif'), cadangan_jam: Number(jamnya.value), cadangan_simpan: Number(simpan.value) }), tj('Simpan jadwal'))))),
+      di('umum', h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Tampilan', 'pengaturan'))), h('div.kotak.isi-kotak.isian', null,
+        h('div.ruang', null, h('span.label', null, tj('Tema')), h('div.tema-pilih', { role: 'group', 'aria-label': tj('Tema') }, [['', tj('Ikuti perangkat')], ['terang', tj('Terang')], ['gelap', tj('Gelap')]].map(([k, t]) => h('button', { type: 'button', 'data-pilih-tema': k, 'aria-pressed': String(k === temaKini()), onclick: () => pakaiTema(k) }, h('span.tema-contoh', { 'aria-hidden': 'true' }), t)))),
         h('p.redup', null, tj('Gambar latar dan susunan widget di Ringkasan disimpan di browser ini, jadi tiap perangkat bisa berbeda.')),
         h('div.deret', null, tombol(tj('Ganti latar'), bukaLatar, { ikon: 'latar' }), tombol(tj('Atur widget'), () => { aturWidget(true); location.hash = '#/ringkasan'; }, { ikon: 'widget' })))),
-      bahasaDanWaktu(),
-      hidup('domain') && h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Panel online'))), kartuOnline()),
-      h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Sandi panel'))), h('div.kotak.isi-kotak', null, formulir([kolom({ name: 'nama', nilai: 'admin', autocomplete: 'username', hidden: true, type: 'text' }), ruang(tj('Sandi sekarang'), lama2), ruang(tj('Sandi baru'), baru, tj('Minimal 8 huruf atau angka, dan minimal 12 kalau panel dibuka ke internet. Perangkat lain yang sedang masuk akan dikeluarkan.'))], async () => {
+      bahasaDanWaktu()),
+      di('keamanan', h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Sandi panel'))), h('div.kotak.isi-kotak', null, formulir([kolom({ name: 'nama', nilai: 'admin', autocomplete: 'username', hidden: true, type: 'text' }), ruang(tj('Sandi sekarang'), lama2), ruang(tj('Sandi baru'), baru, tj('Minimal 8 huruf atau angka, dan minimal 12 kalau panel dibuka ke internet. Perangkat lain yang sedang masuk akan dikeluarkan.'))], async () => {
         const r = await minta('POST', 'sandi', { lama: lama2.value, baru: baru.value });
         lama2.value = baru.value = '';
         info.sandi_kuat = r.sandi_kuat;
         segarkan(); // bagian Panel online ikut tahu sandinya sudah cukup panjang
         kabar('selesai', r.pesan);
-      }, tj('Ganti sandi')))),
-      h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Alamat tambahan'))), h('div.kotak.isi-kotak', null, formulir(ruang(tj('Nama domain'), host, tj('Isi kalau panel dibuka lewat nama yang diatur sendiri, misalnya Tailscale. Yang dibuat di halaman Domain tidak perlu ditulis di sini. Pisahkan dengan koma.')), () => kirim({ host_tambahan: host.value.toLowerCase().split(/[\s,]+/).filter(Boolean) }), tj('Simpan alamat')))),
-      !info.pembaruan && versi,
-      h('section.bagian', null, h('div.judul', null, h('h2', null, 'STB')), h('div.kotak.isi-kotak.isian', null, h('p.redup', null, tj('Container dan database ikut berhenti sebentar saat STB dinyalakan ulang.')), h('div.deret', null, tombol(tj('Nyalakan ulang'), (e) => daya(e, 'mulai-ulang'), { ikon: 'ulang' }), tombol(tj('Matikan'), (e) => daya(e, 'matikan'), { ikon: 'daya', jenis: 'hapus' }), tombol(tj('Keluar dari panel'), keluar, { ikon: 'keluar' })))),
-      h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Panduan penyiapan'))), h('div.kotak.isi-kotak.isian', null, h('p.redup', null, tj('Memilih fitur, mengecek STB, mengatur cadangan, membuat aplikasi atau database pertama, dan membuat token, langkah demi langkah.')), h('div', null, tombol(tj('Buka panduan'), () => dispatchEvent(new CustomEvent('panduan')), { ikon: 'kanan' })))),
+      }, tj('Ganti sandi'))))),
+      di('akses', hidup('domain') && h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Panel online'))), kartuOnline()),
+      h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Alamat tambahan'))), h('div.kotak.isi-kotak', null, formulir(ruang(tj('Nama domain'), host, tj('Isi kalau panel dibuka lewat nama yang diatur sendiri, misalnya Tailscale. Yang dibuat di halaman Domain tidak perlu ditulis di sini. Pisahkan dengan koma.')), () => kirim({ host_tambahan: host.value.toLowerCase().split(/[\s,]+/).filter(Boolean) }), tj('Simpan alamat'))))),
+      di('pembaruan', h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Pembaruan panel'))), kartuVersi())),
+      di('sistem', h('section.bagian', null, h('div.judul', null, h('h2', null, 'STB')), h('div.kotak.isi-kotak.isian', null, h('p.redup', null, tj('Container dan database ikut berhenti sebentar saat STB dinyalakan ulang.')), h('div.deret', null, tombol(tj('Nyalakan ulang'), (e) => daya(e, 'mulai-ulang'), { ikon: 'ulang' }), tombol(tj('Matikan'), (e) => daya(e, 'matikan'), { ikon: 'daya', jenis: 'hapus' }), tombol(tj('Keluar dari panel'), keluar, { ikon: 'keluar' })))),
+      h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Panduan penyiapan'))), h('div.kotak.isi-kotak.isian', null, h('p.redup', null, tj('Memilih fitur, mengecek STB, mengatur cadangan, membuat aplikasi atau database pertama, dan membuat token, langkah demi langkah.')), h('div', null, tombol(tj('Buka panduan'), () => dispatchEvent(new CustomEvent('panduan')), { ikon: 'kanan' }))))))),
     ];
   },
+  pasca: (akar) => pilihKelompok(akar),
+  namaKunci: (k) => kelompokAtur().find(([x]) => x === k)?.[1] || '',
 };
+// Pengaturan dibagi per kelompok supaya tidak jadi satu halaman panjang. Kelompoknya ikut alamat (#/pengaturan/keamanan),
+// jadi tombol kembali dan tautan dari halaman lain langsung sampai ke tempatnya.
+const kelompokAtur = () => [['umum', tj('Umum'), 'pengaturan'], ['keamanan', tj('Keamanan'), 'kunci'], ['akses', tj('Akses'), 'domain'], hidup('database') && ['cadangan', tj('Cadangan'), 'database'], ['pembaruan', tj('Pembaruan'), 'unduh'], ['sistem', tj('Sistem'), 'daya']].filter(Boolean);
+function pilihKelompok(akar) {
+  const menu = akar.querySelector('.atur-menu');
+  if (!menu) return;
+  const mau = location.hash.split('/')[2], k = kelompokAtur().some(([x]) => x === mau) ? mau : 'umum';
+  for (const a of menu.children) if (a.dataset.k === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  if (menu.scrollWidth > menu.clientWidth) menu.querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' }); // deretan di layar sempit
+  for (const b of akar.querySelectorAll('.atur-isi > [data-kelompok]')) b.hidden = b.dataset.kelompok !== k;
+}
+addEventListener('hashchange', () => {
+  const isi = location.hash.startsWith('#/pengaturan') && document.querySelector('main.isi');
+  if (!isi?.querySelector('.atur-menu')) return;
+  pilihKelompok(isi);
+  isi.scrollTop = 0;
+  scrollTo(0, 0);
+});
 async function daya(e, aksi) {
   const t = e.currentTarget, mati = aksi === 'matikan';
   if (!(await tanya({ judul: mati ? tj('Matikan STB?') : tj('Nyalakan ulang STB?'), isi: mati ? tj('Semua container dan database berhenti. Untuk menyalakannya lagi, tekan tombol di STB atau cabut pasang adaptornya.') : tj('Panel, container, dan database tidak bisa dibuka selama sekitar satu menit.'), ya: mati ? tj('Matikan') : tj('Nyalakan ulang'), jenis: mati ? 'bahaya' : 'utama' }))) return;

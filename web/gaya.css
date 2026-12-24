@@ -224,6 +224,31 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pilah [aria-current], .pilah [aria-pressed="true"] { background: var(--bidang); color: var(--teks); box-shadow: 0 1px 2px rgb(12 32 58 / .16); }
 @media (pointer: coarse) { .pilah a, .pilah button { min-height: 44px; } }
 .pilahan { display: flex; margin-bottom: 1rem; }
+/* Pengaturan: menu kelompok di kiri, isinya di kanan. Di layar sempit menunya jadi deretan yang bisa digeser. */
+.atur { display: grid; gap: 1rem; }
+.atur-menu { display: flex; gap: .375rem; overflow-x: auto; scrollbar-width: none; margin-inline: -.25rem; padding: .25rem; }
+.atur-menu a { position: relative; display: inline-flex; align-items: center; gap: .5rem; flex: none; min-height: 40px; padding: 0 .875rem; border-radius: 9px; color: var(--redup); font-weight: 550; font-size: .9375rem; text-decoration: none; white-space: nowrap; }
+.atur-menu a:hover { background: color-mix(in srgb, var(--teks) 7%, transparent); color: var(--teks); }
+.atur-menu a[aria-current] { background: var(--aksen-tipis); color: var(--aksen); }
+.atur-menu .titik-baru { width: 8px; height: 8px; border-radius: 50%; background: var(--titik-awas); }
+.atur-isi { min-width: 0; max-width: 680px; }
+.atur-isi > :nth-child(1 of :not([hidden])) { margin-top: 0; }
+@media (pointer: coarse) { .atur-menu a { min-height: 44px; } }
+@media (min-width: 900px) {
+  .atur { grid-template-columns: 200px minmax(0, 1fr); gap: 2rem; align-items: start; }
+  .atur-menu { position: sticky; top: 0; flex-direction: column; overflow: visible; margin: 0; padding: 0; }
+  .atur-menu .titik-baru { margin-left: auto; }
+}
+.tema-pilih { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; max-width: 420px; }
+.tema-pilih button { display: grid; gap: .5rem; padding: .375rem .375rem .5rem; border: 1px solid var(--garis); border-radius: 10px; background: none; color: var(--redup); font: inherit; font-size: .8125rem; font-weight: 550; cursor: pointer; }
+.tema-pilih button:hover { color: var(--teks); }
+.tema-pilih [aria-pressed="true"] { border-color: var(--aksen); box-shadow: 0 0 0 1px var(--aksen); color: var(--teks); }
+/* Gambar kecil tiap tema: latar, satu jendela, dan dua baris teks. Warnanya tetap, tidak ikut tema yang sedang dipakai. */
+.tema-contoh { --a: #dfe7f0; --b: #fff; --c: #b9c5d2; position: relative; display: block; aspect-ratio: 16 / 10; border-radius: 6px; background: var(--a); overflow: hidden; }
+.tema-contoh::before { content: ""; position: absolute; inset: 22% 14% 0; border-radius: 5px 5px 0 0; background: var(--b); }
+.tema-contoh::after { content: ""; position: absolute; inset: 40% 42% auto 24%; height: 22%; background: linear-gradient(var(--c) 0 0) top / 100% 34% no-repeat, linear-gradient(var(--c) 0 0) bottom left / 62% 34% no-repeat; }
+[data-pilih-tema="gelap"] .tema-contoh { --a: #05090e; --b: #18212b; --c: #4a5a6b; }
+[data-pilih-tema=""] .tema-contoh { --a: linear-gradient(115deg, #dfe7f0 50%, #05090e 50%); --b: linear-gradient(115deg, #fff 50%, #18212b 50%); --c: #8494a5; }
 
 .tombol { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 40px; padding: 0 .9375rem; border: 1px solid var(--garis-isian); border-radius: 8px; background: var(--bidang); color: var(--teks); font-weight: 550; text-decoration: none; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
 .tombol:hover { background: var(--cekung); }

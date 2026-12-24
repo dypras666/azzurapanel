@@ -34,7 +34,10 @@ export const temaKini = () => akar.dataset.tema || '';
 export function pakaiTema(k) {
   ingat('tema', k);
   if (k) akar.dataset.tema = k; else delete akar.dataset.tema;
+  for (const b of document.querySelectorAll('[data-pilih-tema]')) b.setAttribute('aria-pressed', String(b.dataset.pilihTema === k));
 }
+// balikTema untuk tombol di bar menu: dari tampilan yang sedang terlihat ke kebalikannya.
+export const balikTema = () => pakaiTema((temaKini() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'gelap' : 'terang')) === 'gelap' ? 'terang' : 'gelap');
 
 // ---- menu apung ----
 

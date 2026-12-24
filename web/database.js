@@ -167,7 +167,7 @@ const cadangan = {
     kepala(tj('Database'), d.length > 0 && tombol(tj('Impor SQL'), () => impor(d), { ikon: 'unggah' })),
     pilahDB('cadangan'),
     h('p.antara', null, s.cadangan_aktif ? tj`Semua database dicadangkan tiap hari pukul ${String(s.cadangan_jam).padStart(2, '0')}.00, dan ${s.cadangan_simpan} cadangan terakhir disimpan. ` : tj('Cadangan harian sedang dimatikan. '),
-      h('a', { href: '#/pengaturan' }, tj('Ubah jadwal')), tj('. Berkasnya ada di penyimpanan STB yang sama, jadi sesekali unduh ke PC.')),
+      h('a', { href: '#/pengaturan/cadangan' }, tj('Ubah jadwal')), tj('. Berkasnya ada di penyimpanan STB yang sama, jadi sesekali unduh ke PC.')),
     b.length ? daftarCadangan(b, d, true) : kosong(tj('Belum ada cadangan'), tj('Cadangan harian akan muncul di sini. Bisa juga dibuat sekarang dari daftar database.')),
   ],
 };

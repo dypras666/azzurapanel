@@ -89,7 +89,7 @@ export async function siapkanBuka(awal = {}) {
     host.el.hidden = cara !== 'tetap';
     pesan.replaceChildren(u.tujuan !== 'panel' ? h('p.redup', null, tj('Siapa pun yang tahu alamatnya bisa membukanya. Kalau isinya pribadi, pastikan ada halaman masuknya sendiri.'))
       : info.sandi_kuat ? h('p.redup', null, tj('Halaman masuk panel bisa dibuka siapa saja, jadi keamanannya bergantung pada sandi panel.'))
-        : h('div.galat', null, ikon('awas'), h('span', null, tj('Sandi panel minimal 12 huruf sebelum bisa dibuka ke internet. '), ke('#/pengaturan', tj('Ganti sandi')))));
+        : h('div.galat', null, ikon('awas'), h('span', null, tj('Sandi panel minimal 12 huruf sebelum bisa dibuka ke internet. '), ke('#/pengaturan/keamanan', tj('Ganti sandi')))));
   };
   tujuan.addEventListener('change', susun);
   caranya.addEventListener('change', (e) => { cara = e.target.value; susun(); });

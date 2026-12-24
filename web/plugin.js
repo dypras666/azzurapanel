@@ -374,7 +374,7 @@ function lembarKeamanan(tutup) {
     const d = await minta('GET', 'keamanan'), t = d.terakhir, lalu = (d.riwayat || []).filter((x) => x.waktu !== t?.waktu);
     return h('div.isian', null,
       belumAktif(d, tj('Bagian ini sedang mati, jadi tambalan tidak dipasang sendiri. Masih bisa dijalankan sekali dari sini.')),
-      t?.ulang_stb && catatan(tj('STB perlu dinyalakan ulang supaya semua tambalan dipakai.'), h('a.tombol.ringkas', { href: '#/pengaturan' }, tj('Buka Pengaturan')), 'awas'),
+      t?.ulang_stb && catatan(tj('STB perlu dinyalakan ulang supaya semua tambalan dipakai.'), h('a.tombol.ringkas', { href: '#/pengaturan/sistem' }, tj('Buka Pengaturan')), 'awas'),
       h('dl.rinci', { gaya: { 'margin-top': '0' } }, d.jadwal && [h('dt', null, tj('Jadwal')), h('dd', null, d.jadwal)], h('dt', null, tj('Terakhir')), h('dd', null, t ? [status(t.berhasil ? 'jalan' : 'gagal', t.berhasil ? tj('Berhasil') : tj('Gagal')), ' ', waktu(t.waktu), t.lama_detik > 0 && tj`, selama ${t.lama_detik < 60 ? angka(t.lama_detik) + tj(' detik') : lama(t.lama_detik)}`, h('div.kecil.redup', null, tjs(t.pesan))] : tj('belum pernah')),
         t?.dimulai_ulang?.length > 0 && [h('dt', null, tj('Dimulai ulang')), h('dd', null, t.dimulai_ulang.map((u) => u.replace(/\.service$/, '')).join(', '))]),
       t?.gagal?.length > 0 && h('div.ruang', null, h('span.label', null, tj('Tidak berhasil dipasang')), h('ul.daftar.kotak', null, t.gagal.map((p) => h('li', null, h('div.utama-baris', null, h('span.nama', null, p.nama), h('div.ket', null, tjs(p.sebab))))))),
