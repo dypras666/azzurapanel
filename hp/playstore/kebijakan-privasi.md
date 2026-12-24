@@ -15,6 +15,9 @@ pengembang, atau server milik pengembang.
   masuk. Semuanya terhapus saat data aplikasi dihapus atau aplikasinya dicopot.
 - **Sandi dan isi panel.** Dikirim langsung dari HP ke server milik kamu sendiri. Di jaringan lokal, sambungannya memakai
   HTTP tanpa enkripsi, jadi pakailah di jaringan yang kamu percaya.
+- **Demo.** Tombol "Coba demo" memuat halaman contoh dari GitHub Pages, jadi GitHub menerima alamat IP HP kamu seperti saat
+  membuka situs biasa ([kebijakan privasi GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
+  Demonya berjalan di HP dengan data contoh. Yang kamu ketik di sana tidak dikirim ke mana pun.
 - **Berkas.** Berkas yang kamu pilih untuk diunggah dikirim langsung ke server kamu. Unduhan dari panel disimpan di HP.
 - **Izin.** Akses internet dan membaca keadaan jaringan. Aplikasi tidak meminta izin lokasi, kontak, kamera, atau penyimpanan.
 
@@ -40,6 +43,9 @@ developer-run servers.
   of it is removed when you clear the app's data or uninstall it.
 - **Password and panel content.** Sent directly from the phone to your own server. On the local network this uses unencrypted
   HTTP, so use it on a network you trust.
+- **Demo.** The "Coba demo" (Try demo) button loads a sample page from GitHub Pages, so GitHub receives your phone's IP address,
+  as with any website ([GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
+  The demo runs on the phone with sample data. Nothing you type there is sent anywhere.
 - **Files.** Files you pick for upload are sent directly to your own server. Downloads from the panel are saved on the phone.
 - **Permissions.** Internet access and reading network state. The app does not ask for location, contacts, camera, or storage permissions.
 

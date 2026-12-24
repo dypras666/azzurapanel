@@ -29,12 +29,13 @@ Deskripsi lengkap:
 > • Membuka panel lewat hotspot STB, walau Wi-Fi itu tidak punya internet
 > • Mengetik alamat sendiri kalau STB ada di jaringan lain
 > • Mengelola aplikasi, database, container, berkas, dan domain dari panelnya
+> • Mencoba demo dengan data contoh sebelum punya server
 >
 > YANG DIBUTUHKAN
-> Aplikasi ini butuh server AzzuraPanel milik kamu sendiri yang sudah terpasang di STB arm64 atau perangkat lain dengan Debian atau Armbian. Tanpa server itu, aplikasi tidak bisa dipakai. AzzuraPanel gratis dan kodenya terbuka: github.com/dypras666/azzurapanel
+> Aplikasi ini butuh server AzzuraPanel milik kamu sendiri yang sudah terpasang di STB arm64 atau perangkat lain dengan Debian atau Armbian. Tanpa server itu, yang bisa dibuka hanya demonya. AzzuraPanel gratis dan kodenya terbuka: github.com/dypras666/azzurapanel
 >
 > PRIVASI
-> Tanpa iklan, tanpa pelacak, dan tanpa akun. Aplikasi hanya berbicara dengan server milik kamu.
+> Tanpa iklan, tanpa pelacak, dan tanpa akun. Aplikasi hanya berbicara dengan server milik kamu. Demo dimuat dari GitHub Pages kalau kamu membukanya.
 
 ## Listing, English (en-US)
 
@@ -54,12 +55,13 @@ Full description:
 > • Opens the panel through the box's own hotspot, even without internet
 > • Lets you type an address when the box is on another network
 > • Manage apps, databases, containers, files, and domains from the panel
+> • Try a demo with sample data before you have a server
 >
 > WHAT YOU NEED
-> This app needs your own AzzuraPanel server, installed on an arm64 TV box or another device running Debian or Armbian. It does nothing without one. AzzuraPanel is free and open source: github.com/dypras666/azzurapanel
+> This app needs your own AzzuraPanel server, installed on an arm64 TV box or another device running Debian or Armbian. Without one, only the demo works. AzzuraPanel is free and open source: github.com/dypras666/azzurapanel
 >
 > PRIVACY
-> No ads, no trackers, no account. The app only talks to your own server.
+> No ads, no trackers, no account. The app only talks to your own server. The demo is loaded from GitHub Pages when you open it.
 
 ## Isian Play Console
 
@@ -71,9 +73,13 @@ Full description:
 | Iklan | Tidak ada |
 | Keamanan data | Tidak mengumpulkan dan tidak membagikan data. Data hanya dikirim ke server milik pengguna sendiri |
 | Target usia | 18 tahun ke atas |
-| Rating konten | Kategori utilitas, semua jawaban "Tidak" |
-| Akses aplikasi | Sebagian fitur dibatasi: butuh server AzzuraPanel. Peninjau perlu alamat panel percobaan dan sandinya |
+| Rating konten | Kategori utilitas. Konten online "Ya", yang lain "Tidak" |
+| Akses aplikasi | Sebagian fitur dibatasi: butuh server AzzuraPanel. Peninjau memakai demo, petunjuknya di bawah |
 | Kebijakan privasi | Alamat `kebijakan-privasi.md` di GitHub |
+
+Petunjuk untuk peninjau di Detail login:
+
+> No account is needed. Tap "Coba demo" (Try demo) on the first screen to open a full demo panel with sample data. It needs an internet connection. If the demo ever asks for a password, use `azzura-demo`. Finding a real server requires an AzzuraPanel device on the same Wi-Fi network.
 
 ## Membangun
 
