@@ -53,6 +53,7 @@ const (
 	sisaKonteks       = 3000      // sampai sebesar ini, supaya awalannya tidak berubah lagi di tiap pesan
 	maksTokenAsisten  = 512
 	batasJawab        = 30 * time.Minute
+	lamaHangat        = 4 * time.Minute // mesinnya melepas model setelah 5 menit, lihat --sleep-idle-seconds di manifes
 )
 
 // berkasModel adalah satu berkas yang diunduh. Alamatnya menunjuk satu revisi, dan sidiknya diperiksa.
@@ -118,6 +119,23 @@ type keadaanAsisten struct {
 	teks   strings.Builder
 	mulai  time.Time
 	batal  context.CancelFunc
+
+	siapkan  sync.Mutex // satu persiapan pada satu waktu
+	terakhir time.Time  // kapan model obrolan terakhir dipakai, kosong kalau yang di RAM model lain
+}
+
+// dipakai mencatat kapan model obrolan terakhir dipakai. Waktu kosong berarti modelnya sudah diganti model lain.
+func (k *keadaanAsisten) dipakai(t time.Time) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.terakhir = t
+}
+
+// perluSiap melaporkan apakah model obrolan mungkin sudah dilepas dari RAM dan tidak ada yang sedang dikerjakan.
+func (k *keadaanAsisten) perluSiap() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.batal == nil && time.Since(k.terakhir) > lamaHangat
 }
 
 // henti menghentikan jawaban yang sedang disusun. ID kosong berarti yang mana saja.
@@ -423,12 +441,10 @@ var (
 	namaBulan = []string{"", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 )
 
-// petunjukPribadi sengaja pendek dan tidak berubah selama satu obrolan, karena bagian awal yang sama
-// tidak perlu dihitung lagi oleh mesinnya. Jamnya jam obrolan itu dimulai.
-func petunjukPribadi(x *PluginTerpasang, dibuat time.Time) string {
-	t := dibuat.Local()
-	s := fmt.Sprintf("Kamu asisten pribadi yang ramah. Jawab singkat dan jelas dalam bahasa yang dipakai pengguna, biasanya bahasa Indonesia. Kalau tidak tahu, katakan tidak tahu. Jangan memakai tabel. Obrolan ini dimulai %s, %d %s %d pukul %02d.%02d.",
-		namaHari[t.Weekday()], t.Day(), namaBulan[t.Month()], t.Year(), t.Hour(), t.Minute())
+// petunjukPribadi sengaja pendek dan sama untuk semua obrolan, karena bagian awal yang sama tidak perlu dihitung
+// lagi oleh mesinnya. Tiap token di sini menambah 0,08 detik saat model disiapkan.
+func petunjukPribadi(x *PluginTerpasang) string {
+	s := "Kamu asisten pribadi yang ramah. Jawab dalam satu atau dua kalimat pendek berbahasa Indonesia, kecuali diminta lain atau pengguna memakai bahasa lain."
 	if v := x.Setelan["panggilan"]; v != "" {
 		s += " Nama pengguna: " + v + "."
 	}
@@ -436,6 +452,18 @@ func petunjukPribadi(x *PluginTerpasang, dibuat time.Time) string {
 		s += " Tentang pengguna: " + v
 	}
 	return s
+}
+
+var singgungWaktu = regexp.MustCompile(`(?i)\b(hari|tanggal|tgl|jam|pukul|besok|kemarin|lusa|sekarang|minggu|bulan|tahun|today|tomorrow|yesterday|date|day|time|now)\b`)
+
+// denganWaktu menyertakan waktu pesan itu dikirim, hanya kalau pesannya menyinggung waktu. Kalau selalu disertakan,
+// model sekecil ini terus menyebut tanggal di jawabannya.
+func denganWaktu(x PesanObrolan) string {
+	if x.Peran != "pengguna" || !singgungWaktu.MatchString(x.Isi) {
+		return x.Isi
+	}
+	t := x.Waktu.Local()
+	return fmt.Sprintf("(Sekarang %s, %d %s %d, pukul %02d.%02d.) %s", namaHari[t.Weekday()], t.Day(), namaBulan[t.Month()], t.Year(), t.Hour(), t.Minute(), x.Isi)
 }
 
 // susunPesan memilih bagian percakapan yang ikut dikirim ke model. Yang lama dibuang sekaligus banyak, supaya
@@ -457,6 +485,7 @@ func susunPesan(l []PesanObrolan, petunjuk string, gambar func(string) string) [
 	}
 	out := []map[string]any{{"role": "system", "content": petunjuk}}
 	for i, x := range l[mulai:] {
+		x.Isi = denganWaktu(x)
 		peran := "assistant"
 		if x.Peran == "pengguna" {
 			peran = "user"
@@ -482,7 +511,7 @@ func susunPesan(l []PesanObrolan, petunjuk string, gambar func(string) string) [
 // jawab meminta jawaban dan melaporkan tiap potongannya. Hasilnya true kalau jawabannya mencapai batas panjang.
 func (p *Panel) jawab(ctx context.Context, x *PluginTerpasang, o *Obrolan, lapor func(tahap, tambah string)) (bool, error) {
 	b, err := json.Marshal(map[string]any{"model": modelObrolan, "stream": true, "max_tokens": maksTokenAsisten, "return_progress": true,
-		"chat_template_kwargs": map[string]any{"enable_thinking": false}, "messages": susunPesan(o.Pesan, petunjukPribadi(x, o.Dibuat), p.gambarObrolan)})
+		"chat_template_kwargs": map[string]any{"enable_thinking": false}, "messages": susunPesan(o.Pesan, petunjukPribadi(x), p.gambarObrolan)})
 	if err != nil {
 		return false, err
 	}
@@ -492,6 +521,36 @@ func (p *Panel) jawab(ctx context.Context, x *PluginTerpasang, o *Obrolan, lapor
 	}
 	defer resp.Body.Close()
 	return bacaAliran(resp.Body, lapor)
+}
+
+// siapkanMesin memuat model obrolan ke RAM dan membacakan petunjuknya lebih dulu. Keduanya memakan sekitar 35 detik,
+// jadi dikerjakan selagi pengguna membaca atau mengetik. Pesan yang dikirim di tengah persiapan antre di mesinnya.
+func (p *Panel) siapkanMesin(ctx context.Context, x *PluginTerpasang) error {
+	p.asisten.siapkan.Lock()
+	defer p.asisten.siapkan.Unlock()
+	if !p.asisten.perluSiap() {
+		return nil
+	}
+	if p.demo {
+		tidur(ctx, 1500*time.Millisecond)
+	} else {
+		if !p.modelSiap(x, cariModelAsisten(modelObrolan)) {
+			return nil
+		}
+		b, err := json.Marshal(map[string]any{"model": modelObrolan, "max_tokens": 1, "chat_template_kwargs": map[string]any{"enable_thinking": false},
+			"messages": susunPesan([]PesanObrolan{{Peran: "pengguna", Isi: "Halo"}}, petunjukPribadi(x), p.gambarObrolan)})
+		if err != nil {
+			return err
+		}
+		resp, err := p.tanyaMesin(ctx, x, "/v1/chat/completions", "application/json", bytes.NewReader(b))
+		if err != nil {
+			return err
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+	}
+	p.asisten.dipakai(time.Now())
+	return nil
 }
 
 func bacaAliran(r io.Reader, lapor func(tahap, tambah string)) (terpotong bool, err error) {
@@ -554,6 +613,9 @@ func (p *Panel) susunJawaban(ctx context.Context, x *PluginTerpasang, o *Obrolan
 		f = p.jawabContoh
 	}
 	terpotong, err := f(ctx, x, o, lapor)
+	if err == nil {
+		p.asisten.dipakai(time.Now())
+	}
 	m := PesanObrolan{Peran: "asisten", Isi: strings.TrimSpace(teks.String()), Waktu: time.Now(), Detik: int(time.Since(mulai).Seconds()), Terpotong: terpotong}
 	switch {
 	case errors.Is(ctx.Err(), context.Canceled):
@@ -672,6 +734,7 @@ func (p *Panel) hapusObrolan(id string) error {
 
 // dengar mengubah rekaman menjadi teks dengan model suara di STB ini.
 func (p *Panel) dengar(ctx context.Context, x *PluginTerpasang, wav []byte) (string, error) {
+	p.asisten.dipakai(time.Time{}) // model suara menggantikan model obrolan di RAM
 	var b bytes.Buffer
 	w := multipart.NewWriter(&b)
 	_ = w.WriteField("model", modelSuara)
@@ -758,6 +821,13 @@ func (p *Panel) opsAsisten() []*Operasi {
 			Ket: "Menyimpan pesan lalu mulai menyusun jawabannya dengan model di STB ini. Jawabannya dibaca lewat asisten_jawaban. Selama menjawab, asisten memakai 3 dari 4 inti CPU dan sekitar 850 MB RAM.",
 			Jalan: perlu(func(ctx context.Context, x *PluginTerpasang, a Arg) (any, error) {
 				return p.kirimPesan(x, a.S("id"), a.S("isi"), a.S("gambar"))
+			})},
+		{ID: "asisten_siapkan", Judul: "Siapkan model obrolan", Metode: "POST", Jalur: "/asisten/siapkan", Izin: IzinKelola, Senyap: true,
+			Ket: "Memuat model obrolan ke RAM lebih dulu supaya jawaban pertama cepat, sekitar setengah menit. Tidak melakukan apa-apa kalau modelnya sudah siap.",
+			Jalan: perlu(func(ctx context.Context, x *PluginTerpasang, a Arg) (any, error) {
+				ctx, batal := context.WithTimeout(ctx, 3*time.Minute)
+				defer batal()
+				return map[string]any{"siap": true}, p.siapkanMesin(ctx, x)
 			})},
 		{ID: "asisten_henti", Judul: "Hentikan jawaban asisten", Metode: "POST", Jalur: "/asisten/henti", Izin: IzinKelola, Senyap: true,
 			Ket: "Menghentikan jawaban yang sedang disusun. Yang sudah tertulis tetap disimpan.",

@@ -70,6 +70,16 @@ func TestAsistenObrolan(t *testing.T) {
 		mu.Unlock()
 		_, _ = io.WriteString(w, "data: {\"choices\":[],\"prompt_progress\":{\"total\":10,\"processed\":5}}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"Halo \"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"Budi\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 	})
+	// Persiapan memuat model lebih dulu, dan tidak diulang selama modelnya masih di RAM.
+	for i := 0; i < 2; i++ {
+		if r, isi := u.web("POST", "/api/v1/asisten/siapkan", nil); r.StatusCode != 200 {
+			t.Fatalf("%d %s", r.StatusCode, isi)
+		}
+	}
+	if len(diminta) != 1 || !strings.Contains(diminta[0], `"max_tokens":1,`) {
+		t.Fatalf("persiapan: %v", diminta)
+	}
+	diminta = nil
 	foto := awalanJPEG + base64.StdEncoding.EncodeToString([]byte(jpegUji))
 	r, isi := u.web("POST", "/api/v1/asisten/kirim", map[string]any{"isi": "ini gambar apa?", "gambar": foto})
 	if r.StatusCode != 200 {
@@ -193,6 +203,12 @@ func TestAliranAsisten(t *testing.T) {
 
 func TestSusunPesan(t *testing.T) {
 	t.Parallel()
+	w := time.Date(2026, 12, 24, 17, 5, 0, 0, time.Local)
+	for isi, mau := range map[string]string{"besok hari apa?": "(Sekarang Kamis, 24 Desember 2026, pukul 17.05.) besok hari apa?", "halo": "halo", "jamu kunyit": "jamu kunyit"} {
+		if m := susunPesan([]PesanObrolan{{Peran: "pengguna", Isi: isi, Waktu: w}}, "p", nil); m[1]["content"] != mau {
+			t.Errorf("%q menjadi %q", isi, m[1]["content"])
+		}
+	}
 	l := []PesanObrolan{}
 	awal := map[string]bool{}
 	for i := 0; i < 40; i++ {
