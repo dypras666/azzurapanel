@@ -268,13 +268,17 @@ export function aturWidget(nyala, diam) {
 export const menyeret = () => seret !== null;
 
 // pindahHalus mengubah susunan lalu meluncurkan widget lain ke tempat barunya, supaya perpindahannya terbaca.
+// Luncuran yang belum selesai diteruskan dari tempat widget itu sedang terlihat, tidak diulang dari awal.
+const luncur = new WeakMap();
 function pindahHalus(kisi, ubah) {
-  const anak = [...kisi.children].filter((x) => !x.classList.contains('diseret')), lama = anak.map((x) => x.getBoundingClientRect());
+  const anak = [...kisi.children].filter((x) => x.classList.contains('widget') && !x.classList.contains('diseret')), lama = anak.map((x) => x.getBoundingClientRect());
   ubah();
+  for (const x of anak) luncur.get(x)?.cancel();
   if (tenang()) return;
   anak.forEach((x, i) => {
     const b = x.getBoundingClientRect(), dx = lama[i].left - b.left, dy = lama[i].top - b.top;
-    if (dx || dy) x.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    luncur.set(x, x.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .3, 1)' }));
   });
 }
 
@@ -334,39 +338,61 @@ function mulaiSeret(e) {
   const jari = e.pointerType !== 'mouse', awal = { x: e.clientX, y: e.clientY };
   let s = null, tunggu = 0, bingkai = 0;
 
+  const isi = kisi.closest('.isi');
+  const wadah = () => (isi && getComputedStyle(isi).overflowY === 'auto' ? isi : document.scrollingElement); // di PC yang bergulir isi jendelanya, di HP halamannya
+  const taruhCelah = (i) => (i < s.lain.length ? s.lain[i].before(s.celah) : kisi.append(s.celah));
+
+  // ukurTempat mencoba celah di tiap urutan yang mungkin dan mencatat titik tengahnya, diukur dari pojok kisi.
+  // Selama menggeser, widget lain tidak berganti urutan, jadi cukup diukur sekali. Sesudah itu memilih tempat
+  // tinggal hitungan saja, tanpa menata ulang halaman di tiap gerakan.
+  const ukurTempat = () => {
+    const g = wadah(), gulir = g.scrollTop;
+    s.tempat = Array.from({ length: s.lain.length + 1 }, (_, i) => {
+      taruhCelah(i);
+      const k = kisi.getBoundingClientRect(), c = s.celah.getBoundingClientRect();
+      return { x: c.left + c.width / 2 - k.left, y: c.top + c.height / 2 - k.top };
+    });
+    taruhCelah(s.di);
+    g.scrollTop = gulir; // tinggi kisi sempat berubah-ubah saat dicoba
+    s.lebarKisi = kisi.clientWidth;
+  };
+
   const angkat = (x, y) => {
-    const r = w.getBoundingClientRect(), celah = h('div.celah');
+    const r = w.getBoundingClientRect(), celah = h('div.celah'), semua = [...kisi.children];
     for (const u of UKURAN) if (w.classList.contains(u)) celah.classList.add(u);
     celah.style.minHeight = px(r.height);
-    w.before(celah);
     for (const [k, v] of [['left', r.left], ['top', r.top], ['width', r.width], ['height', r.height]]) w.style.setProperty(k, px(v));
     w.classList.add('diseret');
     akar.classList.add('menyeret');
     getSelection()?.removeAllRanges(); // teks yang ikut terpilih saat mulai menggeser
     if (!jari) try { kisi.setPointerCapture(e.pointerId); } catch { /* penunjuknya sudah lepas */ }
     else navigator.vibrate?.(12);
-    seret = s = { celah, dx: x - r.left, dy: y - r.top, x, y, kunci: 0 };
+    seret = s = { celah, lain: semua.filter((el) => el !== w), di: semua.indexOf(w), dx: x - r.left, dy: y - r.top, lebar: r.width, tinggi: r.height, x, y, kunci: 0 };
+    ukurTempat();
   };
 
-  // cariTempat memindahkan celah ke widget yang sedang ditunjuk, lalu menggulir kalau penunjuk ada di tepi layar.
+  // cariTempat memilih tempat yang paling dekat dengan tengah widget yang sedang dibawa, supaya celahnya selalu
+  // ada di bawah widget itu dan widget lain menyingkir dari sana. Tempat yang sekarang diberi sedikit kelonggaran
+  // supaya celah tidak berpindah bolak-balik di perbatasan. Sesudah itu halaman digulir kalau penunjuk ada di tepi layar.
   const cariTempat = () => {
     bingkai = 0;
     if (!s) return;
-    const kini = performance.now(), terkunci = kini < s.kunci; // terkunci: widget lain masih meluncur, tempatnya dicek lagi sesudahnya
-    const di = !terkunci && document.elementFromPoint(s.x, s.y)?.closest('.widget');
-    if (di && di !== w && di.parentNode === kisi) {
-      // Paruh awal widget yang ditunjuk berarti "sebelumnya", paruh akhir "sesudahnya". Untuk widget selebar meja
-      // yang dilihat atas-bawahnya. Dengan begitu penunjuk yang diam tidak membuat celah berpindah bolak-balik.
-      const r = di.getBoundingClientRect(), sebelum = r.width > kisi.clientWidth * 0.9 ? s.y < r.top + r.height / 2 : s.x < r.left + r.width / 2;
-      const tetangga = (maju) => { const x = maju ? di.nextElementSibling : di.previousElementSibling; return x === w ? (maju ? x.nextElementSibling : x.previousElementSibling) : x; };
-      if (tetangga(!sebelum) !== s.celah) {
-        pindahHalus(kisi, () => (sebelum ? di.before(s.celah) : di.after(s.celah)));
-        s.kunci = kini + 240;
+    const kini = performance.now(), terkunci = kini < s.kunci; // terkunci: widget lain masih meluncur
+    if (!terkunci) {
+      if (kisi.clientWidth !== s.lebarKisi) ukurTempat(); // layar diputar atau jendela diubah ukurannya
+      const k = kisi.getBoundingClientRect(), tx = s.x - s.dx + s.lebar / 2 - k.left, ty = s.y - s.dy + s.tinggi / 2 - k.top;
+      let pilih = s.di, dekat = Infinity;
+      s.tempat.forEach((t, i) => {
+        const d = Math.hypot(t.x - tx, t.y - ty) - (i === s.di ? 16 : 0);
+        if (d < dekat) { dekat = d; pilih = i; }
+      });
+      if (pilih !== s.di) {
+        s.di = pilih;
+        pindahHalus(kisi, () => taruhCelah(pilih));
+        s.kunci = kini + 130;
       }
     }
-    const isi = kisi.closest('.isi'), dalam = isi && getComputedStyle(isi).overflowY === 'auto';
-    const g = dalam ? isi : document.scrollingElement, atas = dalam ? isi.getBoundingClientRect().top : 0, laju = s.y < atas + 70 ? -14 : s.y > innerHeight - 100 ? 14 : 0;
-    const dulu = g.scrollTop;
+    const g = wadah(), atas = g === isi ? isi.getBoundingClientRect().top : 0, laju = s.y < atas + 70 ? -14 : s.y > innerHeight - 100 ? 14 : 0, dulu = g.scrollTop;
     if (laju) g.scrollTop += laju;
     if (terkunci || g.scrollTop !== dulu) bingkai = requestAnimationFrame(cariTempat);
   };

@@ -69,12 +69,12 @@ function susunKerangka() {
       jamBilah),
     pita,
     h('div.jendela', null,
-      // Batang judul jendela: tutup dan kecilkan kembali ke meja, tombol hijau untuk layar penuh.
+      // Batang judul jendela: tutup dan kecilkan kembali ke meja, tombol hijau melebarkan jendela sampai tepi layar.
       h('div.batang-jendela', { ondblclick: (e) => { if (!e.target.closest('button')) gantiPenuh(); } },
         h('div.lampu', null,
           h('button.l-tutup', { type: 'button', 'aria-label': tj('Tutup jendela dan kembali ke meja'), title: tj('Tutup'), onclick: keMeja }),
           h('button.l-kecil', { type: 'button', 'aria-label': tj('Kecilkan jendela ke dok'), title: tj('Kecilkan'), onclick: keMeja }),
-          h('button.l-besar', { type: 'button', 'aria-label': tj('Layar penuh'), title: tj('Layar penuh'), onclick: gantiPenuh })),
+          h('button.l-besar', { type: 'button', 'aria-label': tj('Perbesar jendela'), title: tj('Perbesar jendela'), onclick: gantiPenuh })),
         judulJendela),
       isi),
     h('nav.dok.kaca', { 'aria-label': tj('Menu utama'), id: 'menu-dok' }),

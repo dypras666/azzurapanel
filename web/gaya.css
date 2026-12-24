@@ -187,22 +187,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .di-meja .isi > * { max-width: none; }
 
   .bawah { display: none; }
-  .dok { position: fixed; z-index: 6; inset: auto 0 .625rem 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 1.5rem); display: flex; align-items: flex-end; gap: .1875rem; padding: .375rem .5rem .125rem; border-radius: 22px; transition: translate .2s ease-out; }
-  .dok a { position: relative; display: grid; justify-items: center; padding-bottom: 8px; color: var(--teks); text-decoration: none; border-radius: 12px; }
-  .dok .app { transform-origin: 50% 100%; transition: transform .14s ease-out; }
-  .dok a:hover .app { transform: scale(1.24); }
-  .dok a:hover + a .app, .dok a:has(+ a:hover) .app { transform: scale(1.1); }
+  .dok { position: fixed; z-index: 6; inset: auto 0 .625rem 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 1.5rem); display: flex; align-items: flex-end; padding: .375rem .5rem .125rem; border-radius: 22px; }
+  /* Ikon yang disorot membesar dan tetangganya ikut sedikit, seperti dok di Mac. Kotak tautannya ikut melebar selebar
+     ikon yang membesar, jadi ikon di sebelahnya bergeser menyingkir dan tidak tertimpa. */
+  .dok a { --besar: 1; position: relative; display: grid; justify-items: center; padding: 0 calc(1.5px + 23px * (var(--besar) - 1)) 8px; color: var(--teks); text-decoration: none; border-radius: 12px; transition: padding .14s ease-out; }
+  .dok .app { transform: scale(var(--besar)); transform-origin: 50% 100%; transition: transform .14s ease-out; }
+  .dok a:hover { --besar: 1.3; }
+  .dok a:hover + a, .dok a:has(+ a:hover) { --besar: 1.14; }
   .dok a[aria-current]::after { content: ""; position: absolute; bottom: 1.5px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .75; }
-  .dok .nama { position: absolute; bottom: calc(100% + 18px); left: 50%; translate: -50% 0; padding: .1875rem .625rem; border-radius: 7px; background: var(--kaca-pekat); border: 1px solid var(--kaca-garis); box-shadow: 0 0 0 .5px var(--kaca-tepi), 0 4px 14px rgb(0 0 0 / .2); font-size: .8125rem; font-weight: 550; white-space: nowrap; opacity: 0; pointer-events: none; }
+  .dok .nama { position: absolute; bottom: calc(100% + 24px); left: 50%; translate: -50% 0; padding: .1875rem .625rem; border-radius: 7px; background: var(--kaca-pekat); border: 1px solid var(--kaca-garis); box-shadow: 0 0 0 .5px var(--kaca-tepi), 0 4px 14px rgb(0 0 0 / .2); font-size: .8125rem; font-weight: 550; white-space: nowrap; opacity: 0; pointer-events: none; }
   .dok a:hover .nama, .dok a:focus-visible .nama { opacity: 1; }
   .dok hr { align-self: center; width: 1px; height: 38px; margin: 0 .3125rem 8px; border: 0; background: color-mix(in srgb, var(--teks) 22%, transparent); }
 
-  /* Layar penuh: jendela menutup seluruh layar, dok bersembunyi di tepi bawah dan naik lagi saat disentuh penunjuk. */
-  .penuh:not(.di-meja) .jendela { inset: 0; width: auto; border-radius: 0; }
-  .penuh:not(.di-meja) .bilah { display: none; }
-  .penuh:not(.di-meja) .judul-jendela { inset: 0 5rem 0 5.25rem; place-items: center start; } /* tengahnya dipakai pita kabar */
-  .penuh:not(.di-meja) .dok { translate: 0 calc(100% + 4px); }
-  .penuh:not(.di-meja) .dok:hover, .penuh:not(.di-meja) .dok:focus-within { translate: 0 0; }
+  /* Layar penuh: jendela melebar sampai tepi layar. Bilah menu dan dok tetap terlihat, jadi tetap bisa pindah halaman. */
+  .penuh:not(.di-meja) .jendela { inset: var(--bilah) 0 4.875rem 0; width: auto; border-radius: 0; }
 }
 
 /* ---- bagian halaman ---- */
