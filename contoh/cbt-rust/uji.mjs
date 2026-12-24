@@ -253,7 +253,85 @@ r = await minta('POST', '/api/staf/cadangan', cadangan, admin);
 cek(r.status === 200, 'cadangan dipulihkan', r.data.pesan || r.data.galat);
 r = (await minta('GET', '/api/staf/laporan', null, admin)).data;
 cek(r.peserta.length === 2 && r.semua.tinggi === 91.7 && r.butir[0].benar === 1 && r.butir[5].skor === 50, 'nilai, jawaban, dan skor esai kembali setelah dipulihkan');
-await minta('DELETE', '/api/staf/hasil', null, admin);
+
+// ---- daftar peserta resmi, pindah perangkat, dan paksa kumpul ----
+cek((await minta('PUT', '/api/staf/daftar', { daftar: [] }, guru)).status === 403, 'hanya admin yang boleh mengatur daftar peserta');
+r = await minta('PUT', '/api/staf/daftar', { daftar: [{ nomor: 'D1', nama: 'Resmi Satu', kelas: '9A' }, { nomor: 'D2', nama: 'Resmi Dua', kelas: '9B', sandi: 'abc123' }] }, admin);
+cek(r.status === 200 && /^[0-9A-F]{6}$/.test(r.data.daftar[0].sandi) && r.data.daftar[1].sandi === 'ABC123', 'daftar peserta disimpan dan sandi yang kosong dibuatkan', JSON.stringify(r.data));
+cek((await minta('PUT', '/api/staf/daftar', { daftar: [{ nomor: 'D1', nama: 'a' }, { nomor: 'd1', nama: 'b' }] }, admin)).status === 400, 'nomor kembar di daftar ditolak');
+cek((await minta('GET', '/api/ujian')).data.daftar === true, 'halaman siswa tahu daftar peserta dipakai');
+const hp1 = { id: acak(), nomor: 'D2', nama: 'Nama Palsu', kelas: '9A' };
+cek((await minta('POST', '/api/masuk', hp1)).status === 403 && (await minta('POST', '/api/masuk', { ...hp1, sandi: 'salah' })).status === 403, 'tanpa sandi atau sandi salah ditolak');
+r = await minta('POST', '/api/masuk', { ...hp1, sandi: 'abc123' });
+cek(r.status === 200 && r.data.nama === 'Resmi Dua' && r.data.kelas === '9B', 'nama dan kelas diambil dari daftar, bukan dari ketikan siswa', JSON.stringify(r.data));
+const hp2 = { id: acak(), nomor: 'd2', sandi: 'ABC123' };
+cek((await minta('POST', '/api/masuk', hp2)).status === 200, 'sebelum mengunduh soal boleh pindah perangkat');
+await lewat(hp2, 'unduh', async (tiket) => { const j = await minta('GET', '/api/paket?tiket=' + tiket); await minta('DELETE', '/api/antre/' + tiket); return j; });
+const hp3 = { id: acak(), nomor: 'D2', sandi: 'ABC123' };
+cek((await minta('POST', '/api/masuk', hp3)).status === 409, 'setelah mengunduh, nomor yang sama ditolak di perangkat lain');
+let resmi = (await minta('GET', '/api/staf/pantau', null, awas)).data.peserta.filter((x) => x.nomor.toUpperCase() === 'D2');
+cek(resmi.length === 1, 'satu nomor tetap satu baris peserta', String(resmi.length));
+cek((await minta('POST', `/api/staf/peserta/${resmi[0].no}/lepas`, null, awas)).status === 200 && (await minta('POST', '/api/masuk', hp3)).status === 200, 'setelah dilepas pengawas, perangkat baru bisa masuk');
+r = await minta('POST', '/api/kabar', { peserta: hp3.id, langgar: 0, jawab: 2, jawaban: { 1: 2, 2: [0, 3], 3: 0 } });
+cek(r.data.terkirim === false, 'kabar membawa jawaban sementara');
+resmi = (await minta('GET', '/api/staf/pantau', null, awas)).data.peserta.find((x) => x.no === resmi[0].no);
+cek(resmi.waktu > 200 && resmi.waktu <= 300, 'pantau menghitung sisa waktu peserta', String(resmi.waktu));
+cek((await minta('POST', '/api/staf/kumpul', { habis: true }, awas)).data.pesan === '0 peserta dikumpulkan', 'kumpulkan yang waktunya habis tidak menyentuh yang masih punya waktu');
+cek((await minta('POST', `/api/staf/peserta/${resmi.no}/kumpul`, null, guru)).status === 403, 'guru tanpa izin kunci tidak boleh mengumpulkan');
+cek((await minta('POST', `/api/staf/peserta/${resmi.no}/kumpul`, null, awas)).status === 200, 'pengawas mengumpulkan jawaban peserta');
+cek((await minta('POST', '/api/kabar', { peserta: hp3.id, langgar: 0, jawab: 2 })).data.terkirim === true, 'perangkat siswa diberi tahu jawabannya sudah dikumpulkan');
+r = (await minta('POST', '/api/masuk', hp3)).data;
+cek(r.terkirim && r.benar === 2 && r.jumlah === 6, 'jawaban sementara dinilai saat dikumpulkan', JSON.stringify(r));
+log = (await minta('GET', '/api/staf/log/' + resmi.no, null, awas)).data.log.map((x) => x.ket).join(' | ');
+cek(log.includes('Pindah ke perangkat lain') && log.includes('Perangkat dilepas oleh uji-awas') && log.includes('Jawaban dikumpulkan oleh uji-awas'), 'log mencatat pindah, lepas, dan dikumpulkan', log);
+cek((await minta('PUT', '/api/staf/daftar', { daftar: [] }, admin)).status === 200 && (await minta('GET', '/api/ujian')).data.daftar === false, 'daftar peserta dikosongkan');
+
+// ---- jadwal, KKM, dan setelan lain ----
+const dasar = { batas: 3, kelas: ['9A', '9B'] };
+const tamu = () => ({ id: acak(), nama: 'Tamu', nomor: '77', kelas: '9A' });
+await minta('PUT', '/api/staf/setelan', { ...dasar, buka: '2999-01-01T07:00' }, admin);
+r = await minta('POST', '/api/masuk', tamu());
+cek(r.status === 403 && r.data.galat.includes('belum dibuka'), 'sebelum jam buka siswa ditolak', r.data.galat);
+await minta('PUT', '/api/staf/setelan', { ...dasar, tutup: '2000-01-01T07:00' }, admin);
+cek((await minta('POST', '/api/masuk', tamu())).status === 403 && (await minta('POST', '/api/masuk', { ...hp3, nama: 'Resmi Dua', kelas: '9B' })).status === 200, 'setelah jam tutup hanya yang sudah mengunduh soal yang bisa masuk');
+await minta('PUT', '/api/staf/setelan', { ...dasar, kkm: 50, acak: true, penuh: true, buka: 'ngawur' }, admin);
+r = (await minta('GET', '/api/ujian')).data;
+cek(r.acak === true && r.penuh === true && r.buka === '' && r.tutup === '', 'setelan acak pilihan dan layar penuh sampai ke halaman siswa', JSON.stringify(r));
+r = (await minta('GET', '/api/staf/laporan', null, guru)).data;
+cek(r.kkm === 50 && r.semua.tuntas === 1 && r.semua.selesai === 3, 'laporan menghitung yang tuntas menurut KKM', JSON.stringify(r.semua));
+await minta('PUT', '/api/staf/setelan', dasar, admin);
+
+// ---- buka tutup ujian per kelas dan massal ----
+const murid = { id: acak(), nama: 'Murid Pintu', nomor: '88', kelas: '9A' };
+await minta('POST', '/api/masuk', murid);
+await lewat(murid, 'unduh', async (tiket) => { const j = await minta('GET', '/api/paket?tiket=' + tiket); await minta('DELETE', '/api/antre/' + tiket); return j; });
+const pintu = (kelas, tutup, token = awas) => minta('POST', '/api/staf/pintu', { kelas, tutup }, token);
+cek((await pintu('9A', true, guru)).status === 403, 'guru tanpa izin kunci tidak boleh menutup ujian');
+r = await pintu('9A', true);
+cek(r.status === 200 && JSON.stringify(r.data.tertutup) === '["9A"]', 'pengawas menutup ujian satu kelas', JSON.stringify(r.data));
+cek((await minta('POST', '/api/masuk', tamu())).status === 403 && (await minta('POST', '/api/masuk', { ...tamu(), kelas: '9B' })).status === 200, 'kelas yang ditutup tidak bisa masuk, kelas lain tetap bisa');
+r = (await minta('POST', '/api/kabar', { peserta: murid.id, langgar: 0, jawab: 1 })).data;
+cek(r.kunci === true && r.ditutup === true, 'siswa yang sedang mengerjakan di kelas itu tertahan');
+cek((await pintu('*', true, admin)).status === 200 && (await minta('POST', '/api/masuk', { ...tamu(), kelas: '9B' })).status === 403, 'admin menutup semua kelas sekaligus');
+r = await pintu('9B', false);
+cek(r.data.tertutup.includes('9A') && !r.data.tertutup.includes('9B') && !r.data.tertutup.includes('*'), 'membuka satu kelas membiarkan kelas lain tetap tertutup', JSON.stringify(r.data.tertutup));
+cek((await minta('GET', '/api/staf/pantau', null, awas)).data.tertutup.includes('9A'), 'pantau memberi tahu kelas mana yang ditutup');
+r = await pintu('*', false);
+cek(r.data.tertutup.length === 0 && (await minta('POST', '/api/kabar', { peserta: murid.id, langgar: 0, jawab: 1 })).data.kunci === false, 'buka semua melepas siswa yang tertahan');
+
+// ---- arsip dan jejak staf ----
+r = await minta('DELETE', '/api/staf/hasil', null, admin);
+cek(r.data.pesan.includes('arsip'), 'hasil yang dihapus disimpan dulu ke arsip', r.data.pesan);
+const arsip = (await minta('GET', '/api/staf/arsip', null, guru)).data.arsip;
+cek(arsip.length >= 1 && arsip[0].nama.endsWith('uji-campur.json'), 'arsip ujian terdaftar', JSON.stringify(arsip[0]));
+r = (await minta('GET', '/api/staf/arsip/' + arsip[0].nama, null, guru)).data;
+cek(r.laporan.peserta.length >= 3 && r.laporan.butir.length === 6 && r.baris.length > 3 && r.cadangan === 'cbt', 'arsip memuat laporan dan bisa dipulihkan sebagai cadangan');
+cek((await minta('GET', '/api/staf/arsip', null, wali)).status === 403 && [400, 403, 404].includes((await minta('GET', '/api/staf/arsip/..%2Fstaf.json', null, admin)).status) && (await minta('GET', '/api/staf/arsip/Staf.json', null, admin)).status === 404, 'arsip tertutup untuk wali kelas dan nama berkas aneh');
+cek((await minta('DELETE', '/api/staf/arsip/' + arsip[0].nama, null, guru)).status === 403 && (await minta('DELETE', '/api/staf/arsip/' + arsip[0].nama, null, admin)).status === 200, 'hanya admin yang boleh menghapus arsip');
+r = await minta('GET', '/api/staf/jejak', null, admin);
+const jejak = r.data.jejak.map((x) => `${x.nama} ${x.apa}`).join(' | ');
+cek(jejak.includes('uji-guru menerbitkan ujian') && jejak.includes('uji-awas mengumpulkan jawaban peserta') && jejak.includes('admin mengubah setelan'), 'jejak staf mencatat siapa berbuat apa', jejak.slice(-300));
+cek((await minta('GET', '/api/staf/jejak', null, guru)).status === 403, 'jejak staf hanya untuk admin');
 
 // ---- beres-beres ----
 for (const x of (await minta('GET', '/api/staf/bank', null, admin)).data.soal) if (x.mapel === 'Uji Campur') await minta('DELETE', '/api/staf/bank/' + x.id, null, admin);

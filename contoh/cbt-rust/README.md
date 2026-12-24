@@ -6,7 +6,7 @@ Program jadi tidak dibangun di STB. Bangun di PC, lalu unggah arsipnya ke panel.
 
 ## Isinya
 
-- **Halaman siswa** (`/`): masuk dengan nama, nomor, dan kelas, lalu mengerjakan tanpa jaringan.
+- **Halaman siswa** (`/`): masuk dengan nama, nomor, dan kelas (atau nomor dan sandi kalau daftar peserta dipakai), lalu mengerjakan tanpa jaringan.
 - **Ruang staf** (`/admin`) dengan empat peran:
 
 | Peran | Boleh |
@@ -23,6 +23,12 @@ Program jadi tidak dibangun di STB. Bangun di PC, lalu unggah arsipnya ke panel.
 - **Peran buatan sendiri**: selain empat peran bawaan, admin bisa menambah peran di menu Peran dan izin dan mencentang izinnya: melihat nilai dan laporan, mengunci dan membuka kunci, bank soal dan terbit ujian, hanya kelasnya sendiri, dan mengelola semuanya.
 - **Laporan**: rekap per kelas, sebaran nilai, analisis tiap butir soal, dan daftar nilai. Semuanya bisa diunduh sebagai CSV atau dicetak. Admin bisa mengunduh cadangan seluruh hasil (JSON) dan memulihkannya lagi.
 - **Impor soal dari dokumen**: bank soal menerima dokumen Word (.docx), teks (.txt), atau JSON. Template Word-nya diunduh dari tombol Unduh template. Dokumen dibaca di browser, jadi server tidak butuh pustaka tambahan. Gambar di dalam dokumen tidak ikut terimpor.
+- **Daftar peserta resmi**: admin mengimpor daftar siswa dari CSV (ada templatenya). Begitu daftar terisi, siswa masuk dengan nomor dan sandi dari daftar, namanya diambil dari daftar, dan satu nomor hanya bisa dipakai di satu perangkat sampai pengawas melepasnya.
+- **Buka tutup ujian**: pengawas dan admin bisa menutup atau membuka ujian per kelas atau semua kelas sekaligus. Kelas yang ditutup tidak bisa masuk, dan yang sedang mengerjakan tertahan sampai dibuka lagi. Admin juga bisa memasang jam buka dan jam tutup.
+- **Kumpulkan jawaban**: perangkat siswa mengabarkan jawabannya tiap 30 detik, jadi pengawas bisa mengumpulkan jawaban satu siswa, semua yang waktunya habis, atau semuanya. Kalau HP siswa mati di tengah ujian, jawaban terakhirnya masih ada di server.
+- **Arsip**: hasil ujian lama disimpan otomatis ke arsip sebelum dihapus atau diganti ujian baru, dan laporannya tetap bisa dibuka.
+- **Setelan lain**: nilai tuntas (KKM), acak urutan pilihan jawaban per siswa, layar penuh, dan jejak staf (siapa mengubah apa).
+- **Antrean**: unduh soal dan kirim jawaban dilayani 16 perangkat sekaligus, yang lain menunggu giliran dan melihat nomor antreannya. STB tetap ringan walau ratusan siswa menekan tombol bersamaan.
 - **Gambar soal** dimampatkan di browser sebelum dikirim: sisi terpanjang paling besar 1000 piksel, disimpan sebagai WebP, paling besar sekitar 150 KB.
 - **Pelanggaran dan kunci**: setiap kali siswa meninggalkan halaman ujian (pindah tab, membuka aplikasi lain), itu dicatat. Setelah mencapai batas (bawaan 3), ujiannya terkunci sampai pengawas membukanya. Waktu ujian tetap berjalan.
 - Semua isian di ruang staf menyimpan sendiri. Yang belum lengkap menjadi draf di perangkat itu.
@@ -62,7 +68,7 @@ Kunci dihitung dari 0. Pada `bs`, 0 berarti benar dan 1 berarti salah. Pada `jod
 
 ## Data
 
-Semuanya berkas di folder aplikasi: `data.jsonl` (peserta dan jawabannya), `soal.json` (ujian yang sedang dipakai), `bank.json`, `staf.json` (sandi disimpan sebagai turunan PBKDF2, bukan sandinya), `peran.json` (peran buatan admin), dan `setelan.json`.
+Semuanya berkas di folder aplikasi: `data.jsonl` (peserta dan jawabannya), `soal.json` (ujian yang sedang dipakai), `bank.json`, `staf.json` (sandi disimpan sebagai turunan PBKDF2, bukan sandinya), `peran.json` (peran buatan admin), `peserta.json` (daftar peserta dan sandinya), `setelan.json`, `staf.jsonl` (jejak staf), dan folder `arsip/`.
 
 ## Menguji
 
@@ -72,7 +78,21 @@ Semuanya berkas di folder aplikasi: `data.jsonl` (peserta dan jawabannya), `soal
 SANDI_GURU=... N=50 node uji.mjs http://127.0.0.1:3000
 ```
 
+`beban.mjs` menguji beban: N siswa masuk bersamaan, mengunduh soal, mengabari, lalu mengirim jawaban.
+
+```sh
+SANDI_GURU=... node beban.mjs http://127.0.0.1:3000 100 500 1000
+```
+
+HASIL_UJI
+
 ## Batasnya
+
+- Hanya satu ujian yang aktif pada satu waktu. Untuk beberapa ujian sekaligus, pasang beberapa aplikasi di port berbeda.
+- Semua soal berbobot sama, dan pilihan ganda kompleks serta menjodohkan dinilai benar semua atau tidak dihitung.
+- Sandi peserta disimpan apa adanya di `peserta.json` supaya bisa dicetak di kartu peserta. Sandi staf tetap disimpan sebagai turunannya.
+- Jawaban sementara yang dikabarkan perangkat siswa hanya ada di ingatan. Kalau aplikasi dimulai ulang di tengah ujian, siswa tetap bisa mengirim dari perangkatnya, tetapi pengawas baru bisa mengumpulkan setelah kabar berikutnya masuk.
+- Sesi masuk staf hilang kalau aplikasi dimulai ulang; staf tinggal masuk lagi.
 
 - Pelanggaran dideteksi dari browser. Itu menahan siswa yang iseng, bukan yang berniat membongkar perangkatnya.
 - Kunci dibuka lewat jaringan. Perangkat yang terkunci saat WiFi mati baru terbuka setelah tersambung lagi.

@@ -23,7 +23,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const BATAS_GILIRAN: u64 = 20_000;
 const BATAS_DIAM: u64 = 30_000;
-const MAKS_ANTRE: usize = 500;
+const MAKS_ANTRE: usize = 4000;
+// Berapa perangkat yang mendapat giliran unduh atau kirim pada saat yang sama. Yang lain menunggu di antrean.
+const JALUR: usize = 16;
 const MAKS_SOAL: usize = 8 << 20;
 const PEKERJA: usize = 4;
 const BATAS_SESI: u64 = 12 * 3600 * 1000;
@@ -82,6 +84,9 @@ struct Peserta {
     terlihat: u64,              // kabar terakhir dari perangkatnya, hanya di ingatan
     jawab: i64,                 // jumlah soal yang sudah dijawab menurut kabar terakhir
     bekerja: bool,              // sudah mulai mengerjakan
+    mulai_ms: u64,              // kapan mulai mengerjakan, untuk menghitung waktu habis
+    draf: Value,                // jawaban terakhir yang dikabarkan perangkatnya, hanya di ingatan
+    lepas: bool,                // pengawas mengizinkan nomor ini pindah ke perangkat lain
     esai: Vec<(usize, String)>, // jawaban esai: nomor soal dan isinya
     skor: HashMap<usize, i64>,  // nilai esai dari guru, 0 sampai 100 per soal
     masuk: String,
@@ -114,9 +119,12 @@ struct Negara {
     ujian: Ujian,
     peserta: HashMap<String, Peserta>,
     urut: u64,
-    akun: Vec<Value>,  // nama, tampil, peran, kelas, garam, sandi (turunan)
-    peran: Vec<Value>, // peran buatan admin: id, nama, izin
-    bank: Vec<Value>,  // id, mapel, tanya, gambar, pilihan, kunci, pemilik, ubah
+    akun: Vec<Value>,      // nama, tampil, peran, kelas, garam, sandi (turunan)
+    peran: Vec<Value>,     // peran buatan admin: id, nama, izin
+    daftar: Vec<Value>, // daftar peserta resmi: nomor, nama, kelas, sandi. Kosong berarti siswa mengisi sendiri
+    lain: Value,        // setelan lain: buka, tutup, kkm, acak, penuh
+    tertutup: Vec<String>, // kelas yang ujiannya sedang ditutup pengawas; "*" berarti semua kelas
+    bank: Vec<Value>,   // id, mapel, tanya, gambar, pilihan, kunci, pemilik, ubah
     bank_urut: u64,
     batas: i64, // pelanggaran sebelum ujian terkunci, 0 berarti tidak pernah dikunci
     kelas: Vec<String>, // daftar kelas untuk pilihan di halaman siswa, boleh kosong
@@ -480,7 +488,7 @@ impl Negara {
         self.antre.retain(|t| {
             kini - t.sentuh <= BATAS_DIAM && (t.giliran == 0 || kini - t.giliran <= BATAS_GILIRAN)
         });
-        if let Some(t) = self.antre.first_mut() {
+        for t in self.antre.iter_mut().take(JALUR) {
             if t.giliran == 0 {
                 t.giliran = kini;
             }
@@ -493,11 +501,13 @@ impl Negara {
     }
 
     fn keadaan_tiket(&self, id: &str) -> Value {
-        let posisi = self.antre.iter().position(|t| t.id == id).unwrap_or(0);
+        // Posisi 0 berarti sudah giliran. Selebihnya: berapa perangkat lagi sebelum mendapat jalur.
+        let letak = self.antre.iter().position(|t| t.id == id).unwrap_or(0);
+        let posisi = (letak + 1).saturating_sub(JALUR);
         let tunggu = if posisi == 0 {
             0
         } else {
-            (300 + (posisi - 1) * 400).min(8000)
+            (250 + (posisi - 1) * 30).min(8000)
         };
         json!({ "tiket": id, "posisi": posisi, "antre": self.antre.len(), "tunggu": tunggu })
     }
@@ -506,10 +516,11 @@ impl Negara {
     fn giliran(&mut self, id: &str, kirim: bool) -> Option<String> {
         let k = kini();
         self.rapikan(k);
-        let t = self.antre.first_mut()?;
-        if t.id != id || t.kirim != kirim {
-            return None;
-        }
+        let t = self
+            .antre
+            .iter_mut()
+            .take(JALUR)
+            .find(|t| t.id == id && t.kirim == kirim)?;
         t.sentuh = k;
         Some(t.peserta.clone())
     }
@@ -547,7 +558,17 @@ fn putar_ulang(peserta: &mut HashMap<String, Peserta>, urut: &mut u64) {
             }
             Some("mulai") => {
                 if let Some(p) = peserta.get_mut(&id) {
-                    p.bekerja = true
+                    (p.bekerja, p.mulai_ms) = (true, v["ms"].as_u64().unwrap_or(0));
+                }
+            }
+            Some("pindah") => {
+                if let Some(p) = peserta.remove(&id) {
+                    peserta.insert(teks(&v, "ke", 64), p);
+                }
+            }
+            Some("lepas") => {
+                if let Some(p) = peserta.get_mut(&id) {
+                    p.lepas = true
                 }
             }
             Some("skor") => {
@@ -633,6 +654,101 @@ fn belum(p: &Peserta) -> usize {
         .count()
 }
 // hasil_siswa adalah yang dilihat siswa setelah mengirim. Selama masih ada esai yang belum dikoreksi, nilainya ditahan.
+// periksa_jawaban menilai jawaban satu peserta: jumlah benar, jawaban yang sudah dirapikan, dan tulisan esainya.
+fn periksa_jawaban(
+    soal: &[Kunci],
+    jawaban: &Value,
+) -> (i64, Map<String, Value>, Vec<(usize, String)>) {
+    let (mut benar, mut bersih, mut esai) = (0i64, Map::new(), Vec::new());
+    for (i, kunci) in soal.iter().enumerate() {
+        let no = (i + 1).to_string();
+        let j = &jawaban[&no];
+        let sah = |x: &i64, batas: usize| *x >= 0 && (*x as usize) < batas;
+        match kunci {
+            Kunci::Satu(pilihan, k) => {
+                if let Some(x) = j.as_i64().filter(|x| sah(x, *pilihan)) {
+                    benar += (x == *k) as i64;
+                    bersih.insert(no, json!(x));
+                }
+            }
+            Kunci::Banyak(pilihan, k) => {
+                let mut x: Vec<i64> = j
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_i64)
+                    .filter(|x| sah(x, *pilihan))
+                    .collect();
+                x.sort();
+                x.dedup();
+                if !x.is_empty() {
+                    benar += (x == *k) as i64;
+                    bersih.insert(no, json!(x));
+                }
+            }
+            Kunci::Jodoh(kanan, k) => {
+                let x: Vec<i64> = (0..k.len())
+                    .map(|u| {
+                        j.get(u)
+                            .and_then(Value::as_i64)
+                            .filter(|x| sah(x, *kanan))
+                            .unwrap_or(-1)
+                    })
+                    .collect();
+                if x.iter().any(|x| *x >= 0) {
+                    benar += (x == *k) as i64;
+                    bersih.insert(no, json!(x));
+                }
+            }
+            Kunci::Isian(k) => {
+                let x: String = j.as_str().unwrap_or("").trim().chars().take(200).collect();
+                if !x.is_empty() {
+                    benar += k.contains(&ratakan(&x)) as i64;
+                    bersih.insert(no, json!(x));
+                }
+            }
+            Kunci::Esai => {
+                let x: String = j.as_str().unwrap_or("").trim().chars().take(5000).collect();
+                if !x.is_empty() {
+                    esai.push((i + 1, x));
+                }
+            }
+        }
+    }
+    (benar, bersih, esai)
+}
+
+// kumpulkan mencatat jawaban sebagai kiriman akhir peserta. Dipakai saat siswa mengirim sendiri, dan saat
+// pengawas mengumpulkan jawaban terakhir yang dikabarkan perangkat siswa (oleh berisi nama stafnya).
+fn kumpulkan(
+    n: &mut Negara,
+    id: &str,
+    jawaban: &Value,
+    mulai: Option<i64>,
+    selesai: Option<i64>,
+    oleh: Option<&str>,
+) -> Value {
+    let (benar, bersih, esai) = periksa_jawaban(&n.ujian.soal, jawaban);
+    let (w, jumlah) = (waktu_lokal(), n.ujian.soal.len() as i64);
+    let Some(p) = n.peserta.get_mut(id) else {
+        return Value::Null;
+    };
+    (p.kirim, p.mulai, p.selesai, p.benar, p.jumlah) =
+        (Some(w.clone()), mulai, selesai, Some(benar), Some(jumlah));
+    p.esai = esai;
+    p.skor.clear();
+    p.draf = Value::Null;
+    let tulisan: Map<String, Value> = p
+        .esai
+        .iter()
+        .map(|(no, x)| (no.to_string(), json!(x)))
+        .collect();
+    let baris = json!({ "t": "kirim", "id": id, "w": w, "mulai": p.mulai, "selesai": p.selesai, "jawaban": bersih, "esai": tulisan, "benar": benar, "jumlah": jumlah, "oleh": oleh });
+    let jawab = hasil_siswa(p);
+    n.catat(baris, true);
+    jawab
+}
+
 fn hasil_siswa(p: &Peserta) -> Value {
     let tunggu = belum(p);
     json!({ "terkirim": p.kirim.is_some(), "benar": p.benar, "jumlah": p.jumlah, "esai": tunggu,
@@ -658,27 +774,92 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
     let n = &mut *n;
     match (cara, jalur) {
         ("GET", "/api/ujian") => js(
-            json!({ "judul": n.ujian.judul, "menit": n.ujian.menit, "soal": n.ujian.soal.len(), "versi": n.ujian.versi, "ukuran": n.ujian.paket.len(), "kode": !n.kode.is_empty(), "kelas": n.kelas, "batas": n.batas }),
+            json!({ "judul": n.ujian.judul, "menit": n.ujian.menit, "soal": n.ujian.soal.len(), "versi": n.ujian.versi, "ukuran": n.ujian.paket.len(), "kode": !n.kode.is_empty(), "kelas": n.kelas, "batas": n.batas,
+                "daftar": !n.daftar.is_empty(), "buka": n.lain["buka"], "tutup": n.lain["tutup"], "acak": n.lain["acak"], "penuh": n.lain["penuh"] }),
             200,
         ),
         ("POST", "/api/masuk") => {
             let b = urai(badan);
-            let (id, nama, nomor, kelas) = (
+            let (id, mut nama, nomor, mut kelas) = (
                 teks(&b, "id", 64),
                 teks(&b, "nama", 60),
                 teks(&b, "nomor", 20),
                 teks(&b, "kelas", 30),
             );
-            if !hex(&id, 32) || nama.is_empty() || nomor.is_empty() {
+            let resmi = !n.daftar.is_empty();
+            if !hex(&id, 32) || nomor.is_empty() || (nama.is_empty() && !resmi) {
                 return galat(400, "nama dan nomor peserta wajib diisi");
             }
             if !n.kode.is_empty() && !sama(&teks(&b, "kode", 64), &n.kode) {
                 return galat(403, "kode ujian salah");
             }
-            if !n.kelas.is_empty() && !n.kelas.contains(&kelas) {
+            let w = waktu_lokal();
+            // Jadwal: sebelum jam buka tidak ada yang bisa masuk; setelah jam tutup hanya yang sudah mengunduh soal.
+            let jam = |kunci: &str| n.lain[kunci].as_str().unwrap_or("").replace('T', " ");
+            let (buka, tutup) = (jam("buka"), jam("tutup"));
+            if !buka.is_empty() && w < buka {
+                return galat(403, &format!("ujian belum dibuka, mulai {buka}"));
+            }
+            if !tutup.is_empty()
+                && w > tutup
+                && !n.peserta.get(&id).is_some_and(|p| p.unduh.is_some())
+            {
+                return galat(403, "ujian sudah ditutup");
+            }
+            if resmi {
+                // Daftar peserta resmi: nomor dan sandi harus cocok, nama dan kelas diambil dari daftar.
+                let k = kini();
+                let kunci_gagal = format!("siswa:{}", nomor.to_lowercase());
+                if n.gagal
+                    .get(&kunci_gagal)
+                    .is_some_and(|g| g.0 >= 5 && k < g.1)
+                {
+                    return galat(429, "terlalu banyak percobaan, tunggu satu menit");
+                }
+                let d = n.daftar.iter().find(|d| {
+                    d["nomor"]
+                        .as_str()
+                        .is_some_and(|x| x.eq_ignore_ascii_case(&nomor))
+                });
+                let Some(d) = d.filter(|d| {
+                    sama(
+                        &teks(&b, "sandi", 40).to_uppercase(),
+                        d["sandi"].as_str().unwrap_or(""),
+                    )
+                }) else {
+                    let g = n.gagal.entry(kunci_gagal).or_insert((0, 0));
+                    *g = (g.0 + 1, k + 60_000);
+                    return galat(403, "nomor peserta atau sandi salah");
+                };
+                (nama, kelas) = (teks(d, "nama", 60), teks(d, "kelas", 30));
+                n.gagal.remove(&kunci_gagal);
+                // Satu nomor satu perangkat. Pindah perangkat boleh kalau belum mengunduh soal atau sudah dilepas pengawas.
+                let lama = n
+                    .peserta
+                    .iter()
+                    .find(|(i, p)| **i != id && p.nomor.eq_ignore_ascii_case(&nomor))
+                    .map(|(i, p)| (i.clone(), p.lepas || p.unduh.is_none()));
+                if let Some((lama, boleh)) = lama {
+                    if !boleh {
+                        return galat(409, "nomor ini sedang dipakai di perangkat lain. Minta pengawas melepasnya dulu");
+                    }
+                    if let Some(mut p) = n.peserta.remove(&lama) {
+                        p.lepas = false;
+                        n.peserta.insert(id.clone(), p);
+                        n.catat(json!({ "t": "pindah", "id": lama, "ke": id, "w": w }), true);
+                    }
+                }
+            } else if !n.kelas.is_empty() && !n.kelas.contains(&kelas) {
                 return galat(400, "pilih kelasmu dari daftar");
             }
-            let w = waktu_lokal();
+            if tertutup(&n.tertutup, &kelas)
+                && !n.peserta.get(&id).is_some_and(|p| p.unduh.is_some())
+            {
+                return galat(
+                    403,
+                    "ujian untuk kelasmu sedang ditutup. Tunggu dibuka pengawas",
+                );
+            }
             let urut = &mut n.urut;
             let p = n.peserta.entry(id.clone()).or_insert_with(|| {
                 *urut += 1;
@@ -700,6 +881,7 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
             j["batas"] = json!(n.batas);
             j["kunci"] = json!(p.kunci);
             j["dasar"] = json!(p.dasar);
+            (j["nama"], j["kelas"]) = (json!(p.nama), json!(p.kelas));
             js(j, 200)
         }
         // Kabar dari perangkat siswa selama mengerjakan: jumlah pelanggaran dan soal terjawab. Jawabannya memberi
@@ -718,8 +900,11 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
             // Dua kejadian untuk log: pertama kali mengerjakan, dan tersambung lagi setelah lama tanpa jaringan.
             let mut log = Vec::new();
             if !p.bekerja {
-                p.bekerja = true;
-                log.push(json!({ "t": "mulai", "id": id, "w": waktu_lokal() }));
+                (p.bekerja, p.mulai_ms) = (true, kini());
+                log.push(json!({ "t": "mulai", "id": id, "ms": p.mulai_ms, "w": waktu_lokal() }));
+            }
+            if b["jawaban"].is_object() && p.kirim.is_none() {
+                p.draf = b["jawaban"].clone(); // dipakai kalau pengawas harus mengumpulkan jawabannya
             }
             let putus = b["putus"].as_i64().unwrap_or(0).clamp(0, 86_400);
             if putus >= 45 {
@@ -737,7 +922,9 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
                     json!({ "t": "langgar", "id": id, "jumlah": jumlah, "jenis": p.sebab, "kunci": p.kunci, "w": waktu_lokal() }),
                 );
             }
-            let jawab = json!({ "kunci": p.kunci, "dasar": p.dasar, "batas": batas });
+            // Kelas yang ditutup pengawas: yang sedang mengerjakan ikut tertahan sampai dibuka lagi.
+            let ditutup = p.kirim.is_none() && tertutup(&n.tertutup, &p.kelas);
+            let jawab = json!({ "kunci": p.kunci || ditutup, "ditutup": ditutup, "dasar": p.dasar, "batas": batas, "terkirim": p.kirim.is_some() });
             for x in log {
                 n.catat(x, false);
             }
@@ -750,8 +937,14 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
             let b = urai(badan);
             let kirim = b["jenis"] == "kirim";
             let id = teks(&b, "peserta", 64);
-            if !n.peserta.contains_key(&id) {
+            let Some(p) = n.peserta.get(&id) else {
                 return galat(401, "masuk dulu");
+            };
+            if !kirim && tertutup(&n.tertutup, &p.kelas) {
+                return galat(
+                    403,
+                    "ujian untuk kelasmu sedang ditutup. Tunggu dibuka pengawas",
+                );
             }
             let k = kini();
             n.rapikan(k);
@@ -821,87 +1014,19 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
                 n.lepas(&tiket);
                 return galat(409, "soal di server sudah diganti, hubungi guru");
             }
-            let (mut benar, mut bersih, mut esai) = (0i64, Map::new(), Vec::new());
-            for (i, kunci) in n.ujian.soal.iter().enumerate() {
-                let no = (i + 1).to_string();
-                let j = &b["jawaban"][&no];
-                let sah = |x: &i64, batas: usize| *x >= 0 && (*x as usize) < batas;
-                match kunci {
-                    Kunci::Satu(pilihan, k) => {
-                        if let Some(x) = j.as_i64().filter(|x| sah(x, *pilihan)) {
-                            benar += (x == *k) as i64;
-                            bersih.insert(no, json!(x));
-                        }
-                    }
-                    Kunci::Banyak(pilihan, k) => {
-                        let mut x: Vec<i64> = j
-                            .as_array()
-                            .into_iter()
-                            .flatten()
-                            .filter_map(Value::as_i64)
-                            .filter(|x| sah(x, *pilihan))
-                            .collect();
-                        x.sort();
-                        x.dedup();
-                        if !x.is_empty() {
-                            benar += (x == *k) as i64;
-                            bersih.insert(no, json!(x));
-                        }
-                    }
-                    Kunci::Jodoh(kanan, k) => {
-                        let x: Vec<i64> = (0..k.len())
-                            .map(|u| {
-                                j.get(u)
-                                    .and_then(Value::as_i64)
-                                    .filter(|x| sah(x, *kanan))
-                                    .unwrap_or(-1)
-                            })
-                            .collect();
-                        if x.iter().any(|x| *x >= 0) {
-                            benar += (x == *k) as i64;
-                            bersih.insert(no, json!(x));
-                        }
-                    }
-                    Kunci::Isian(k) => {
-                        let x: String = j.as_str().unwrap_or("").trim().chars().take(200).collect();
-                        if !x.is_empty() {
-                            benar += k.contains(&ratakan(&x)) as i64;
-                            bersih.insert(no, json!(x));
-                        }
-                    }
-                    Kunci::Esai => {
-                        let x: String =
-                            j.as_str().unwrap_or("").trim().chars().take(5000).collect();
-                        if !x.is_empty() {
-                            esai.push((i + 1, x));
-                        }
-                    }
-                }
-            }
             let angka = |x: &Value| {
                 x.as_f64()
                     .filter(|f| f.is_finite())
                     .map(|f| f.trunc() as i64)
             };
-            let (w, jumlah) = (waktu_lokal(), n.ujian.soal.len() as i64);
-            let p = n.peserta.get_mut(&id).unwrap();
-            (p.kirim, p.mulai, p.selesai, p.benar, p.jumlah) = (
-                Some(w.clone()),
+            let jawab = kumpulkan(
+                n,
+                &id,
+                &b["jawaban"],
                 angka(&b["mulai"]),
                 angka(&b["selesai"]),
-                Some(benar),
-                Some(jumlah),
+                None,
             );
-            p.esai = esai;
-            p.skor.clear();
-            let tulisan: Map<String, Value> = p
-                .esai
-                .iter()
-                .map(|(no, x)| (no.to_string(), json!(x)))
-                .collect();
-            let baris = json!({ "t": "kirim", "id": id, "w": w, "mulai": p.mulai, "selesai": p.selesai, "jawaban": bersih, "esai": tulisan, "benar": benar, "jumlah": jumlah });
-            let jawab = hasil_siswa(p);
-            n.catat(baris, true);
             n.lepas(&tiket);
             js(jawab, 200)
         }
@@ -921,7 +1046,29 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
             t.sentuh = k;
             js(n.keadaan_tiket(id), 200)
         }
-        _ if jalur.starts_with("/api/staf/") => staf(n, cara, jalur, izin, badan),
+        _ if jalur.starts_with("/api/staf/") => {
+            let siapa = n
+                .sesi
+                .get(izin.strip_prefix("Bearer ").unwrap_or(""))
+                .map(|s| s.nama.clone());
+            let j = staf(n, cara, jalur, izin, badan);
+            let bagian: Vec<&str> = jalur["/api/staf/".len()..].split('/').collect();
+            if let (true, Some(siapa), Some(apa)) = (
+                cara != "GET" && j.status == 200,
+                siapa,
+                kalimat_jejak(cara, &bagian),
+            ) {
+                let baris = json!({ "w": waktu_lokal(), "nama": siapa, "apa": apa }).to_string();
+                if let Ok(mut f) = fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open("staf.jsonl")
+                {
+                    let _ = writeln!(f, "{baris}");
+                }
+            }
+            j
+        }
         _ => galat(404, "alamat tidak ada"),
     }
 }
@@ -1133,7 +1280,9 @@ fn padatkan(n: &mut Negara) -> Result<(u64, u64), String> {
             baris.push(json!({ "t": "unduh", "id": id, "w": w }).to_string());
         }
         if p.bekerja {
-            baris.push(json!({ "t": "mulai", "id": id, "w": p.unduh }).to_string());
+            baris.push(
+                json!({ "t": "mulai", "id": id, "ms": p.mulai_ms, "w": p.unduh }).to_string(),
+            );
         }
         if p.langgar > 0 {
             baris.push(json!({ "t": "langgar", "id": id, "jumlah": p.langgar, "jenis": p.sebab, "kunci": false, "w": "" }).to_string());
@@ -1184,6 +1333,9 @@ fn kalimat_log(v: &Value, nilai: bool) -> Option<String> {
             };
             format!("Tersambung lagi setelah {lama} tanpa jaringan")
         }
+        "kirim" if v["oleh"].is_string() => format!("Jawaban dikumpulkan oleh {oleh}"),
+        "pindah" => "Pindah ke perangkat lain".to_string(),
+        "lepas" => format!("Perangkat dilepas oleh {oleh}"),
         "kirim" if nilai => format!(
             "Mengirim jawaban, benar {} dari {}",
             v["benar"], v["jumlah"]
@@ -1251,6 +1403,7 @@ fn laporan(n: &Negara, kelas: Option<&str>) -> Value {
             None => per.push((p.kelas.clone(), vec![p])),
         }
     }
+    let kkm = n.lain["kkm"].as_f64().unwrap_or(0.0);
     let ringkas = |nama: &str, d: &[&Peserta]| {
         let x: Vec<f64> = d
             .iter()
@@ -1259,10 +1412,12 @@ fn laporan(n: &Negara, kelas: Option<&str>) -> Value {
             .collect();
         let rata = (!x.is_empty()).then(|| satu(x.iter().sum::<f64>() / x.len() as f64));
         json!({ "kelas": nama, "masuk": d.len(), "selesai": d.iter().filter(|p| p.kirim.is_some()).count(), "rata": rata,
+            "tuntas": x.iter().filter(|v| **v >= kkm).count(),
             "tinggi": x.iter().cloned().reduce(f64::max), "rendah": x.iter().cloned().reduce(f64::min),
             "langgar": d.iter().map(|p| p.langgar).sum::<i64>(), "terkunci": d.iter().filter(|p| p.kunci).count() })
     };
     let mut sebaran = [0u32; 10];
+    let kkm_angka = n.lain["kkm"].as_i64().unwrap_or(0);
     for x in semua
         .iter()
         .filter(|p| p.kirim.is_some())
@@ -1306,8 +1461,90 @@ fn laporan(n: &Negara, kelas: Option<&str>) -> Value {
         "benar": p.benar, "jumlah": p.jumlah, "nilai": nilai(p), "esai": belum(p), "langgar": p.langgar,
         "menit": p.mulai.zip(p.selesai).map(|(a, b)| ((b - a).max(0) as f64 / 60_000.0).round()) })).collect();
     let kelas: Vec<Value> = per.iter().map(|(k, d)| ringkas(k, d)).collect();
-    json!({ "judul": n.ujian.judul, "menit": n.ujian.menit, "soal": n.ujian.soal.len(), "dibuat": waktu_lokal(),
+    json!({ "judul": n.ujian.judul, "menit": n.ujian.menit, "soal": n.ujian.soal.len(), "dibuat": waktu_lokal(), "kkm": kkm_angka,
         "semua": ringkas("Semua", &semua), "kelas": kelas, "sebaran": sebaran, "butir": butir, "peserta": peserta })
+}
+
+fn tertutup(daftar: &[String], kelas: &str) -> bool {
+    daftar
+        .iter()
+        .any(|k| k == "*" || k.eq_ignore_ascii_case(kelas))
+}
+
+// setelan_lain mengambil setelan tambahan dari isi berkas atau kiriman halaman staf, dengan nilai yang sudah dirapikan.
+fn setelan_lain(v: &Value) -> Value {
+    let jam = |k: &str| {
+        let x = teks(v, k, 16);
+        if x.len() == 16 && x.as_bytes()[10] == b'T' {
+            x
+        } else {
+            String::new()
+        }
+    };
+    json!({ "buka": jam("buka"), "tutup": jam("tutup"), "kkm": v["kkm"].as_i64().unwrap_or(0).clamp(0, 100),
+        "acak": v["acak"] == true, "penuh": v["penuh"] == true })
+}
+
+// kalimat_jejak menamai perbuatan staf untuk jejak staf. Yang tidak perlu dicatat mengembalikan None.
+fn kalimat_jejak(cara: &str, b: &[&str]) -> Option<String> {
+    let kerja = match cara {
+        "POST" => "menambah",
+        "PUT" => "mengubah",
+        _ => "menghapus",
+    };
+    let ekor = b.get(1).copied().unwrap_or("");
+    Some(match b {
+        ["sandi"] => "mengganti sandinya sendiri".to_string(),
+        ["terbit"] => "menerbitkan ujian".to_string(),
+        ["peserta", no, "buka"] => format!("membuka kunci peserta urut {no}"),
+        ["peserta", no, "kunci"] => format!("mengunci peserta urut {no}"),
+        ["peserta", no, "kumpul"] => format!("mengumpulkan jawaban peserta urut {no}"),
+        ["peserta", no, "lepas"] => format!("melepas perangkat peserta urut {no}"),
+        ["kumpul"] => "mengumpulkan jawaban banyak peserta".to_string(),
+        ["pintu"] => "membuka atau menutup ujian".to_string(),
+        ["koreksi"] => "memberi skor esai".to_string(),
+        ["cadangan"] => "memulihkan cadangan hasil".to_string(),
+        ["hasil"] => "menghapus semua hasil".to_string(),
+        ["log"] => "menghapus log kegiatan peserta".to_string(),
+        ["setelan"] => "mengubah setelan".to_string(),
+        ["daftar"] => "mengganti daftar peserta".to_string(),
+        ["bank", ..] => format!("{kerja} soal {ekor}").trim().to_string(),
+        ["akun", ..] => format!("{kerja} akun {ekor}").trim().to_string(),
+        ["peran", ..] => format!("{kerja} peran {ekor}").trim().to_string(),
+        ["arsip", ..] => format!("menghapus arsip {ekor}"),
+        _ => return None,
+    })
+}
+
+// arsipkan menyimpan laporan dan seluruh hasil ujian yang sekarang ke folder arsip, sebelum hasilnya dihapus.
+// Yang diarsipkan hanya ujian yang sudah ada kirimannya.
+fn arsipkan(n: &Negara) -> bool {
+    if !n.peserta.values().any(|p| p.kirim.is_some()) {
+        return false;
+    }
+    let w = waktu_lokal();
+    let judul: String = n
+        .ujian
+        .judul
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .take(40)
+        .collect();
+    let nama = format!(
+        "arsip/{}-{}.json",
+        w.replace([' ', ':'], "-"),
+        judul.trim_matches('-')
+    );
+    let isi = fs::read_to_string("data.jsonl").unwrap_or_default();
+    let baris: Vec<Value> = isi
+        .lines()
+        .filter_map(|b| serde_json::from_str(b).ok())
+        .collect();
+    let arsip = json!({ "cadangan": "cbt", "judul": n.ujian.judul, "versi": n.ujian.versi, "dibuat": w, "laporan": laporan(n, None), "baris": baris });
+    fs::create_dir_all("arsip")
+        .and_then(|_| fs::write(nama, arsip.to_string()))
+        .is_ok()
 }
 
 fn hapus_hasil(n: &mut Negara) {
@@ -1394,11 +1631,12 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
                 "masuk": p.masuk, "unduh": p.unduh, "kirim": p.kirim, "jawab": p.jawab, "langgar": p.langgar, "sisa": p.langgar - p.dasar, "kunci": p.kunci, "sebab": p.sebab,
                 "terlihat": (p.terlihat > 0).then(|| k.saturating_sub(p.terlihat) / 1000),
                 "benar": if lihat_nilai { json!(p.benar) } else { Value::Null }, "jumlah": p.jumlah,
-                "esai": belum(p),
+                "esai": belum(p), "lepas": p.lepas,
+                "waktu": (p.mulai_ms > 0 && p.kirim.is_none()).then(|| (p.mulai_ms as i64 + n.ujian.menit * 60_000 - k as i64) / 1000),
                 "nilai": if lihat_nilai { nilai(p) } else { Value::Null } })).collect();
             js(
                 json!({ "judul": n.ujian.judul, "menit": n.ujian.menit, "soal": n.ujian.soal.len(), "ukuran": n.ujian.paket.len(),
-                    "antre": n.antre.len(), "batas": n.batas, "log": n.catatan.metadata().map_or(0, |m| m.len()), "kelas": n.kelas, "peserta": daftar }),
+                    "antre": n.antre.len(), "batas": n.batas, "daftar": !n.daftar.is_empty(), "tertutup": n.tertutup, "log": n.catatan.metadata().map_or(0, |m| m.len()), "kelas": n.kelas, "peserta": daftar }),
                 200,
             )
         }
@@ -1412,11 +1650,24 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
                 return tolak();
             }
             let isi = fs::read_to_string("data.jsonl").unwrap_or_default();
-            let log: Vec<Value> = isi
+            let semua: Vec<Value> = isi
                 .lines()
-                .filter_map(|b| serde_json::from_str::<Value>(b).ok())
-                .filter(|v| v["id"] == id.as_str())
-                .filter_map(|v| Some(json!({ "w": v["w"], "ket": kalimat_log(&v, lihat_nilai)? })))
+                .filter_map(|b| serde_json::from_str(b).ok())
+                .collect();
+            // Peserta yang pindah perangkat punya id lama: lognya ikut ditampilkan.
+            let mut milik = vec![id.clone()];
+            for v in semua.iter().rev().filter(|v| v["t"] == "pindah") {
+                if v["ke"]
+                    .as_str()
+                    .is_some_and(|k| milik.iter().any(|i| i == k))
+                {
+                    milik.push(teks(v, "id", 64));
+                }
+            }
+            let log: Vec<Value> = semua
+                .iter()
+                .filter(|v| milik.iter().any(|i| v["id"] == i.as_str()))
+                .filter_map(|v| Some(json!({ "w": v["w"], "ket": kalimat_log(v, lihat_nilai)? })))
                 .collect();
             js(
                 json!({ "nama": p.nama, "nomor": p.nomor, "kelas": p.kelas, "log": log }),
@@ -1435,6 +1686,209 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
                 Err(e) => galat(500, &e),
             }
         }
+        // Mengumpulkan jawaban terakhir yang dikabarkan perangkat siswa: satu peserta, semua yang waktunya habis,
+        // atau semua yang belum mengirim.
+        ("POST", ["peserta", _, "kumpul"]) | ("POST", ["kumpul"]) => {
+            if !admin && !boleh("kunci") {
+                return tolak();
+            }
+            let satu: Option<u64> = (bagian.len() == 3).then(|| bagian[1].parse().unwrap_or(0));
+            let habis = urai(badan)["habis"] == true;
+            let tenggat = n.ujian.menit as u64 * 60_000 + 60_000;
+            let pilih: Vec<(String, Value, u64)> = n
+                .peserta
+                .iter()
+                .filter(|(_, p)| p.unduh.is_some() && p.kirim.is_none())
+                .filter(|(_, p)| !sekelas || p.kelas.eq_ignore_ascii_case(&s.kelas))
+                .filter(|(_, p)| satu.is_none_or(|no| p.no == no))
+                .filter(|(_, p)| {
+                    satu.is_some() || !habis || (p.mulai_ms > 0 && k > p.mulai_ms + tenggat)
+                })
+                .map(|(id, p)| (id.clone(), p.draf.clone(), p.mulai_ms))
+                .collect();
+            if satu.is_some() && pilih.is_empty() {
+                return galat(404, "peserta itu tidak sedang mengerjakan");
+            }
+            for (id, draf, mulai) in &pilih {
+                kumpulkan(
+                    n,
+                    id,
+                    draf,
+                    (*mulai > 0).then_some(*mulai as i64),
+                    Some(k as i64),
+                    Some(&s.nama),
+                );
+            }
+            pesan(&format!("{} peserta dikumpulkan", pilih.len()))
+        }
+        ("POST", ["peserta", no, "lepas"]) => {
+            if !admin && !boleh("kunci") {
+                return tolak();
+            }
+            let no: u64 = no.parse().unwrap_or(0);
+            let Some((id, p)) = n.peserta.iter_mut().find(|(_, p)| p.no == no) else {
+                return galat(404, "peserta tidak ada");
+            };
+            p.lepas = true;
+            let (baris, ket) = (
+                json!({ "t": "lepas", "id": id, "oleh": s.nama, "w": waktu_lokal() }),
+                format!("{} boleh masuk dari perangkat lain", p.nama),
+            );
+            n.catat(baris, false);
+            pesan(&ket)
+        }
+
+        // Buka dan tutup ujian, per kelas atau semuanya ("*"). Kelas yang ditutup tidak bisa masuk atau mengunduh soal,
+        // dan yang sedang mengerjakan tertahan sampai dibuka lagi. Jawaban mereka tidak hilang.
+        ("POST", ["pintu"]) => {
+            if !admin && !boleh("kunci") {
+                return tolak();
+            }
+            let b = urai(badan);
+            let (kelas, tutup) = (teks(&b, "kelas", 30), b["tutup"] == true);
+            if kelas.is_empty() || (sekelas && !kelas.eq_ignore_ascii_case(&s.kelas)) {
+                return tolak();
+            }
+            let lama = n.tertutup.clone();
+            if kelas == "*" {
+                n.tertutup = if tutup {
+                    vec!["*".to_string()]
+                } else {
+                    Vec::new()
+                };
+            } else if tutup {
+                if !tertutup(&n.tertutup, &kelas) {
+                    n.tertutup.push(kelas.clone());
+                }
+            } else {
+                // Membuka satu kelas saat semuanya ditutup: yang lain tetap tertutup, disebut satu per satu.
+                if n.tertutup.iter().any(|k| k == "*") {
+                    let mut semua = n.kelas.clone();
+                    let lain: Vec<String> = n
+                        .peserta
+                        .values()
+                        .map(|p| p.kelas.clone())
+                        .chain(n.daftar.iter().map(|d| teks(d, "kelas", 30)))
+                        .collect();
+                    for k in lain {
+                        if !k.is_empty() && !semua.iter().any(|x| x.eq_ignore_ascii_case(&k)) {
+                            semua.push(k);
+                        }
+                    }
+                    n.tertutup = semua;
+                }
+                n.tertutup.retain(|k| !k.eq_ignore_ascii_case(&kelas));
+            }
+            let mut semua = n.lain.clone();
+            (semua["batas"], semua["kelas"], semua["tertutup"]) =
+                (json!(n.batas), json!(n.kelas), json!(n.tertutup));
+            if let Err(e) = simpan("setelan.json", &semua) {
+                n.tertutup = lama;
+                return galat(500, &e);
+            }
+            let apa = if kelas == "*" {
+                "semua kelas".to_string()
+            } else {
+                format!("kelas {kelas}")
+            };
+            js(
+                json!({ "pesan": format!("ujian {apa} {}", if tutup { "ditutup" } else { "dibuka" }), "tertutup": n.tertutup }),
+                200,
+            )
+        }
+
+        // ---- daftar peserta resmi ----
+        ("GET", ["daftar"]) if admin => js(json!({ "daftar": n.daftar }), 200),
+        ("PUT", ["daftar"]) if admin => {
+            let b = urai(badan);
+            let mut baru: Vec<Value> = Vec::new();
+            for d in b["daftar"].as_array().into_iter().flatten() {
+                let (nomor, nama) = (teks(d, "nomor", 20), teks(d, "nama", 60));
+                if nomor.is_empty() || nama.is_empty() {
+                    return galat(400, "tiap peserta harus punya nomor dan nama");
+                }
+                if baru.iter().any(|x| {
+                    x["nomor"]
+                        .as_str()
+                        .is_some_and(|x| x.eq_ignore_ascii_case(&nomor))
+                }) {
+                    return galat(400, &format!("nomor {nomor} ada dua kali"));
+                }
+                let mut sandi = teks(d, "sandi", 40).to_uppercase();
+                if sandi.is_empty() {
+                    sandi = acak(3).to_uppercase();
+                }
+                baru.push(json!({ "nomor": nomor, "nama": nama, "kelas": teks(d, "kelas", 30), "sandi": sandi }));
+            }
+            if baru.len() > 5000 {
+                return galat(400, "daftar peserta paling banyak 5000");
+            }
+            if let Err(e) = simpan("peserta.json", &json!(baru)) {
+                return galat(500, &e);
+            }
+            n.daftar = baru;
+            js(
+                json!({ "pesan": format!("{} peserta di daftar", n.daftar.len()), "daftar": n.daftar }),
+                200,
+            )
+        }
+
+        // ---- arsip ujian yang sudah lewat ----
+        ("GET", ["arsip"]) if lihat_nilai && !sekelas => {
+            let mut berkas: Vec<Value> = fs::read_dir("arsip").into_iter().flatten().flatten()
+                .filter_map(|e| Some(json!({ "nama": e.file_name().to_str()?.to_string(), "ukuran": e.metadata().ok()?.len() })))
+                .collect();
+            berkas.sort_by(|a, b| b["nama"].as_str().cmp(&a["nama"].as_str()));
+            js(json!({ "arsip": berkas }), 200)
+        }
+        (cara @ ("GET" | "DELETE"), ["arsip", nama]) if lihat_nilai && !sekelas => {
+            let sah = nama.ends_with(".json")
+                && nama.bytes().all(|c| {
+                    c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-' || c == b'.'
+                })
+                && !nama.contains("..");
+            if !sah {
+                return galat(404, "arsip tidak ada");
+            }
+            let jalur = format!("arsip/{nama}");
+            if cara == "DELETE" {
+                if !admin {
+                    return tolak();
+                }
+                return match fs::remove_file(&jalur) {
+                    Ok(()) => pesan("arsip dihapus"),
+                    Err(_) => galat(404, "arsip tidak ada"),
+                };
+            }
+            match fs::read(&jalur) {
+                Ok(isi) => Jawab {
+                    status: 200,
+                    jenis: "application/json",
+                    tajuk: "Cache-Control: no-store\r\n",
+                    isi,
+                },
+                Err(_) => galat(404, "arsip tidak ada"),
+            }
+        }
+
+        // ---- jejak staf ----
+        ("GET", ["jejak"]) if admin => {
+            let isi = fs::read_to_string("staf.jsonl").unwrap_or_default();
+            let semua: Vec<Value> = isi
+                .lines()
+                .filter_map(|b| serde_json::from_str(b).ok())
+                .collect();
+            let awal = semua.len().saturating_sub(300);
+            js(
+                json!({ "jejak": semua[awal..], "jumlah": semua.len(), "ukuran": isi.len() }),
+                200,
+            )
+        }
+        ("DELETE", ["jejak"]) if admin => {
+            let _ = fs::remove_file("staf.jsonl");
+            pesan("jejak staf dihapus")
+        }
+
         ("POST", ["peserta", no, aksi @ ("buka" | "kunci")]) => {
             if !admin && !boleh("kunci") {
                 return tolak();
@@ -1460,8 +1914,13 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
             if !admin {
                 return tolak();
             }
+            let arsip = arsipkan(n);
             hapus_hasil(n);
-            pesan("semua peserta dan hasil dihapus")
+            pesan(if arsip {
+                "semua peserta dan hasil dihapus, salinannya ada di arsip"
+            } else {
+                "semua peserta dan hasil dihapus"
+            })
         }
 
         // ---- koreksi esai ----
@@ -1711,17 +2170,25 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
         }
 
         // ---- setelan ----
-        ("GET", ["setelan"]) if admin => js(json!({ "batas": n.batas, "kelas": n.kelas }), 200),
+        ("GET", ["setelan"]) if admin => {
+            let mut j = n.lain.clone();
+            (j["batas"], j["kelas"]) = (json!(n.batas), json!(n.kelas));
+            js(j, 200)
+        }
         ("PUT", ["setelan"]) if admin => {
             let b = urai(badan);
             let Some(batas) = b["batas"].as_i64().filter(|x| (0..=20).contains(x)) else {
                 return galat(400, "batas pelanggaran harus angka 0 sampai 20");
             };
             let kelas = daftar_kelas(&b["kelas"]);
-            if let Err(e) = simpan("setelan.json", &json!({ "batas": batas, "kelas": kelas })) {
+            let lain = setelan_lain(&b);
+            let mut semua = lain.clone();
+            (semua["batas"], semua["kelas"], semua["tertutup"]) =
+                (json!(batas), json!(kelas), json!(n.tertutup));
+            if let Err(e) = simpan("setelan.json", &semua) {
                 return galat(500, &e);
             }
-            (n.batas, n.kelas) = (batas, kelas);
+            (n.batas, n.kelas, n.lain) = (batas, kelas, lain);
             pesan("setelan disimpan")
         }
 
@@ -1873,6 +2340,9 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
             match periksa_ujian(&ujian) {
                 Err(e) => galat(400, &e),
                 Ok((u, lengkap)) => {
+                    if b["kosongkan"] == true {
+                        arsipkan(n); // hasil ujian yang lama disimpan dulu, selagi soalnya masih ada
+                    }
                     if let Err(e) = simpan("soal.json", &lengkap) {
                         return galat(500, &e);
                     }
@@ -1897,7 +2367,10 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
             | ["terbit"]
             | ["koreksi"]
             | ["laporan"]
-            | ["cadangan"],
+            | ["cadangan"]
+            | ["daftar"]
+            | ["arsip", ..]
+            | ["jejak"],
         ) => tolak(),
         _ => galat(404, "alamat tidak ada"),
     }
@@ -1993,7 +2466,7 @@ fn layani(n: &Mutex<Negara>, s: TcpStream) -> Option<()> {
         Some(jalur) => {
             let batas = if jalur.starts_with("/api/staf/bank") || jalur == "/api/staf/cadangan" {
                 MAKS_SOAL
-            } else if jalur == "/api/kirim" {
+            } else if jalur == "/api/kirim" || jalur == "/api/kabar" {
                 256 << 10
             } else {
                 64 << 10
@@ -2101,6 +2574,9 @@ fn main() {
         urut,
         akun,
         peran: daftar("peran.json").unwrap_or_default(),
+        daftar: daftar("peserta.json").unwrap_or_default(),
+        lain: setelan_lain(&setelan),
+        tertutup: daftar_kelas(&setelan["tertutup"]),
         bank,
         bank_urut,
         batas: setelan["batas"].as_i64().unwrap_or(3).clamp(0, 20),

@@ -149,16 +149,41 @@ function langgar(jenis) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) langgar('pindah tab atau aplikasi'); });
 addEventListener('blur', () => langgar('keluar dari jendela ujian'));
+// Layar penuh (kalau diminta di setelan): keluar dari layar penuh dihitung pelanggaran, dan ketukan berikutnya masuk lagi.
+const penuhkan = () => { if (peserta?.penuh && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); };
+document.addEventListener('fullscreenchange', () => { if (peserta?.penuh && !document.fullscreenElement) langgar('keluar dari layar penuh'); });
+addEventListener('click', () => { if (mengerjakan) penuhkan(); });
+
+// urut memberi urutan tampil pilihan jawaban. Kalau pengacakan dinyalakan, tiap siswa mendapat urutan sendiri yang
+// tetap sama setiap dibuka. Yang dikirim ke server tetap nomor pilihan aslinya.
+function urut(s) {
+  const a = s.pilihan.map((_, i) => i);
+  if (!peserta.acak || s.jenis === 'bs') return a;
+  let x = 0;
+  for (const c of peserta.id + ':' + s.id) x = (Math.imul(x, 31) + c.charCodeAt(0)) >>> 0;
+  for (let i = a.length - 1; i > 0; i--) {
+    x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+    const j = (x >>> 8) % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 async function kabari() {
   if (mengabari || !kerja || kerja.terkirim) return;
   mengabari = true;
   try {
-    const j = await ambil('POST', '/api/kabar', { peserta: peserta.id, langgar: kerja.langgar || 0, jenis: kerja.sebab || '', jawab: Object.keys(kerja.jawaban).length,
+    const j = await ambil('POST', '/api/kabar', { peserta: peserta.id, langgar: kerja.langgar || 0, jenis: kerja.sebab || '', jawab: Object.keys(kerja.jawaban).length, jawaban: kerja.jawaban,
       putus: putusSejak ? Math.round((Date.now() - putusSejak) / 1000) : 0 });
     putusSejak = 0;
+    if (j.terkirim) { // pengawas sudah mengumpulkan jawaban dari perangkat ini
+      Object.assign(kerja, { terkirim: true, selesai: kerja.selesai || Date.now() });
+      simpanKerja();
+      mengabari = false;
+      return layarHasil(await ambil('POST', '/api/masuk', peserta));
+    }
     const berubah = kerja.kunci !== j.kunci;
-    Object.assign(kerja, { kunci: j.kunci, dasar: j.dasar });
+    Object.assign(kerja, { kunci: j.kunci, dasar: j.dasar, ditutup: !!j.ditutup });
     if (peserta.batas !== j.batas) {
       peserta.batas = j.batas;
       tulis('peserta', peserta).catch(() => {});
@@ -178,7 +203,9 @@ async function kabari() {
 async function layarMasuk(pesan) {
   const info = await ambil('GET', '/api/ujian').catch(() => null);
   const nama = h('input', { name: 'nama', required: true, maxlength: 60, autocomplete: 'name', value: peserta?.nama || '' });
-  const no = h('input', { name: 'nomor', required: true, maxlength: 20, inputmode: 'numeric', value: peserta?.nomor || '' });
+  const no = h('input', { name: 'nomor', required: true, maxlength: 20, value: peserta?.nomor || '' });
+  const sandi = h('input', { name: 'sandi', required: true, maxlength: 40, autocomplete: 'off', autocapitalize: 'characters' });
+  const jadwal = [info?.buka && 'Dibuka ' + info.buka.replace('T', ' pukul '), info?.tutup && 'ditutup ' + info.tutup.replace('T', ' pukul ')].filter(Boolean).join(', ');
   const kode = h('input', { name: 'kode', maxlength: 64, autocomplete: 'off', autocapitalize: 'none' });
   const kelas = info?.kelas?.length
     ? h('select', { name: 'kelas', required: true }, h('option', { value: '' }, 'Pilih kelas'), info.kelas.map((k) => h('option', { selected: k === peserta?.kelas }, k)))
@@ -193,10 +220,10 @@ async function layarMasuk(pesan) {
       onsubmit: async (e) => {
         e.preventDefault();
         tombol.disabled = true;
-        const p = { id: peserta?.id || idBaru(), nama: nama.value.trim(), nomor: no.value.trim(), kelas: kelas.value.trim(), kode: kode.value.trim() };
+        const p = { id: peserta?.id || idBaru(), nama: nama.value.trim(), nomor: no.value.trim(), kelas: kelas.value.trim(), kode: kode.value.trim(), sandi: sandi.value.trim() };
         try {
           const j = await ambil('POST', '/api/masuk', p);
-          peserta = { ...p, batas: j.batas };
+          peserta = { ...p, nama: j.nama || p.nama, kelas: j.kelas ?? p.kelas, batas: j.batas, acak: !!info?.acak, penuh: !!info?.penuh };
           await tulis('peserta', peserta);
           if (j.terkirim) return layarHasil(j);
           layarUnduh();
@@ -206,9 +233,10 @@ async function layarMasuk(pesan) {
         }
       },
     },
-    h('label', {}, 'Nama lengkap', nama),
+    jadwal && h('p.redup', {}, jadwal + '.'),
+    !info?.daftar && h('label', {}, 'Nama lengkap', nama),
     h('label', {}, 'Nomor peserta', no),
-    h('label', {}, 'Kelas', kelas),
+    info?.daftar ? h('label', {}, 'Sandi peserta (lihat kartu pesertamu)', sandi) : h('label', {}, 'Kelas', kelas),
     (!info || info.kode) && h('label', {}, 'Kode ujian', kode),
     galat, tombol),
   ));
@@ -218,7 +246,7 @@ async function layarMasuk(pesan) {
 
 async function layarUnduh() {
   const judul = h('h1', {}, 'Mengambil nomor antrean');
-  const ket = h('p', {}, 'Soal diunduh bergantian, satu perangkat setiap kali.');
+  const ket = h('p', {}, 'Soal diunduh bergantian, beberapa perangkat setiap kali.');
   const angka = h('div.angka', {}, '…');
   const catatan = h('p.redup', {});
   tampil(kartu(judul, angka, ket, catatan));
@@ -259,6 +287,7 @@ function layarSiap() {
       onclick: async () => {
         kerja = { versi: paket.versi, mulai: Date.now(), selesai: 0, jawaban: {}, ragu: {}, langgar: 0, dasar: 0, kunci: false, terkirim: false };
         await tulis('kerja', kerja);
+        penuhkan();
         nomor = 0;
         layarKerja();
       },
@@ -282,13 +311,13 @@ function kotakJawab(s, ulang) {
   };
   if (s.jenis === 'pgk') {
     const pilih = new Set(kerja.jawaban[s.id] || []);
-    return h('div.pilihan.banyak', {}, h('p.redup', {}, 'Pilih semua jawaban yang benar.'), s.pilihan.map((p, i) => h('label' + (pilih.has(i) ? '.terpilih' : ''), {},
+    return h('div.pilihan.banyak', {}, h('p.redup', {}, 'Pilih semua jawaban yang benar.'), urut(s).map((i, t) => [s.pilihan[i], i, t]).map(([p, i, t]) => h('label' + (pilih.has(i) ? '.terpilih' : ''), {},
       h('input', { type: 'checkbox', checked: pilih.has(i), onchange: (e) => {
         if (e.target.checked) pilih.add(i); else pilih.delete(i);
         isi([...pilih].sort((x, y) => x - y), !pilih.size);
         ulang();
       } }),
-      h('b', {}, 'ABCDEF'[i]), h('span', {}, p))));
+      h('b', {}, 'ABCDEF'[t]), h('span', {}, p))));
   }
   if (s.jenis === 'jodoh') {
     const j = kerja.jawaban[s.id] || s.kiri.map(() => -1);
@@ -303,9 +332,9 @@ function kotakJawab(s, ulang) {
     e.value = kerja.jawaban[s.id] || '';
     return h('div.tulis', {}, e);
   }
-  return h('div.pilihan', {}, s.pilihan.map((p, i) => h('label' + (kerja.jawaban[s.id] === i ? '.terpilih' : ''), {},
+  return h('div.pilihan', {}, urut(s).map((i, t) => [s.pilihan[i], i, t]).map(([p, i, t]) => h('label' + (kerja.jawaban[s.id] === i ? '.terpilih' : ''), {},
     h('input', { type: 'radio', name: 'jawab', checked: kerja.jawaban[s.id] === i, onchange: () => { isi(i); ulang(); } }),
-    h('b', {}, 'ABCDEF'[i]), h('span', {}, p))));
+    h('b', {}, 'ABCDEF'[t]), h('span', {}, p))));
 }
 
 function layarKerja() {
@@ -321,8 +350,9 @@ function layarKerja() {
     peta.parentElement.hidden = !!kerja.kunci;
     if (kerja.kunci) {
       badan.replaceChildren(
-        h('h1.terkunci', {}, 'Ujian terkunci'),
-        h('p', {}, `Kamu tercatat ${kerja.langgar} kali meninggalkan halaman ujian. Panggil pengawas untuk membuka kuncinya.`),
+        h('h1.terkunci', {}, kerja.ditutup ? 'Ujian sedang ditutup' : 'Ujian terkunci'),
+        h('p', {}, kerja.ditutup ? 'Pengawas menutup ujian untuk kelasmu. Jawabanmu aman dan tersimpan di perangkat ini.'
+          : `Kamu tercatat ${kerja.langgar} kali meninggalkan halaman ujian. Panggil pengawas untuk membuka kuncinya.`),
         h('p.redup', {}, tersambung ? 'Waktu ujian tetap berjalan. Halaman ini terbuka sendiri setelah kuncinya dibuka.'
           : 'Waktu ujian tetap berjalan. Sambungkan ke WiFi ujian supaya kuncinya bisa dibuka.'));
       return;

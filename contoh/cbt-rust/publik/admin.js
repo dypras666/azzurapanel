@@ -286,6 +286,7 @@ function susun() {
     ['bank', 'Bank soal', layarBank, pengajar],
     ['koreksi', 'Koreksi esai', layarKoreksi, pengajar],
     ['laporan', 'Laporan', layarLaporan, bisa('nilai')],
+    ['daftar', 'Daftar peserta', layarDaftar, kelola()],
     ['akun', 'Akun staf', layarAkun, kelola()],
     ['peran', 'Peran dan izin', layarPeran, kelola()],
     ['setelan', 'Setelan', layarSetelan, kelola()],
@@ -328,7 +329,8 @@ function layarPantau(wadah) {
     if (p.kirim) return p.esai ? `Selesai, ${p.esai} esai belum dikoreksi` : 'Selesai';
     if (p.kunci) return h('span.cap', {}, 'Terkunci');
     if (!p.unduh) return 'Belum unduh';
-    return online(p) ? 'Mengerjakan' : h('span.merah', {}, p.terlihat == null ? 'Terputus' : `Terputus ${lama(p.terlihat)}`);
+    if (p.waktu != null && p.waktu <= 0) return h('span.merah', {}, 'Waktu habis');
+    return online(p) ? 'Mengerjakan' + (p.waktu != null ? `, sisa ${lama(p.waktu)}` : '') : h('span.merah', {}, p.terlihat == null ? 'Terputus' : `Terputus ${lama(p.terlihat)}`);
   };
   const kotakLog = h('div');
   let dibuka = 0;
@@ -357,6 +359,16 @@ function layarPantau(wadah) {
     const terkunci = p.filter((x) => x.kunci).length;
     const terputus = p.filter((x) => x.unduh && !x.kirim && !online(x)).length;
     tombolLog.textContent = `Hapus log (${kb(d.log)})`;
+    // Pintu ujian: satu tombol per kelas. Yang sedang ditutup tampil gelap.
+    const semuaTutup = d.tertutup.includes('*');
+    const tutupKah = (k) => semuaTutup || d.tertutup.some((x) => x.toLowerCase() === k.toLowerCase());
+    const yangTampak = saya.izin.includes('kelas') && !kelola() ? semuaKelas.filter((k) => k.toLowerCase() === (saya.kelas || '').toLowerCase()) : semuaKelas;
+    pintu.replaceChildren(h('span.redup', {}, 'Buka tutup ujian:'),
+      ...yangTampak.map((k) => h('button.mini' + (tutupKah(k) ? '.utama' : ''), { title: tutupKah(k) ? 'Klik untuk membuka' : 'Klik untuk menutup', onclick: () => setPintu(k, !tutupKah(k)) }, `${k}: ${tutupKah(k) ? 'tutup' : 'buka'}`)),
+      yangTampak.length === semuaKelas.length && h('button.mini', { onclick: () => confirm('Tutup ujian untuk semua kelas? Yang sedang mengerjakan tertahan sampai dibuka lagi.') && setPintu('*', true) }, 'Tutup semua'),
+      yangTampak.length === semuaKelas.length && h('button.mini', { onclick: () => setPintu('*', false) }, 'Buka semua'),
+      d.tertutup.length > 0 && h('span.cap', {}, semuaTutup ? 'Semua kelas ditutup' : 'Ditutup: ' + d.tertutup.join(', ')));
+    pintu.hidden = !bolehKunci;
     judul.textContent = d.judul;
     rincian.textContent = `${d.soal} soal · ${d.menit} menit · paket ${kb(d.ukuran)}` + (d.batas ? ` · terkunci setelah ${d.batas} pelanggaran` : '');
     const sel = (angka, teks, merah) => h('div', {}, h('b' + (merah ? '.merah' : ''), {}, String(angka)), h('span', {}, teks));
@@ -372,9 +384,11 @@ function layarPantau(wadah) {
       h('td.angka' + (x.langgar ? '.merah' : ''), { title: x.sebab }, x.langgar ? String(x.langgar) : ''),
       h('td', {}, keadaan(x)),
       lihatNilai && h('td.nilai', {}, x.kirim ? String(x.nilai) : ''),
-      bolehKunci && h('td', {}, !x.kirim && (x.kunci
+      bolehKunci && h('td', {}, !x.kirim && h('div.alat', {}, x.kunci
         ? h('button.mini.utama', { onclick: () => aksi(x, 'buka') }, 'Buka kunci')
-        : x.unduh && h('button.mini', { onclick: () => aksi(x, 'kunci') }, 'Kunci'))))));
+        : x.unduh && h('button.mini', { onclick: () => aksi(x, 'kunci') }, 'Kunci'),
+      x.unduh && h('button.mini', { title: 'Mengumpulkan jawaban terakhir yang dikabarkan perangkatnya', onclick: () => confirm(`Kumpulkan jawaban ${x.nama} sekarang?`) && aksi(x, 'kumpul') }, 'Kumpulkan'),
+      d.daftar && x.unduh && !x.lepas && h('button.mini', { title: 'Mengizinkan nomor ini masuk dari perangkat lain', onclick: () => aksi(x, 'lepas') }, 'Lepas'))))));
     if (!p.length) badan.replaceChildren(h('tr', {}, h('td.kosong', { colspan: 10 }, 'Belum ada peserta.')));
   }
 
@@ -391,6 +405,10 @@ function layarPantau(wadah) {
     && ambil('DELETE', 'hasil').then((j) => { kabar(j.pesan); muat(); }, (e) => kabar(e.message, true));
   const tombolLog = h('button', { title: 'Membuang riwayat kegiatan. Nilai, jawaban, dan keadaan kunci tetap.', onclick: () => confirm('Hapus log kegiatan semua peserta? Nilai, jawaban, dan keadaan kunci tidak ikut terhapus.')
     && ambil('DELETE', 'log').then((j) => { kabar(j.pesan); kotakLog.replaceChildren(); dibuka = 0; muat(); }, (e) => kabar(e.message, true)) }, 'Hapus log');
+  const pintu = h('div.isi.alat', { style: 'border-top:1px solid var(--garis)' });
+  const setPintu = (kelas, tutup) => ambil('POST', 'pintu', { kelas, tutup }).then((j) => { kabar(j.pesan); muat(); }, (e) => kabar(e.message, true));
+  const kumpul = (habis) => confirm(habis ? 'Kumpulkan jawaban semua peserta yang waktunya sudah habis?' : 'Kumpulkan jawaban SEMUA peserta yang belum mengirim? Mereka tidak bisa melanjutkan lagi.')
+    && ambil('POST', 'kumpul', { habis }).then((j) => { kabar(j.pesan); muat(); }, (e) => kabar(e.message, true));
   const kepala = ['Nomor', 'Nama', 'Kelas', 'Unduh', 'Kirim', 'Terjawab', 'Langgar', 'Keadaan', lihatNilai && 'Nilai', bolehKunci && ''].filter((x) => x !== false);
   wadah.replaceChildren(h('div.judul', {}, judul, rincian),
     h('section.kotak', {}, deret),
@@ -398,8 +416,11 @@ function layarPantau(wadah) {
       h('h2', {}, 'Peserta', ket),
       h('div.isi.alat', {}, kelas, h('label.centang', {}, hanya, 'Hanya yang melanggar'),
         lihatNilai && h('button.dorong', { onclick: unduh }, 'Unduh hasil (CSV)'),
+        bolehKunci && h('button', { onclick: () => kumpul(true) }, 'Kumpulkan yang waktunya habis'),
+        bolehKunci && h('button', { onclick: () => kumpul(false) }, 'Kumpulkan semua'),
         kelola() && tombolLog,
         kelola() && h('button.bahaya', { onclick: hapus }, 'Hapus semua hasil')),
+      pintu,
       h('div.gulir', {}, h('table', {}, h('thead', {}, h('tr', {}, ...kepala.map((x, i) => h('th' + ([0, 3, 4, 5, 6, 8].includes(i) && x ? '.angka' : ''), {}, x)))), badan))),
     kotakLog);
   muat();
@@ -695,26 +716,38 @@ async function layarLaporan(wadah) {
     h('thead', {}, h('tr', {}, kepala.map((x, i) => h('th' + (angka.includes(i) ? '.angka' : ''), {}, x)))),
     h('tbody', {}, baris.length ? baris.map((b) => h('tr', {}, b.map((x, i) => h('td' + (angka.includes(i) ? '.angka' : i === b.panjang ? '.panjang' : ''), {}, x ?? ''))))
       : h('tr', {}, h('td.kosong', { colspan: kepala.length }, 'Belum ada data.')))));
-  const rekap = () => [d.semua, ...d.kelas].map((k) => [k.kelas, k.masuk, k.selesai, k.rata, k.tinggi, k.rendah, k.langgar, k.terkunci]);
+  const rekap = () => [d.semua, ...d.kelas].map((k) => [k.kelas, k.masuk, k.selesai, k.rata, k.tinggi, k.rendah, d.kkm ? k.tuntas : '', k.langgar, k.terkunci]);
   const butir = () => d.butir.map((b) => [b.no, b.tanya, JENIS[b.jenis], b.dijawab, b.jenis === 'esai' ? '' : b.benar,
     b.jenis === 'esai' ? (b.skor == null ? '' : 'skor ' + b.skor) : persen(b.benar, d.semua.selesai)]);
   const nilai = () => d.peserta.map((p) => [p.nomor, p.nama, p.kelas, p.kirim ? p.benar + '/' + p.jumlah : '', p.kirim ? (p.esai ? 'menunggu koreksi' : p.nilai) : '', p.menit, p.langgar || '', p.kirim ? 'Selesai' : 'Belum kirim']);
-  const K = { rekap: ['Kelas', 'Masuk', 'Selesai', 'Rata-rata', 'Tertinggi', 'Terendah', 'Pelanggaran', 'Terkunci'],
+  const K = { rekap: ['Kelas', 'Masuk', 'Selesai', 'Rata-rata', 'Tertinggi', 'Terendah', 'Tuntas', 'Pelanggaran', 'Terkunci'],
     butir: ['No', 'Soal', 'Jenis', 'Dijawab', 'Benar', 'Tingkat benar'], nilai: ['Nomor', 'Nama', 'Kelas', 'Benar', 'Nilai', 'Menit', 'Langgar', 'Keadaan'] };
   const simpanCsv = (apa, baris) => unduh(`laporan-${apa}.csv`, csv([[d.judul], [], K[apa], ...baris]), 'text/csv');
 
+  const sumber = h('select', { 'aria-label': 'Ujian yang ditampilkan', onchange: () => muat() }, h('option', { value: '' }, 'Ujian yang sekarang'));
+  let arsip = null; // isi arsip yang sedang dibuka, untuk diunduh
+  async function muatArsip() {
+    const a = await ambil('GET', 'arsip').catch(() => null);
+    if (!a) return (sumber.hidden = true);
+    const dipilih = sumber.value;
+    sumber.replaceChildren(h('option', { value: '' }, 'Ujian yang sekarang'), ...a.arsip.map((x) => h('option', { value: x.nama, selected: x.nama === dipilih },
+      `Arsip ${x.nama.slice(0, 10)} ${x.nama.slice(11, 16).replace('-', '.')} ${x.nama.slice(20, -5).replaceAll('-', ' ')} (${kb(x.ukuran)})`)));
+  }
   async function muat() {
-    d = await ambil('GET', 'laporan').catch((e) => { kabar(e.message, true); return null; });
+    arsip = sumber.value ? await ambil('GET', 'arsip/' + sumber.value).catch((e) => { kabar(e.message, true); return null; }) : null;
+    d = sumber.value ? arsip?.laporan : await ambil('GET', 'laporan').catch((e) => { kabar(e.message, true); return null; });
+    tArsip.hidden = !arsip;
     if (!d) return;
+    judulUjian.textContent = `${d.judul} · ${d.soal} soal · ${d.menit} menit` + (d.kkm ? ` · KKM ${d.kkm}` : '');
     const s = d.semua;
     const sel = (angka, teks) => h('div', {}, h('b', {}, String(angka ?? '-')), h('span', {}, teks));
     const puncak = Math.max(1, ...d.sebaran);
     const b = butir().map((x) => Object.assign(x, { panjang: 1 }));
     const n = nilai().map((x) => Object.assign(x, { panjang: 1 }));
     isi.replaceChildren(
-      h('section.kotak', {}, h('div.deret', {}, sel(s.masuk, 'Peserta'), sel(s.selesai, 'Selesai'), sel(s.rata, 'Rata-rata'), sel(s.tinggi, 'Tertinggi'), sel(s.rendah, 'Terendah'), sel(s.langgar, 'Pelanggaran'))),
+      h('section.kotak', {}, h('div.deret', {}, sel(s.masuk, 'Peserta'), sel(s.selesai, 'Selesai'), sel(s.rata, 'Rata-rata'), sel(s.tinggi, 'Tertinggi'), sel(s.rendah, 'Terendah'), d.kkm ? sel(`${s.tuntas}/${s.selesai}`, 'Tuntas') : sel(s.langgar, 'Pelanggaran'))),
       h('div.dua', {},
-        kotak('Rekap per kelas', tabel(K.rekap, rekap().slice(1), [1, 2, 3, 4, 5, 6, 7])),
+        kotak('Rekap per kelas', tabel(K.rekap, rekap().slice(1), [1, 2, 3, 4, 5, 6, 7, 8])),
         kotak('Sebaran nilai', h('div.gulir', {}, h('table', {}, h('tbody', {}, d.sebaran.map((x, i) => h('tr', {},
           h('td.angka', {}, `${i * 10}-${i === 9 ? 100 : i * 10 + 9}`), h('td.panjang', {}, h('i.batang', { style: `width:${x / puncak * 100}%` })), h('td.angka', {}, String(x))))))))),
       kotak('Analisis butir soal', tabel(K.butir, b, [0, 3, 4, 5])),
@@ -731,9 +764,14 @@ async function layarLaporan(wadah) {
       kabar('Cadangan ditolak: ' + e.message, true);
     }
   } });
-  wadah.replaceChildren(h('div.judul', {}, h('h1', {}, 'Laporan'), h('span', {}, 'Rekap kelas, sebaran nilai, analisis butir, dan daftar nilai.')),
+  const judulUjian = h('span');
+  const tArsip = h('span.alat', { hidden: true },
+    h('button', { onclick: () => arsip && unduh(sumber.value, JSON.stringify(arsip), 'application/json') }, 'Unduh arsip ini'),
+    kelola() && h('button.bahaya', { onclick: () => confirm('Hapus arsip ini? Tidak bisa dibatalkan.')
+      && ambil('DELETE', 'arsip/' + sumber.value).then(async (j) => { kabar(j.pesan); sumber.value = ''; await muatArsip(); muat(); }, (e) => kabar(e.message, true)) }, 'Hapus arsip ini'));
+  wadah.replaceChildren(h('div.judul', {}, h('h1', {}, 'Laporan'), judulUjian),
     h('section.kotak', {}, h('h2', {}, 'Ekspor dan impor', ket),
-      h('div.isi.alat', {},
+      h('div.isi.alat', {}, sumber, tArsip,
         h('button', { onclick: () => d && simpanCsv('nilai', nilai()) }, 'Daftar nilai (CSV)'),
         h('button', { onclick: () => d && simpanCsv('butir', butir()) }, 'Analisis butir (CSV)'),
         h('button', { onclick: () => d && simpanCsv('rekap', rekap()) }, 'Rekap kelas (CSV)'),
@@ -747,7 +785,58 @@ async function layarLaporan(wadah) {
         } }, 'Unduh cadangan'),
         kelola() && h('button', { onclick: () => pulih.click() }, 'Pulihkan cadangan'), pulih)),
     isi);
+  muatArsip();
   muat();
+}
+
+// ---- daftar peserta resmi ----
+
+function layarDaftar(wadah) {
+  let daftar = [];
+  const ket = h('span.ket', { role: 'status' });
+  const kabar = pemberi(ket);
+  const badan = h('tbody');
+  const cari = h('input.lebar', { type: 'search', placeholder: 'Cari nomor, nama, atau kelas', 'aria-label': 'Cari peserta', oninput: () => gambar() });
+  const kirim = (baru) => ambil('PUT', 'daftar', { daftar: baru }).then((j) => { daftar = j.daftar; kabar(j.pesan); gambar(); }, (e) => kabar(e.message, true));
+  function gambar() {
+    const k = cari.value.toLowerCase();
+    const t = daftar.filter((x) => !k || [x.nomor, x.nama, x.kelas].some((y) => y.toLowerCase().includes(k)));
+    badan.replaceChildren(...t.slice(0, 300).map((x) => h('tr', {}, h('td.angka', {}, x.nomor), h('td', {}, x.nama), h('td', {}, x.kelas), h('td.angka', {}, x.sandi),
+      h('td', {}, h('button.mini.bahaya', { onclick: () => confirm(`Hapus ${x.nama} dari daftar?`) && kirim(daftar.filter((y) => y !== x)) }, 'Hapus')))));
+    if (!t.length) badan.replaceChildren(h('tr', {}, h('td.kosong', { colspan: 5 }, daftar.length ? 'Tidak ada yang cocok.'
+      : 'Daftar kosong: siswa mengisi nama, nomor, dan kelasnya sendiri. Begitu daftar diisi, siswa masuk dengan nomor dan sandi dari daftar ini.')));
+    else if (t.length > 300) badan.append(h('tr', {}, h('td.kosong', { colspan: 5 }, `${t.length - 300} peserta lain tidak ditampilkan. Persempit dengan pencarian.`)));
+  }
+  // Berkas CSV: kolom nomor, nama, kelas, sandi (sandi boleh kosong, nanti dibuatkan). Pemisah koma, titik koma, atau tab.
+  const impor = h('input', { type: 'file', accept: '.csv,.txt', hidden: true, onchange: async () => {
+    const f = impor.files[0];
+    impor.value = '';
+    if (!f) return;
+    const baris = (await f.text()).replace(/^\ufeff/, '').split(/\r?\n/).map((b) => b.split(/[;,\t]/).map((x) => x.trim().replace(/^"(.*)"$/, '$1'))).filter((b) => b[0] && b[1]);
+    if (/nomor/i.test(baris[0]?.[0])) baris.shift();
+    if (!baris.length) return kabar('Tidak ada peserta yang terbaca. Cocokkan dengan templatenya.', true);
+    const baru = new Map(daftar.map((x) => [x.nomor.toLowerCase(), x]));
+    for (const [nomor, nama, kelas = '', sandi = ''] of baris) baru.set(nomor.toLowerCase(), { nomor, nama, kelas, sandi: sandi || baru.get(nomor.toLowerCase())?.sandi || '' });
+    kirim([...baru.values()]);
+  } });
+  const nomor = h('input', { required: true, maxlength: 20, placeholder: 'Nomor', 'aria-label': 'Nomor peserta' });
+  const nama = h('input.lebar', { required: true, maxlength: 60, placeholder: 'Nama lengkap', 'aria-label': 'Nama lengkap' });
+  const kelas = h('input', { maxlength: 30, placeholder: 'Kelas', 'aria-label': 'Kelas' });
+  wadah.replaceChildren(h('div.judul', {}, h('h1', {}, 'Daftar peserta'), h('span', {}, 'Siswa masuk dengan nomor dan sandi dari daftar ini. Satu nomor hanya bisa dipakai di satu perangkat.')),
+    h('section.kotak', {}, h('h2', {}, 'Peserta', ket),
+      h('div.isi.alat', {}, cari, h('button.utama', { onclick: () => impor.click() }, 'Impor CSV'), impor,
+        h('button', { onclick: () => unduh('template-peserta.csv', csv([['nomor', 'nama', 'kelas', 'sandi'], ['9001', 'Contoh Siswa Satu', '9A', ''], ['9002', 'Contoh Siswa Dua', '9B', '']]), 'text/csv') }, 'Unduh template'),
+        h('button', { title: 'Untuk dicetak jadi kartu peserta', onclick: () => unduh('daftar-peserta.csv', csv([['nomor', 'nama', 'kelas', 'sandi'], ...daftar.map((x) => [x.nomor, x.nama, x.kelas, x.sandi])]), 'text/csv') }, 'Unduh daftar dan sandi'),
+        h('button', { onclick: () => print() }, 'Cetak'),
+        h('button.bahaya.dorong', { onclick: () => confirm('Kosongkan daftar peserta? Siswa kembali mengisi nama dan nomornya sendiri.') && kirim([]) }, 'Kosongkan')),
+      h('div.gulir.tinggi', {}, h('table', {}, h('thead', {}, h('tr', {}, ...['Nomor', 'Nama', 'Kelas', 'Sandi', ''].map((x, i) => h('th' + ([0, 3].includes(i) ? '.angka' : ''), {}, x)))), badan))),
+    kotak('Tambah satu peserta', h('form.isi.alat', { onsubmit: (e) => {
+      e.preventDefault();
+      kirim([...daftar.filter((x) => x.nomor.toLowerCase() !== nomor.value.trim().toLowerCase()), { nomor: nomor.value.trim(), nama: nama.value.trim(), kelas: kelas.value.trim() }]);
+      nomor.value = nama.value = '';
+      nomor.focus();
+    } }, nomor, nama, kelas, h('button.utama', { type: 'submit' }, 'Tambah'))));
+  ambil('GET', 'daftar').then((j) => { daftar = j.daftar; gambar(); }, (e) => kabar(e.message, true));
 }
 
 // ---- peran dan izin ----
@@ -869,12 +958,35 @@ async function layarSetelan(wadah) {
   if (!d) return;
   const batas = h('input', { type: 'number', min: 0, max: 20, value: d.batas });
   const kelas = h('textarea', { rows: 8 }, d.kelas.join('\n'));
-  const simpan = penyimpan(ket, () => ambil('PUT', 'setelan', { batas: Number(batas.value), kelas: kelas.value.split('\n').map((x) => x.trim()).filter(Boolean) }).then(() => ''));
+  const buka = h('input', { type: 'datetime-local', value: d.buka });
+  const tutupJam = h('input', { type: 'datetime-local', value: d.tutup });
+  const kkm = h('input', { type: 'number', min: 0, max: 100, value: d.kkm });
+  const acak = h('input', { type: 'checkbox', checked: d.acak });
+  const penuh = h('input', { type: 'checkbox', checked: d.penuh });
+  const simpan = penyimpan(ket, () => ambil('PUT', 'setelan', { batas: Number(batas.value), kelas: kelas.value.split('\n').map((x) => x.trim()).filter(Boolean),
+    buka: buka.value, tutup: tutupJam.value, kkm: Number(kkm.value) || 0, acak: acak.checked, penuh: penuh.checked }).then(() => ''));
+  const ketJejak = h('span.ket');
+  const badanJejak = h('tbody');
+  const tombolJejak = h('button.mini', { onclick: () => confirm('Hapus jejak staf?') && ambil('DELETE', 'jejak').then(muatJejak) }, 'Hapus');
+  async function muatJejak() {
+    const j = await ambil('GET', 'jejak').catch(() => null);
+    if (!j) return;
+    ketJejak.textContent = `${j.jumlah} catatan, ${kb(j.ukuran)}` + (j.jumlah > j.jejak.length ? `, tampil ${j.jejak.length} terakhir` : '');
+    badanJejak.replaceChildren(...(j.jejak.length ? j.jejak.reverse().map((x) => h('tr', {}, h('td.angka', {}, x.w.slice(5, 16)), h('td', {}, x.nama), h('td.panjang', {}, x.apa)))
+      : [h('tr', {}, h('td.kosong', {}, 'Belum ada catatan.'))]));
+  }
   wadah.replaceChildren(h('div.judul', {}, h('h1', {}, 'Setelan'), h('span', {}, 'Tersimpan sendiri setiap diubah.')),
     h('div.sempit', {}, h('section.kotak', {}, h('h2', {}, 'Ujian', ket),
       h('form.isi', { oninput: simpan, onsubmit: (e) => e.preventDefault() },
         h('label', {}, 'Pelanggaran sebelum ujian terkunci (0 = tidak pernah dikunci)', batas),
-        h('label', {}, 'Daftar kelas, satu per baris (kosongkan kalau siswa boleh mengetik sendiri)', kelas)))));
+        h('div.kisi', {}, h('label', {}, 'Ujian dibuka (kosong = kapan saja)', buka), h('label', {}, 'Ujian ditutup (kosong = tidak ditutup)', tutupJam)),
+        h('label', {}, 'Nilai tuntas atau KKM (0 = tidak dipakai)', kkm),
+        h('label.centang', {}, acak, 'Acak urutan pilihan jawaban untuk tiap siswa'), h('br'),
+        h('label.centang', {}, penuh, 'Minta layar penuh; keluar dari layar penuh dihitung pelanggaran'),
+        h('label', { style: 'margin-top:8px' }, 'Daftar kelas, satu per baris (kosongkan kalau siswa boleh mengetik sendiri)', kelas)))),
+    h('section.kotak', {}, h('h2', {}, 'Jejak staf', ketJejak, tombolJejak),
+      h('div.gulir', { style: 'max-height:50vh' }, h('table', {}, badanJejak))));
+  muatJejak();
 }
 
 // ---- ganti sandi sendiri ----
