@@ -111,7 +111,7 @@ func gelombang(t time.Time, dasar, tinggi float64) float64 {
 func ringkasanDemo(t, mulai time.Time) *Ringkasan {
 	cpu, ram := bulat1(math.Min(100, gelombang(t, 14, 9))), uint64(float64(1774)*(0.46+0.03*math.Sin(float64(t.Unix())/800)))
 	r := &Ringkasan{Host: "azzura", Model: "Amlogic Meson GXL (S905X) P212 Development Board", OS: "Armbian 26.11 (Debian 13 trixie)", Kernel: "6.18.68-current-meson64", Nyala: int64(t.Sub(mulai).Seconds()), Waktu: t}
-	r.CPU = CPU{Persen: cpu, Inti: 4, Beban: [3]float64{0.42, 0.38, 0.31}, MHz: 1512, Suhu: bulat1(51 + cpu/8)}
+	r.CPU = CPU{Persen: cpu, Inti: 4, Beban: [3]float64{0.42, 0.38, 0.31}, MHz: 1512, Suhu: bulat1(51 + cpu/8), Nama: "Cortex-A53", Arsi: "arm64"}
 	r.RAM, r.Swap = hitungPakai(1774*mb, ram*mb), hitungPakai(887*mb, 64*mb)
 	r.Disk = []Disk{{Tempat: "/", Alat: "/dev/mmcblk1p2", Jenis: "ext4", Pakai: hitungPakai(28900*mb, 7350*mb)}}
 	r.Jaringan = []Jaringan{{Nama: "eth0", Alamat: []string{ipDemo}, Turun: math.Round(gelombang(t, 42000, 38000)), Naik: math.Round(gelombang(t.Add(time.Minute), 18000, 15000))}}

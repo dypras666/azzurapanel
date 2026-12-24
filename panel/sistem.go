@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -45,7 +46,9 @@ type CPU struct {
 	Inti   int        `json:"inti"`
 	Beban  [3]float64 `json:"beban"`
 	MHz    int        `json:"mhz"`
-	Suhu   float64    `json:"suhu_c"` // 0 berarti tidak ada sensor
+	Nama   string     `json:"nama"`       // nama prosesor, kosong kalau tidak dikenali
+	Arsi   string     `json:"arsitektur"` // misalnya arm64
+	Suhu   float64    `json:"suhu_c"`     // 0 berarti tidak ada sensor
 }
 
 type Ringkasan struct {
@@ -158,6 +161,9 @@ type sistemAsli struct {
 	cpu  sampelCPU
 	pct  float64
 	net  map[string]sampelNet
+
+	prosesor      string // tidak pernah berubah selama STB menyala, jadi /proc/cpuinfo cukup dibaca sekali
+	kenalProsesor bool
 
 	proses cuplikProses // lihat statistik.go
 }
@@ -352,6 +358,10 @@ func (s *sistemAsli) Ringkasan(ctx context.Context) (*Ringkasan, error) {
 		r.Nyala = int64(d)
 	}
 	r.CPU.Inti, r.CPU.Persen, r.CPU.Suhu = runtime.NumCPU(), s.persenCPU(), s.suhu()
+	if !s.kenalProsesor {
+		s.prosesor, s.kenalProsesor = namaProsesor(s.baca("proc/cpuinfo")), true
+	}
+	r.CPU.Nama, r.CPU.Arsi = s.prosesor, runtime.GOARCH
 	if n, err := strconv.Atoi(s.baca("sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")); err == nil {
 		r.CPU.MHz = n / 1000
 	}
@@ -363,6 +373,32 @@ func (s *sistemAsli) Ringkasan(ctx context.Context) (*Ringkasan, error) {
 	r.RAM, r.Swap = s.memori()
 	r.Disk, r.Jaringan = s.disk(), s.jaringan()
 	return r, nil
+}
+
+// intiARM memetakan isian "CPU part" buatan Arm (implementer 0x41) ke nama intinya. Hanya yang umum di STB dan papan kecil.
+var intiARM = map[string]string{"0xc07": "Cortex-A7", "0xc09": "Cortex-A9", "0xc0f": "Cortex-A15", "0xd03": "Cortex-A53", "0xd04": "Cortex-A35", "0xd05": "Cortex-A55",
+	"0xd07": "Cortex-A57", "0xd08": "Cortex-A72", "0xd09": "Cortex-A73", "0xd0a": "Cortex-A75", "0xd0b": "Cortex-A76", "0xd0d": "Cortex-A77", "0xd41": "Cortex-A78"}
+
+// namaProsesor mencari nama prosesor di isi /proc/cpuinfo. PC menulisnya di "model name". Papan ARM biasanya hanya
+// menulis nomor intinya, dan kalau intinya campuran (big.LITTLE) semuanya disebut.
+func namaProsesor(cpuinfo string) string {
+	arm, inti := false, []string{}
+	for _, l := range strings.Split(cpuinfo, "\n") {
+		k, v, ok := strings.Cut(l, ":")
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		switch {
+		case !ok || v == "":
+		case k == "model name":
+			return potong(strings.ToValidUTF8(v, "?"), 80)
+		case k == "CPU implementer":
+			arm = v == "0x41"
+		case k == "CPU part":
+			if n := intiARM[v]; arm && n != "" && !slices.Contains(inti, n) {
+				inti = append(inti, n)
+			}
+		}
+	}
+	return strings.Join(inti, " + ")
 }
 
 func cutAwalan(s, awal string) (string, bool) {

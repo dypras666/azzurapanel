@@ -35,6 +35,22 @@ function takarServer({ cpu, ram, disk }) {
   ];
 }
 
+// widgetSpek menulis perangkat keras dan perangkat lunak STB. Isinya nyaris tidak pernah berubah, jadi ikut jawaban yang sama dengan takaran.
+function widgetSpek(s) {
+  const { cpu, ram, swap, disk } = s;
+  const baris = [
+    [tj('Model perangkat'), s.model],
+    [tj('Prosesor'), [cpu.nama, tj`${cpu.inti} inti`, cpu.arsitektur].filter(Boolean).join(', ')],
+    ['RAM', ukuran(ram.total) + (swap.total ? tj`, swap ${ukuran(swap.total)}` : '')],
+    [tj('Penyimpanan'), disk.length > 0 && h('ul', null, disk.map((d) => h('li', null, `${ukuran(d.total)} ${d.jenis}, ${d.alat.replace(/^\/dev\//, '')}` + (d.tempat === '/' ? '' : tj` di ${d.tempat}`))))],
+    [tj('Sistem operasi'), s.os],
+    ['Kernel', s.kernel],
+    [tj('Nama host'), s.host],
+    ['AzzuraPanel', info.versi],
+  ].filter(([, v]) => v);
+  return { k: 'spek', judul: tj('Spesifikasi'), u: 'u4', isi: h('dl.rinci', null, baris.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])) };
+}
+
 // tujuanMasalah memberi halaman tempat satu masalah bisa dibereskan.
 const tujuanMasalah = (x) => (['firewall', 'waf', 'pembaruan'].includes(x.bagian) ? 'plugin/' + x.bagian : x.bagian === 'plugin' && x.judul.startsWith('Plugin ') ? 'katalog' : x.bagian !== 'ringkasan' && halaman[x.bagian] && x.bagian);
 
@@ -62,7 +78,7 @@ const ringkasan = {
       widgetJam(), widgetTanggal(), cpu, ram,
       { k: 'pakai', judul: tj('CPU dan RAM'), u: 'u4', kepala: pilihRentang(), isi: h('div', { id: 'g-pakai', 'data-tetap': '1' }) },
       { k: 'jaringan', judul: tj('Jaringan'), u: 'u4', kepala: pilihRentang(), isi: h('div', { id: 'g-jaringan', 'data-tetap': '1' }) },
-      ...takarLain,
+      ...takarLain, widgetSpek(s),
       daftar(tj('Aplikasi'), 'aplikasi', a.gagal, app, (x) => h('li', { kunci: x.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/aplikasi/' + en(x.nama) }, x.nama)), h('div.kanan', null, x.keadaan === 'jalan' && !x.sibuk && h('span.ukur.boleh-hilang', null, ukuran(x.memori)), statusApp(x))),
         () => kosong(tj('Belum ada aplikasi'), tj('Jalankan situs, API, atau bot JavaScript langsung di STB. Paling hemat RAM.'), h('a.tombol', { href: '#/aplikasi/baru' }, tj('Buat aplikasi')))),
       daftar(tj('Database'), 'database', d.gagal, [...(d.database || [])].sort((p, q) => q.ukuran - p.ukuran), (x) => h('li', { kunci: kunciDB(x) }, h('div.utama-baris', null, h('a.nama', { href: tautanDB(x) }, x.nama)), h('div.ukur', null, ukuran(x.ukuran) + ', ' + (akhir(x) ? tj('dicadangkan ') + lalu(akhir(x)) : tj('belum dicadangkan')))),

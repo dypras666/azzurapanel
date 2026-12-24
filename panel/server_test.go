@@ -216,6 +216,7 @@ func TestSistem(t *testing.T) {
 	tulis(t, a, "proc/uptime", "3661.55 1000.00\n")
 	tulis(t, a, "proc/loadavg", "0.42 0.38 0.31 1/200 999\n")
 	tulis(t, a, "proc/device-tree/model", "Amlogic Meson GXL (S905X) P212\x00")
+	tulis(t, a, "proc/cpuinfo", "processor\t: 0\nBogoMIPS\t: 48.00\nCPU implementer\t: 0x41\nCPU part\t: 0xd03\n\nprocessor\t: 1\nCPU implementer\t: 0x41\nCPU part\t: 0xd03\n")
 	tulis(t, a, "proc/net/dev", "Inter-|\n face |\n    lo: 5 0 0 0 0 0 0 0 5 0 0 0 0 0 0 0\n  eth0: 1000 0 0 0 0 0 0 0 500 0 0 0 0 0 0 0\npodman0: 9 0 0 0 0 0 0 0 9 0 0 0 0 0 0 0\n")
 	tulis(t, a, "proc/mounts", "/dev/mmcblk1p2 / ext4 rw 0 0\n/dev/mmcblk1p1 /boot vfat rw 0 0\n/dev/zram1 /var/log ext4 rw 0 0\noverlay /x overlay rw 0 0\n/dev/sda1 /mnt/ssd\\040besar ext4 rw 0 0\n/dev/mmcblk1p2 /srv ext4 rw 0 0\n")
 	tulis(t, a, "sys/class/thermal/thermal_zone0/temp", "53400\n")
@@ -230,6 +231,20 @@ func TestSistem(t *testing.T) {
 	}
 	if r.OS != "Armbian 26.11 trixie" || r.Model != "Amlogic Meson GXL (S905X) P212" || r.Nyala != 3661 || r.CPU.Suhu != 53.4 || r.CPU.MHz != 1512 || r.CPU.Beban[2] != 0.31 {
 		t.Errorf("%+v", r)
+	}
+	if r.CPU.Nama != "Cortex-A53" || r.CPU.Arsi == "" {
+		t.Errorf("prosesor: %+v", r.CPU)
+	}
+	for isi, mau := range map[string]string{
+		"model name\t: Intel(R) Celeron(R) N5105 @ 2.00GHz\nCPU part\t: 0xd03\n":                                        "Intel(R) Celeron(R) N5105 @ 2.00GHz",
+		"CPU implementer\t: 0x41\nCPU part\t: 0xd05\n\nCPU implementer\t: 0x41\nCPU part\t: 0xd0b\nCPU part\t: 0xd05\n": "Cortex-A55 + Cortex-A76",
+		"CPU implementer\t: 0x51\nCPU part\t: 0xd03\n":                                                                  "", // bukan buatan Arm: nomornya berarti lain
+		"CPU implementer\t: 0x41\nCPU part\t: 0xfff\n":                                                                  "",
+		"": "",
+	} {
+		if n := namaProsesor(isi); n != mau {
+			t.Errorf("namaProsesor(%q) = %q, mau %q", isi, n, mau)
+		}
 	}
 	if r.RAM.Persen != 50 || r.RAM.Total != 1816960<<10 || r.Swap.Terpakai != 0 {
 		t.Errorf("RAM: %+v %+v", r.RAM, r.Swap)
