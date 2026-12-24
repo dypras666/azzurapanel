@@ -98,7 +98,7 @@ const namaKelompok = { cadangan: tj('Cadangan'), database: tj('Database'), peman
 const kataPemicu = { masalah: tj('saat ada masalah baru'), cadangan: tj('setelah cadangan dibuat'), harian: tj('tiap hari'), jam: tj('tiap jam') };
 const biayaPlugin = (x) => (x.jenis === 'halaman' && !x.ukuran_mb ? tj('sudah ada di panel, ') : tj`${x.terpasang ? '' : '+'}${mega(x.ukuran_mb)} penyimpanan, `) + (x.jenis === 'alat' ? tj('tidak memakai RAM saat diam') : x.jenis === 'halaman' ? tj('tanpa proses tambahan') : tj`sekitar ${mega(x.ram_mb)} RAM`);
 // Plugin jenis halaman mengubah menu, jadi keterangan panel diambil lagi setelah pekerjaannya selesai.
-const laluKenali = (x) => (x.jenis === 'halaman' ? kenali : undefined);
+const laluKenali = (x) => (x.halaman ? kenali : undefined);
 const kataKeadaan = { siap: ['jalan', tj('Aktif')], jalan: ['jalan', tj('Jalan')], mati: ['mati', tj('Dimatikan')], hilang: ['gagal', tj('Container-nya tidak ada')], gagal: ['gagal', tj('Gagal')], berhenti: ['berhenti', tj('Berhenti')], dibuat: ['berhenti', tj('Belum dinyalakan')], jeda: ['berhenti', tj('Dijeda')] };
 // versiProgram menyebut versi program di dalam plugin container: yang terpasang, atau semua yang bisa dipilih saat memasang.
 const versiProgram = (x) => (x.terpasang ? x.versi_program : (x.pilihan_versi || []).map((v) => v.nama).join(', ')) || '';

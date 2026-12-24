@@ -4,6 +4,8 @@ Panel server yang ringan untuk STB dan server kecil berprosesor arm64. Satu prog
 
 ![Ringkasan](docs/layar-ringkasan.png)
 
+**[Coba demonya di browser](https://dypras666.github.io/azzurapanel/)** · [Live demo in English](https://dypras666.github.io/azzurapanel/en/)
+
 ## Perangkat yang cocok
 
 Syaratnya tiga: prosesor **arm64 (64-bit)**, sistem **Debian 13 (trixie)** atau turunannya seperti Armbian, dan **systemd**.
@@ -36,7 +38,7 @@ Panel ini dibuat untuk perangkat dengan RAM 1 sampai 2 GB.
 
    Pemasang memeriksa perangkatnya, mengunduh rilis terbaru, lalu menampilkan alamat panel dan kode awal.
 2. **Buka panel.** Buka alamat itu (port 8088) dari HP atau PC, masukkan kode awal, dan buat sandi.
-3. **Pilih yang dipakai.** Panduan di panel menanyakan bagian mana yang mau dinyalakan: aplikasi, database, container, domain. Paketnya baru diunduh saat dipilih, dan semuanya bisa diubah nanti.
+3. **Pilih yang dipakai.** Panduan di panel menanyakan bagian mana yang mau dinyalakan: aplikasi, database, container, domain, dan terminal. Paketnya baru diunduh saat dipilih, dan semuanya bisa diubah nanti.
 4. **Isi.** Buat aplikasi atau database pertama, atau pasang plugin dari halaman **Plugin**.
 5. **Buka ke internet (kalau perlu).** Sambungkan Cloudflare di halaman **Domain** supaya aplikasi bisa dibuka dari luar tanpa IP publik.
 

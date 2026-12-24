@@ -445,6 +445,19 @@ func TestCaraJalan(t *testing.T) {
 func TestKeadaanAplikasi(t *testing.T) {
 	t.Parallel()
 	m := buatMesin()
+	m.akar = t.TempDir()
+	cg := "sys/fs/cgroup/system.slice/uji.service/"
+	tulis(t, m.akar, cg+"memory.max", "max\n")
+	tulis(t, m.akar, cg+"memory.stat", "inactive_file 1048576\n")
+	tulis(t, m.akar, cg+"pids.current", "4\n")
+	pakai := "ActiveState=active\nSubState=running\nMemoryCurrent=3145728\nControlGroup=/system.slice/uji.service\n"
+	if k := m.urai("pakai", pakai+"IPIngressBytes=[no data]\nIPEgressBytes=[no data]"); k.Memori != 2<<20 || k.PakaiProgram != (PakaiProgram{Proses: 4}) {
+		t.Errorf("tanpa pencatatan: %+v", k)
+	}
+	tulis(t, m.akar, cg+"io.stat", "179:0 rbytes=10 wbytes=20\n")
+	if k := m.urai("pakai", pakai+"IPIngressBytes=30\nIPEgressBytes=40"); k.PakaiProgram != (PakaiProgram{0, 4, 10, 20, 30, 40, true, true}) {
+		t.Errorf("dengan pencatatan: %+v", k)
+	}
 	for _, x := range []struct {
 		blok string
 		mau  KeadaanApp

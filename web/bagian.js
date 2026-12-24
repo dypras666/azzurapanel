@@ -1,6 +1,6 @@
 // Potongan tampilan yang dipakai lebih dari satu halaman.
 import { bahasa, daftarBahasa, gantiBahasa, tj, tjs } from './bahasa.js';
-import { h, ikon, pecahWaktu, tombol } from './dom.js';
+import { angka, h, ikon, pecahWaktu, persen, tombol, ukuran } from './dom.js';
 import { info, kolom } from './inti.js';
 
 export const en = encodeURIComponent;
@@ -54,7 +54,7 @@ export function kotakLog(isi, nama) {
 }
 
 // Alamat STB yang dipakai perangkat lain di rumah. Lewat alamat publik hanya panelnya yang terbuka, jadi port lain memakai IP rumahnya.
-export const alamatDB = () => (info.dari_internet || ['localhost', '127.0.0.1'].includes(location.hostname) ? info.ip || info.host : location.hostname);
+export const alamatDB = () => (info.demo || info.dari_internet || ['localhost', '127.0.0.1'].includes(location.hostname) ? info.ip || info.host : location.hostname);
 
 export const bukaPort = (n) => h('a.port', { href: `http://${alamatDB()}:${n}`, target: '_blank', rel: 'noopener', title: tj`Buka port ${n} di tab baru` }, tj('port ') + n, ikon('luar'));
 export function tautanPort(p) {
@@ -147,4 +147,22 @@ export function gambarSTB(tingkat = '') {
     h('path.stb-ombak', { d: 'M52 35.500c4.700-4.600 9.300-4.600 14 0s9.300 4.600 14 0' }),
     h('circle.led-cahaya' + (tingkat && '.' + tingkat), { cx: 21, cy: 35, r: 7 }), h('circle.led' + (tingkat && '.' + tingkat), { cx: 21, cy: 35, r: 3.2 }),
     h('path.stb-kaki', { d: 'M18 49h14v4H18zM100 49h14v4h-14z' }));
+}
+
+// ---- pemakaian container dan aplikasi ----
+
+export const pakaiRAM = (c) => ukuran(c.memori) + (c.memori_maks ? ' / ' + ukuran(c.memori_maks) : '');
+
+// bagianPakai adalah bagian Pemakaian di rincian container dan aplikasi. tanpaJaringan menjelaskan kenapa jaringannya tidak terhitung.
+export function bagianPakai(c, tanpaJaringan) {
+  const ram = c.memori_maks ? c.memori / c.memori_maks * 100 : 0, penuh = ram >= 95 ? 'bahaya' : ram >= 85 ? 'awas' : '';
+  const satu = (nama, nilai, ket, isi, tingkat = '') => h('div.meter' + (tingkat && '.' + tingkat), { kunci: nama }, h('dt', null, nama), h('dd', null, h('div.nilai', null, nilai),
+    isi != null && h('div.batang', { 'aria-hidden': 'true' }, h('i', { gaya: { width: Math.max(1.5, Math.min(100, isi)) + '%' } })), h('div.ket', null, tingkat && ikon('awas'), h('span', null, ket))));
+  return h('section.bagian', { kunci: 'pakai' }, h('div.judul', null, h('h3', null, tj('Pemakaian'))),
+    h('dl.kotak.meter-kisi.dua', null,
+      satu(tj('RAM'), ukuran(c.memori), c.memori_maks ? tj`${persen(ram)} dari batas ${ukuran(c.memori_maks)}` : tj('tanpa batas'), c.memori_maks ? ram : null, penuh),
+      satu(tj('CPU'), persen(c.cpu_persen), tj`dari seluruh inti, ${angka(c.proses)} proses dan utas`, c.cpu_persen),
+      c.disk_terhitung ? satu(tj('Disk'), ukuran(c.disk_baca + c.disk_tulis), tj`baca ${ukuran(c.disk_baca)}, tulis ${ukuran(c.disk_tulis)}`) : satu(tj('Disk'), '-', tj('terhitung setelah dimulai ulang')),
+      c.jaringan_terhitung ? satu(tj('Jaringan'), ukuran(c.jaringan_masuk + c.jaringan_keluar), tj`masuk ${ukuran(c.jaringan_masuk)}, keluar ${ukuran(c.jaringan_keluar)}`) : satu(tj('Jaringan'), '-', tanpaJaringan)),
+    h('p.kecil.redup', null, tj('Disk dan jaringan dihitung sejak terakhir dinyalakan.')));
 }

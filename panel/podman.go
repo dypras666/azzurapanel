@@ -40,6 +40,19 @@ type Container struct {
 	Mulai      time.Time `json:"mulai"`
 	Memori     uint64    `json:"memori"`
 	CPU        float64   `json:"cpu_persen"`
+	PakaiProgram
+}
+
+// PakaiProgram melengkapi memori dan CPU sebuah container atau aplikasi. Disk dan jaringan dihitung sejak terakhir dinyalakan.
+type PakaiProgram struct {
+	MemoriMaks     uint64 `json:"memori_maks"` // 0 berarti tanpa batas
+	Proses         int    `json:"proses"`      // termasuk utas, sama seperti hitungan kernel
+	DiskBaca       uint64 `json:"disk_baca"`
+	DiskTulis      uint64 `json:"disk_tulis"`
+	JaringanMasuk  uint64 `json:"jaringan_masuk"`
+	JaringanKeluar uint64 `json:"jaringan_keluar"`
+	DiskAda        bool   `json:"disk_terhitung"`
+	JaringanAda    bool   `json:"jaringan_terhitung"`
 }
 
 type RinciContainer struct {
@@ -218,6 +231,8 @@ func (p *podman) semua(ctx context.Context) ([]Container, error) {
 		Created   time.Time
 		StartedAt int64
 		IsInfra   bool
+		Pid       int
+		Networks  []string
 		Ports     []struct {
 			HostIP        string `json:"host_ip"`
 			ContainerPort int    `json:"container_port"`
@@ -247,7 +262,14 @@ func (p *podman) semua(ctx context.Context) ([]Container, error) {
 			}
 		}
 		if c.Keadaan == "jalan" {
-			c.Memori, c.CPU, _ = p.ukur("machine.slice/libpod-" + x.ID + ".scope")
+			cg := "machine.slice/libpod-" + x.ID + ".scope"
+			var cache uint64
+			c.Memori, c.CPU, _ = p.ukur(cg)
+			c.PakaiProgram, cache = ukurRinci(p.akar, cg)
+			c.Memori -= min(cache, c.Memori)
+			if x.Pid > 0 && len(x.Networks) > 0 { // tanpa jaringan sendiri, yang terbaca justru lalu lintas seluruh STB
+				c.JaringanMasuk, c.JaringanKeluar, c.JaringanAda = p.ukurJaringan(x.Pid)
+			}
 		}
 		out = append(out, c)
 	}
@@ -273,6 +295,60 @@ func (p *podman) ukur(cgroup string) (mem uint64, cpu float64, ada bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return mem, hitungCPU(p.stat, cgroup, usec), true
+}
+
+// ukurRinci membaca batas memori, jumlah proses, dan pemakaian disk dari cgroup. Nilai cache adalah salinan berkas di RAM
+// yang langsung dilepas kernel saat dibutuhkan, jadi tidak dihitung sebagai pemakaian.
+func ukurRinci(akar, cgroup string) (x PakaiProgram, cache uint64) {
+	baca := func(nama string) string {
+		b, err := os.ReadFile(filepath.Join(akar, "sys/fs/cgroup", cgroup, nama))
+		x.DiskAda = err == nil // yang terakhir dibaca adalah io.stat
+		return strings.TrimSpace(string(b))
+	}
+	x.MemoriMaks, _ = strconv.ParseUint(baca("memory.max"), 10, 64) // isinya "max" kalau tanpa batas
+	x.Proses, _ = strconv.Atoi(baca("pids.current"))
+	for l := range strings.Lines(baca("memory.stat")) {
+		if v, ok := strings.CutPrefix(l, "inactive_file "); ok {
+			cache, _ = strconv.ParseUint(strings.TrimSpace(v), 10, 64)
+			break
+		}
+	}
+	for l := range strings.Lines(baca("io.stat")) {
+		f := strings.Fields(l)
+		if len(f) == 0 {
+			continue
+		}
+		// zram dan perangkat maya lain dilewati: isinya RAM, atau sudah terhitung di disk di bawahnya.
+		if t, err := os.Readlink(filepath.Join(akar, "sys/dev/block", f[0])); err == nil && strings.Contains(filepath.ToSlash(t), "/virtual/") {
+			continue
+		}
+		for _, k := range f[1:] {
+			if v, ok := strings.CutPrefix(k, "rbytes="); ok {
+				n, _ := strconv.ParseUint(v, 10, 64)
+				x.DiskBaca += n
+			} else if v, ok := strings.CutPrefix(k, "wbytes="); ok {
+				n, _ := strconv.ParseUint(v, 10, 64)
+				x.DiskTulis += n
+			}
+		}
+	}
+	return x, cache
+}
+
+// ukurJaringan menjumlahkan lalu lintas container dari sudut pandang proses utamanya.
+func (p *podman) ukurJaringan(pid int) (masuk, keluar uint64, ada bool) {
+	b, err := os.ReadFile(filepath.Join(p.akar, "proc", strconv.Itoa(pid), "net/dev"))
+	for l := range strings.Lines(string(b)) {
+		nama, isi, titik := strings.Cut(l, ":")
+		f := strings.Fields(isi)
+		if !titik || len(f) < 9 || strings.TrimSpace(nama) == "lo" {
+			continue
+		}
+		m, _ := strconv.ParseUint(f[0], 10, 64)
+		k, _ := strconv.ParseUint(f[8], 10, 64)
+		masuk, keluar = masuk+m, keluar+k
+	}
+	return masuk, keluar, err == nil
 }
 
 // hitungCPU membandingkan waktu CPU dengan pengukuran sebelumnya, dalam persen dari seluruh inti.

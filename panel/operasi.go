@@ -68,7 +68,7 @@ func (p *Panel) daftarkan() {
 	}
 	p.ops = slices.Concat(p.ops, p.opsAplikasi(), p.opsBun(), []*Operasi{
 		{ID: "container_daftar", Judul: "Daftar container", Metode: "GET", Jalur: "/container", Izin: IzinBaca,
-			Ket: "Semua container beserta keadaan, port, serta pemakaian memori dan CPU.",
+			Ket: "Semua container beserta keadaan, port, serta pemakaian memori, CPU, disk, dan jaringan. Disk dan jaringan dalam byte sejak container dinyalakan; memori_maks 0 berarti tanpa batas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				l, err := p.wadah.Daftar(ctx)
 				return map[string]any{"container": l}, err

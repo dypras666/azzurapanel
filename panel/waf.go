@@ -871,3 +871,13 @@ func (p *Panel) opsWAF() []*Operasi {
 			}},
 	}
 }
+
+// tanpaBising membuang pesan TLS yang muncul tiap kali browser menolak sertifikat buatan sendiri.
+type tanpaBising struct{}
+
+func (tanpaBising) Write(b []byte) (int, error) {
+	if !strings.Contains(string(b), "TLS handshake error") {
+		log.Print(strings.TrimSpace(string(b)))
+	}
+	return len(b), nil
+}

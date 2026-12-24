@@ -23,7 +23,7 @@ export function ingat(k, v) {
 
 // ---- lambang aplikasi di dok ----
 
-const WARNA = { ringkasan: 'biru', aplikasi: 'arang', database: 'jingga', container: 'toska', domain: 'nila', layanan: 'hijau', terminal: 'hitam', dbm: 'kuning', fm: 'langit', statistik: 'merah', wifi: 'biru', plugin: 'ungu', api: 'dadu', riwayat: 'jingga', pengaturan: 'abu', lainnya: 'abu' };
+const WARNA = { ringkasan: 'biru', aplikasi: 'arang', database: 'jingga', container: 'toska', domain: 'nila', layanan: 'hijau', terminal: 'hitam', dbm: 'kuning', fm: 'langit', statistik: 'merah', asisten: 'ungu', wifi: 'biru', plugin: 'ungu', api: 'dadu', riwayat: 'jingga', pengaturan: 'abu', lainnya: 'abu' };
 const WARNA_LAIN = ['biru', 'hijau', 'jingga', 'ungu', 'merah', 'toska', 'nila', 'dadu'];
 // Halaman yang belum punya warna sendiri mendapat warna dari namanya, jadi selalu sama.
 export const warnaApp = (k) => WARNA[k] || WARNA_LAIN[[...k].reduce((n, c) => (n * 31 + c.codePointAt(0)) % WARNA_LAIN.length, 0)];

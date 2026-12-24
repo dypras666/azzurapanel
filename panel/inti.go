@@ -13,7 +13,7 @@ import (
 )
 
 // Versi ditampilkan di panel, API, dan MCP.
-const Versi = "1.0.16"
+const Versi = "1.0.18"
 
 // Izin menentukan seberapa jauh sebuah sesi atau token boleh bertindak.
 type Izin int
@@ -74,6 +74,8 @@ type Operasi struct {
 	Param  []Param
 	Jalan  func(ctx context.Context, a Arg) (any, error)
 	Modul  string // bagian panel pemiliknya. Kosong: selalu tersedia
+	// Senyap: tidak dicatat di riwayat panel dan tidak ditawarkan sebagai alat MCP, misalnya isi obrolan pribadi.
+	Senyap bool
 	// Halaman adalah kunci halaman milik plugin jenis halaman. Operasinya hanya ada selama plugin itu aktif.
 	Halaman string
 	ruas    []string

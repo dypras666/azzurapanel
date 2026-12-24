@@ -62,6 +62,7 @@ type Panel struct {
 	plugin       keadaanPlugin
 	fw           keadaanFirewall
 	wifi         keadaanWifi
+	asisten      keadaanAsisten
 	waf          keadaanWAF
 	pembaruan    keadaanPembaruan
 	terminal     keadaanTerminal
@@ -198,7 +199,7 @@ func (p *Panel) Jalankan(ctx context.Context, o *Pelaku, op *Operasi, isian map[
 	if err != nil {
 		hasil = nil
 	}
-	if op.mengubah() {
+	if op.mengubah() && !op.Senyap {
 		go p.segarkanFirewall(context.Background()) // port yang baru dipakai atau dilepas langsung ikut
 		c := Catatan{Pelaku: o.Nama, Lewat: o.Lewat, IP: o.IP, Aksi: op.Judul, Isian: ringkasIsian(op, a)}
 		if t, ok := hasil.(*Tugas); ok {
@@ -239,7 +240,7 @@ func (p *Panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "+sumberBingkai)
-	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+	h.Set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=(), usb=()")
 	defer func() {
 		if x := recover(); x != nil {
 			if x == http.ErrAbortHandler {
