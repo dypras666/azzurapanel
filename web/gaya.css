@@ -853,7 +853,35 @@ select.bahasa:hover, select.bahasa:focus-visible { border-color: var(--garis-isi
 .fm-kolom-nama button span { overflow: hidden; text-overflow: ellipsis; }
 .fm-kolom-nama button:hover span { text-decoration: underline; }
 .fm-kosong { padding: 1.5rem 1rem; text-align: center; }
-@media (max-width: 719px) { .fm-tabel .fm-jenis, .fm-tabel .fm-waktu { display: none; } }
+.fm-alat .ikon-hp .ikon, .fm-batal { display: none; }
+@media (max-width: 719px) {
+  .fm-tabel .fm-jenis, .fm-tabel .fm-waktu { display: none; }
+  /* Tanpa pilihan: hanya Unggah, Berkas, dan Folder, sama lebar dalam satu baris. */
+  .fm-alat { display: block; padding: 0; border: 0; background: none; }
+  .fm-alat:not(:has(.tombol:enabled)) { display: none; }
+  .fm-alat .tombol:disabled { display: none; }
+  .fm-jumlah { display: block; }
+  .fm-buat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .fm-buat .tombol { min-height: 44px; justify-content: center; }
+  /* Ada pilihan: bilah di bawah layar menutupi menu bawah, supaya daftarnya tidak bergeser saat dicentang. */
+  .fm-alat.dipilih { position: fixed; z-index: 7; inset: auto 0 0 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; gap: .25rem; padding: .25rem max(.5rem, env(safe-area-inset-right)) calc(.5rem + env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); border-top: 1px solid var(--garis); border-radius: 16px 16px 0 0; background: var(--bidang); box-shadow: var(--bayang); }
+  .fm-alat.dipilih .fm-buat { display: none; }
+  .fm-alat.dipilih .fm-kelompok:not(.fm-buat) { display: contents; }
+  .fm-alat.dipilih .fm-jumlah { order: -2; grid-column: span 3; margin: 0; padding-left: .5rem; font-weight: 600; color: var(--teks); }
+  .fm-alat.dipilih .fm-batal { order: -1; display: inline-flex; justify-content: center; }
+  .fm-alat.dipilih .fm-kelompok .tombol { flex-direction: column; justify-content: center; gap: .25rem; min-width: 0; min-height: 56px; padding: .25rem; border: 0; border-radius: 10px; background: none; font-size: .75rem; line-height: 1.2; white-space: nowrap; }
+  .fm-alat.dipilih .fm-kelompok .tombol:active { background: var(--cekung); }
+  .fm-alat.dipilih .fm-kelompok .ikon { display: block; width: 22px; height: 22px; }
+  .ada-pilihan { padding-bottom: 5.5rem; }
+  .ada-pilihan:has(.fm-buat .tombol:enabled) { padding-top: 3.5rem; } /* tempat tombol buat baru yang sedang disembunyikan */
+  /* Letak folder satu baris yang bisa digeser, saringan di baris bawahnya. */
+  .fm-atas { flex-wrap: wrap; gap: .25rem; padding: .25rem .25rem .5rem .5rem; }
+  .fm-remah { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .fm-remah::-webkit-scrollbar { display: none; }
+  .fm-remah > * { flex: none; }
+  .fm-remah .tombol, .fm-remah strong { padding: 0 .375rem; }
+  .fm-atas input { order: 1; flex: 1 0 100%; margin-right: .25rem; min-height: 44px; }
+}
 @media (min-width: 900px) {
   .fm { grid-template-columns: 230px minmax(0, 1fr); }
   .fm-pohon { display: block; }
