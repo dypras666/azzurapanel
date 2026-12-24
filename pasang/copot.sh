@@ -1,7 +1,7 @@
 #!/bin/sh
 # Mencopot AzzuraPanel. Jalankan sebagai root: sh /opt/azzurapanel/copot.sh
 #
-# Yang dibuang: panel, layanannya, Bun, cloudflared, dan skrip plugin. Aturan firewall dan setelan optimasi ikut dilepas.
+# Yang dibuang: panel, layanannya, Bun, mesin Next.js, cloudflared, dan skrip plugin. Aturan firewall dan setelan optimasi ikut dilepas.
 # Yang dibiarkan: data panel, kode aplikasi, data plugin, container, serta MariaDB dan isinya.
 #
 #   AZZURA_HAPUS_DATA=1 sh /opt/azzurapanel/copot.sh

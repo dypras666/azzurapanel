@@ -44,6 +44,17 @@ Panel ini dibuat untuk perangkat dengan RAM 1 sampai 2 GB.
 
 Setelah itu panel memperbarui diri sendiri dari rilis di repo ini.
 
+## Contoh: situs Next.js
+
+Situs Next.js dibangun di PC, lalu hasilnya diunggah di halaman **Aplikasi** (Buat aplikasi, lalu Situs Next.js). Isi `output: 'standalone'` di `next.config`, lalu jalankan di folder proyeknya:
+
+```sh
+npx next build
+tar -czf situs.tar.gz .next/standalone .next/static public
+```
+
+Hapus `public` dari perintahnya kalau proyeknya tidak punya folder itu. Di STB situsnya dilayani [azzuranext](https://github.com/dypras666/azzuranext), program Rust yang menjawab hampir semua pengunjung dari simpanan di disk. Situs kecil dengan Next.js 16 memakai 56 MB RAM di HG680P, dan halaman yang sudah tersimpan dijawab dalam 2 milidetik.
+
 ## Contoh: ujian sekolah (CBT)
 
 [contoh/cbt-rust](contoh/cbt-rust) adalah aplikasi ujian yang ditulis dengan Rust: ada ruang admin, guru, wali kelas, dan pengawas, bank soal, serta laporan. Di STB Fiberhome HG680P (RAM 2 GB), uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal. [Coba demonya di STB asli](https://dypras666.github.io/azzurapanel/aplikasi/). [Hasil lengkap dan cara mengujinya](contoh/cbt-rust#hasil-uji-beban).

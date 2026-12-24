@@ -29,7 +29,7 @@ const sandiUji = "kucing-lompat-42"
 
 func init() {
 	cepatDemo, putaranSandi = true, 1000
-	alamatRegistri, _ = registriDemo()
+	alamatRegistri, nextTeruji, _ = registriDemo()
 	alamatCloudflare, alamatACME, _ = cloudflareDemo()
 	jedaTunnel, jedaPindai, jedaACME, jedaSebar = time.Millisecond, time.Millisecond, time.Millisecond, []time.Duration{0, 0}
 }

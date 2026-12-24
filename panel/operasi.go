@@ -66,7 +66,7 @@ func (p *Panel) daftarkan() {
 				return beres("Zona waktu sekarang %s", a.S("zona")), p.sistem.AturZona(ctx, a.S("zona"))
 			}},
 	}
-	p.ops = slices.Concat(p.ops, p.opsAplikasi(), p.opsBun(), []*Operasi{
+	p.ops = slices.Concat(p.ops, p.opsAplikasi(), p.opsBun(), p.opsNext(), []*Operasi{
 		{ID: "container_daftar", Judul: "Daftar container", Metode: "GET", Jalur: "/container", Izin: IzinBaca,
 			Ket: "Semua container beserta keadaan, port, serta pemakaian memori, CPU, disk, dan jaringan. Disk dan jaringan dalam byte sejak container dinyalakan; memori_maks 0 berarti tanpa batas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {

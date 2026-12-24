@@ -1,6 +1,8 @@
 package main
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -129,49 +131,91 @@ func (m *mesinCloudflared) Pasang(ctx context.Context, terbaru bool, lapor func(
 	if kini != "" && bandingVersi(r.versi, kini) <= 0 {
 		return nil
 	}
-	if err := os.MkdirAll(m.folder, 0o755); err != nil {
-		return err
-	}
-	if _, _, sisa, err := ukurDisk(m.folder); err == nil && sisa < 200<<20 {
-		return galat(507, "penyimpanan STB tinggal %d MB, tidak cukup untuk memasang cloudflared", sisa>>20)
-	}
-	sisa, _ := filepath.Glob(filepath.Join(m.folder, ".unduh-*")) // unduhan yang terputus saat STB mati
-	for _, x := range sisa {
-		_ = os.Remove(x)
-	}
-	f, err := os.CreateTemp(m.folder, ".unduh-")
+	f, err := unduhProgram(ctx, m.folder, "cloudflared", "", r, lapor)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	lapor(fmt.Sprintf("Mengunduh cloudflared %s, %d MB", r.versi, r.ukuran>>20))
-	resp, err := ambilHTTP(ctx, r.alamat, "")
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	h := sha256.New()
-	isi := &penghitung{r: io.LimitReader(resp.Body, 200<<20), total: r.ukuran, lapor: func(n int64) { lapor(fmt.Sprintf("Mengunduh cloudflared %s, %d%%", r.versi, n)) }}
-	if _, err := io.Copy(io.MultiWriter(f, h), isi); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return galat(502, "unduhan cloudflared terputus: %v", err)
-	}
-	if hex.EncodeToString(h.Sum(nil)) != r.cap {
-		return galat(502, "unduhan cloudflared rusak, sidik jarinya tidak cocok")
-	}
-	if err := errorPertama(f.Chmod(0o755), f.Sync(), f.Close()); err != nil {
-		return err
-	}
-	if s, err := jalankan(ctx, nil, f.Name(), "--version"); err != nil || !strings.Contains(s, r.versi) {
+	defer os.Remove(f)
+	if s, err := jalankan(ctx, nil, f, "--version"); err != nil || !strings.Contains(s, r.versi) {
 		return galat(502, "cloudflared %s tidak bisa jalan di STB ini: %s", r.versi, potong(fmt.Sprint(s, err), 300))
 	}
-	if err := os.Rename(f.Name(), filepath.Join(m.folder, "cloudflared")); err != nil {
+	if err := os.Rename(f, filepath.Join(m.folder, "cloudflared")); err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(m.folder, "versi"), []byte(r.versi+"\n"), 0o644)
+}
+
+// unduhProgram mengunduh satu program ke berkas sementara di folder, siap dicoba lalu dipindahkan ke tempatnya. Yang sidik
+// jarinya tidak cocok dibuang. dalam adalah letak programnya di dalam .tar.gz; kosong berarti unduhannya langsung programnya.
+func unduhProgram(ctx context.Context, folder, nama, dalam string, r rilisProgram, lapor func(string)) (berkas string, err error) {
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return "", err
+	}
+	if _, _, sisa, err := ukurDisk(folder); err == nil && sisa < 200<<20 {
+		return "", galat(507, "penyimpanan STB tinggal %d MB, tidak cukup untuk memasang %s", sisa>>20, nama)
+	}
+	sisa, _ := filepath.Glob(filepath.Join(folder, ".unduh-*")) // unduhan yang terputus saat STB mati
+	for _, x := range sisa {
+		_ = os.Remove(x)
+	}
+	f, err := os.CreateTemp(folder, ".unduh-")
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		f.Close()
+		if err != nil {
+			_ = os.Remove(f.Name())
+		}
+	}()
+	lapor(fmt.Sprintf("Mengunduh %s %s, %d MB", nama, r.versi, r.ukuran>>20))
+	resp, err := ambilHTTP(ctx, r.alamat, "")
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	h := sha256.New()
+	isi := io.TeeReader(&penghitung{r: io.LimitReader(resp.Body, 200<<20), total: r.ukuran, lapor: func(n int64) { lapor(fmt.Sprintf("Mengunduh %s %s, %d%%", nama, r.versi, n)) }}, h)
+	program := isi
+	if dalam != "" {
+		program, err = cariDiTar(isi, dalam)
+	}
+	if err == nil {
+		_, err = io.Copy(f, program)
+	}
+	if err == nil {
+		_, err = io.Copy(io.Discard, isi) // sisa berkas tetap dibaca supaya sidik jarinya lengkap
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		return "", galat(502, "unduhan %s terputus: %v", nama, err)
+	}
+	if hex.EncodeToString(h.Sum(nil)) != r.cap {
+		return "", galat(502, "unduhan %s rusak, sidik jarinya tidak cocok", nama)
+	}
+	return f.Name(), errorPertama(f.Chmod(0o755), f.Sync(), f.Close())
+}
+
+// cariDiTar maju sampai berkas bernama itu di dalam .tar.gz, lalu mengembalikan isinya.
+func cariDiTar(r io.Reader, nama string) (io.Reader, error) {
+	z, err := gzip.NewReader(r)
+	if err != nil {
+		return nil, err
+	}
+	for t := tar.NewReader(z); ; {
+		k, err := t.Next()
+		if err == io.EOF {
+			return nil, errors.New(nama + " tidak ada di dalamnya")
+		}
+		if err != nil {
+			return nil, err
+		}
+		if k.Name == nama && k.Typeflag == tar.TypeReg {
+			return t, nil
+		}
+	}
 }
 
 func unitUntuk(cepat bool) string {

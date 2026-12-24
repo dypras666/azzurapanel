@@ -1,10 +1,10 @@
-// Halaman Aplikasi (kode JavaScript dan TypeScript yang dijalankan Bun) dan versi Bun.
+// Halaman Aplikasi (kode yang dijalankan Bun, program jadi, dan situs Next.js), versi Bun, dan mesin Next.js.
 import { tj, tjs } from './bahasa.js';
 import { angka, h, ikon, lalu, persen, tombol, ukuran, waktu } from './dom.js';
 import { alamatDB, bagianPakai, barisGanda, bukaPort, coba, en, kepala, kirimBerkas, kosong, kotakLog, pakaiRAM, pilahan, status } from './bagian.js';
 import { barisInternet } from './domain.js';
 import { halamanLalin, tautanLalin } from './lalin.js';
-import { ambil, formulir, info, kabar, kerjakan, kolom, kotakGalat, lembar, memuat, minta, pantau, pilih, ruang, segarkan, tanya } from './inti.js';
+import { ambil, formulir, info, kabar, kerjakan, kolom, kotakGalat, lembar, memuat, minta, pantau, pilih, ruang, salin, segarkan, tanya } from './inti.js';
 
 const kataApp = { jalan: tj('Jalan'), berhenti: tj('Berhenti'), 'belum dipasang': tj('Belum dipasang') };
 export function statusApp(a) {
@@ -12,6 +12,8 @@ export function statusApp(a) {
   if (a.keadaan !== 'gagal') return status(a.keadaan.replace(' ', '-'), kataApp[a.keadaan] || a.keadaan);
   return status('gagal', a.kehabisan_memori ? tj('Kehabisan memori') : a.kode_keluar ? tj`Gagal, kode ${a.kode_keluar}` : tj('Terus berhenti'));
 }
+const jenisApp = (a) => (a.jenis === 'next' ? 'Next.js' : a.jenis === 'biner' ? tj('Program jadi') : tj('Bun ') + a.bun);
+const versiNext = (v) => `azzuranext ${v.azzuranext}, Node ${v.node}`;
 export const urutApp = (a) => ({ gagal: 0, jalan: 1, berhenti: 2 }[a.keadaan] ?? 3);
 const pilahApp = (di) => pilahan(tj('Bagian aplikasi'), [['aplikasi', tj('Aplikasi')], ['bun', tj('Versi Bun')]], di);
 
@@ -34,7 +36,7 @@ const aplikasi = {
     kepala(tj('Aplikasi'), h('a.tombol.utama', { href: '#/aplikasi/baru' }, ikon('tambah'), tj('Buat aplikasi'))),
     pilahApp('aplikasi'),
     l.length ? h('ul.daftar.kotak', null, l.map((a) => h('li', { kunci: a.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/aplikasi/' + en(a.nama) }, a.nama),
-      h('div.ket', null, statusApp(a), h('span', null, a.jenis === 'biner' ? tj('Program jadi') : tj('Bun ') + a.bun), a.keadaan === 'jalan' && h('span.ukur-hp', null, tj`RAM ${pakaiRAM(a)}, CPU ${persen(a.cpu_persen)}`), a.keadaan === 'jalan' && a.port > 0 && bukaPort(a.port))),
+      h('div.ket', null, statusApp(a), h('span', null, jenisApp(a)), a.keadaan === 'jalan' && h('span.ukur-hp', null, tj`RAM ${pakaiRAM(a)}, CPU ${persen(a.cpu_persen)}`), a.keadaan === 'jalan' && a.port > 0 && bukaPort(a.port))),
       h('div.kanan', null, a.keadaan === 'jalan' && h('div.ukur.boleh-hilang', null, h('div', null, pakaiRAM(a)), h('div', null, tj`CPU ${persen(a.cpu_persen)}`)), a.keadaan === 'jalan' && tautanLalin(a.nama, true), tombolApp(a)))))
       : kosong(tj('Belum ada aplikasi'), tj('Jalankan situs, API, atau bot JavaScript dan TypeScript langsung di STB. Tanpa container, jadi paling hemat RAM.'), h('a.tombol.utama', { href: '#/aplikasi/baru' }, tj('Buat aplikasi pertama'))),
   ],
@@ -66,15 +68,17 @@ function lembarApp(nama, tutup) {
       h('dl.rinci', null,
         h('dt', null, tj('Keadaan')), h('dd', null, statusApp(a)),
         a.keadaan === 'jalan' && [h('dt', null, tj('Menyala', 'sejak')), h('dd', null, waktu(a.mulai))],
-        a.jenis === 'biner' ? [h('dt', null, tj('Jenis')), h('dd', null, tj('Program jadi'))] : [h('dt', null, tj('Versi Bun')), h('dd', null, a.bun, r.kompilasi && tj(', dikompilasi'))],
+        a.jenis ? [h('dt', null, tj('Jenis')), h('dd', null, jenisApp(a))] : [h('dt', null, tj('Versi Bun')), h('dd', null, a.bun, r.kompilasi && tj(', dikompilasi'))],
+        a.mesin?.node && [h('dt', null, tj('Dilayani')), h('dd', null, versiNext(a.mesin))],
+        r.build && [h('dt', null, tj('Nomor build')), h('dd', null, h('code', null, r.build))],
         a.port > 0 && [h('dt', null, tj('Port')), h('dd', null, a.keadaan === 'jalan' ? bukaPort(a.port) : a.port), siap && barisInternet(d, 'aplikasi', nama)],
-        r.berkas && [h('dt', null, tj('Berkas utama')), h('dd', null, h('code', null, r.berkas))],
+        r.berkas && r.berkas !== '.' && [h('dt', null, a.jenis === 'next' ? tj('Folder situs') : tj('Berkas utama')), h('dd', null, h('code', null, r.berkas))],
         env.length > 0 && [h('dt', null, tj('Variabel')), h('dd', null, h('ul', null, env.map((k) => h('li', null, h('code', null, `${k}=${a.env[k]}`)))))],
         h('dt', null, tj('Saat STB menyala')), h('dd', null, a.otomatis ? tj('ikut menyala sendiri') : tj('tidak ikut menyala')),
         r.catatan && [h('dt', null, tj('Catatan', 'keterangan')), h('dd', null, tjs(r.catatan))]),
       h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Kode'))),
         h('p.antara', null, a.github ? [tj('Diambil dari '), h('a', { href: a.github, target: '_blank', rel: 'noopener' }, a.github.replace(/^https:\/\/github\.com\//, '')), '. '] : null, tj('Foldernya '), h('code', null, '/srv/aplikasi/' + nama), '.'),
-        h('div.deret', null, tombol(tj('Lihat berkas'), () => berkasApp(nama, L), { ikon: 'log' }), tombol(tj('Unggah'), () => unggahApp(nama), { ikon: 'unggah' }),
+        h('div.deret', null, tombol(tj('Lihat berkas'), () => berkasApp(nama, L), { ikon: 'log' }), tombol(tj('Unggah'), () => unggahApp(nama, a.jenis), { ikon: 'unggah' }),
           a.github ? tombol(tj('Ambil yang terbaru'), (e) => pasangApp(e, nama, true), { ikon: 'unduh' }) : siap && tombol(tj('Pasang ulang'), (e) => pasangApp(e, nama), { ikon: 'ulang' }))),
       h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Log')), h('div.pilah', { role: 'group', 'aria-label': tj('Isi log') }, [['jalan', tj('Aplikasi')], ['pasang', tj('Pemasangan')]].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === di), onclick: () => { bagian = k; L.segarkan(); } }, t)))),
         log.gagal ? kotakGalat(log.gagal) : kotakLog(log.log, tj('Log aplikasi'))),
@@ -95,9 +99,14 @@ async function hapusApp(e, nama, L) {
   });
 }
 
-function unggahApp(nama) {
-  const L = lembar(tj('Unggah kode ') + nama, { keras: true }), berkas = h('input', { type: 'file', accept: '.zip,.tar.gz,.tgz', name: 'berkas' });
-  L.isi(formulir(ruang(tj('Berkas'), berkas, tj('Arsip .zip atau .tar.gz berisi proyeknya, tanpa node_modules. Berkas yang bernama sama akan ditimpa, lalu aplikasi dipasang ulang.')), async (f, t) => {
+// Perintahnya sama di Windows, macOS, dan Linux.
+const petunjukNext = () => h('div.ruang', null, h('span.label', null, tj('Buat arsipnya di PC, setelah next build')), salin('tar -czf situs.tar.gz .next/standalone .next/static public', tj('Salin perintah')),
+  h('p.bantu', null, tj("Jalankan di folder proyeknya. next.config harus berisi output: 'standalone'. Variabel NEXT_PUBLIC_ diisi di PC, karena ikut tertanam saat build.")));
+
+function unggahApp(nama, jenis) {
+  const L = lembar(tj('Unggah kode ') + nama, { keras: true }), berkas = h('input', { type: 'file', accept: '.zip,.tar.gz,.tgz', name: 'berkas' }), next = jenis === 'next';
+  L.isi(formulir([next && petunjukNext(), ruang(tj('Berkas'), berkas, next ? tj('Build lama diganti seluruhnya. Situs mati beberapa detik saat dinyalakan ulang.')
+    : tj('Arsip .zip atau .tar.gz berisi proyeknya, tanpa node_modules. Berkas yang bernama sama akan ditimpa, lalu aplikasi dipasang ulang.'))], async (f, t) => {
     if (!berkas.files[0]) throw new Error(tj('Pilih berkasnya dulu.'));
     pantau(await kirimKode(nama, berkas.files[0], t));
     L.tutup();
@@ -122,29 +131,36 @@ export function pilihanBun({ terpasang, tersedia }, kini) {
 function isianApp(a, bun) {
   const memori = batasMemori.some(([v]) => v === a.memori_mb) ? batasMemori : [...batasMemori.slice(0, -1), [a.memori_mb, a.memori_mb + ' MB'], batasMemori.at(-1)].sort((x, y) => (x[0] || 1e9) - (y[0] || 1e9));
   const o = {
-    jenis: pilih({ name: 'jenis' }, [['bun', tj('Kode JavaScript atau TypeScript (Bun)')], ['biner', tj('Program jadi untuk Linux arm64')]], a.jenis || 'bun'),
+    jenis: pilih({ name: 'jenis' }, [['bun', tj('Kode JavaScript atau TypeScript (Bun)')], ['next', tj('Situs Next.js yang sudah dibangun di PC')], ['biner', tj('Program jadi untuk Linux arm64')]], a.jenis || 'bun'),
     bun: pilih({ name: 'bun' }, pilihanBun(bun, a.bun), a.bun), memori: pilih({ name: 'memori' }, memori, a.memori_mb),
-    port: kolom({ name: 'port', inputmode: 'numeric', maxlength: 5, nilai: a.port ?? '', placeholder: tj('dipilihkan otomatis') }), jalankan: kolom({ name: 'jalankan', nilai: a.jalankan || '', placeholder: tj('dicari sendiri') }),
+    port: kolom({ name: 'port', inputmode: 'numeric', maxlength: 5, nilai: a.port ?? '', placeholder: tj('dipilihkan otomatis') }), jalankan: kolom({ name: 'jalankan', nilai: a.jenis !== 'next' && a.jalankan || '', placeholder: tj('dicari sendiri') }),
+    situs: kolom({ name: 'situs', nilai: a.jenis === 'next' && a.jalankan || '', placeholder: tj('dicari sendiri') }),
     env: barisGanda(tj('Variabel'), tj('Dibaca kode lewat process.env. Sandi yang sudah tersimpan tampil sebagai (disembunyikan) dan tidak berubah kalau dibiarkan.'), [tj('Nama variabel'), 'KUNCI_API'], [tj('Nilai'), ''], '='),
   };
   o.env.atur(Object.entries(a.env || {}));
-  o.lanjut = [ruang(tj('Port'), o.port, tj('Diberikan ke kode sebagai process.env.PORT. Isi 0 untuk aplikasi tanpa halaman, misalnya bot.')), ruang(tj('Berkas atau skrip utama'), o.jalankan, tj('Misalnya src/index.ts, atau nama skrip di package.json.')), o.env.el];
+  const rJalankan = ruang(tj('Berkas atau skrip utama'), o.jalankan, tj('Misalnya src/index.ts, atau nama skrip di package.json.')), rSitus = ruang(tj('Folder situs'), o.situs, tj('Hanya untuk monorepo yang berisi beberapa situs, misalnya apps/web.'));
+  o.lanjut = [ruang(tj('Port'), o.port, tj('Diberikan ke kode sebagai process.env.PORT. Isi 0 untuk aplikasi tanpa halaman, misalnya bot.')), rJalankan, rSitus, o.env.el];
   const kompilasi = h('label.centang', null, h('input', { type: 'checkbox', name: 'kompilasi', checked: a.kompilasi }), h('span', null, tj('Kompilasi supaya lebih cepat menyala'), h('small', null, tj('Fitur percobaan Bun 1.5. Kalau gagal, dijalankan dengan cara biasa.'))));
   o.lanjut.push(kompilasi);
-  o.rJenis = ruang(tj('Jenis aplikasi'), o.jenis, tj('Program jadi dibangun di luar STB, misalnya dari Rust atau Go, lalu diunggah sebagai arsip. Bun tidak dipakai.'));
+  o.rJenis = ruang(tj('Jenis aplikasi'), o.jenis, tj('Program jadi dan situs Next.js dibangun di luar STB, lalu diunggah sebagai arsip. Bun tidak dipakai.'));
   // Versi Bun dan kompilasi hanya berlaku untuk kode yang dijalankan Bun.
+  let memoriSendiri = !!a.nama;
+  o.memori.addEventListener('change', () => { memoriSendiri = true; });
   o.aturJenis = () => {
-    const biner = o.jenis.value === 'biner', r = o.bun.closest('.ruang');
-    if (r) r.hidden = biner;
-    kompilasi.hidden = biner;
+    const bukanBun = o.jenis.value !== 'bun', next = o.jenis.value === 'next', r = o.bun.closest('.ruang');
+    if (r) r.hidden = bukanBun;
+    kompilasi.hidden = bukanBun;
+    rJalankan.hidden = next;
+    rSitus.hidden = !next;
+    if (!memoriSendiri) o.memori.value = next ? '512' : '256';
   };
   o.jenis.addEventListener('change', o.aturJenis);
   o.otomatis = h('label.centang', null, h('input', { type: 'checkbox', name: 'otomatis', checked: a.otomatis }), tj('Ikut menyala saat STB menyala'));
   o.nilai = (f) => {
     const port = o.port.value.trim();
     if (port && !/^\d+$/.test(port)) throw new Error(tj('Port harus berupa angka.'));
-    const biner = o.jenis.value === 'biner';
-    return { jenis: o.jenis.value, bun: biner ? undefined : o.bun.value || undefined, memori_mb: Number(o.memori.value), port: port === '' ? undefined : Number(port), jalankan: o.jalankan.value.trim(), env: Object.fromEntries(o.env.nilai()), otomatis: f.has('otomatis'), kompilasi: !biner && f.has('kompilasi') };
+    const jenis = o.jenis.value, bun = jenis === 'bun';
+    return { jenis, bun: bun ? o.bun.value || undefined : undefined, memori_mb: Number(o.memori.value), port: port === '' ? undefined : Number(port), jalankan: (jenis === 'next' ? o.situs : o.jalankan).value.trim(), env: Object.fromEntries(o.env.nilai()), otomatis: f.has('otomatis'), kompilasi: bun && f.has('kompilasi') };
   };
   return o;
 }
@@ -157,7 +173,7 @@ async function ubahApp(nama, induk) {
     L.isi(formulir([o.rJenis, ruang(tj('Versi Bun'), o.bun, tj('Versi yang belum ada diunduh sendiri. Aplikasi dengan versi yang sama berbagi RAM.')), ruang(tj('Batas memori'), o.memori, tj('Aplikasi dimulai ulang kalau melewati batas, supaya STB tidak ikut macet.')), github && ruang(tj('Alamat GitHub'), github), o.lanjut, o.otomatis], async (f) => {
       const isi = o.nilai(f);
       if (isi.port === undefined) delete isi.port;
-      pantau(await minta('PUT', 'aplikasi/' + en(nama), github ? { ...isi, github: github.value.trim() } : isi), () => induk.hidup && induk.segarkan());
+      pantau(await minta('PUT', 'aplikasi/' + en(nama), github ? { ...isi, github: isi.jenis === 'next' ? '' : github.value.trim() } : isi), () => induk.hidup && induk.segarkan());
       L.tutup();
     }, tj('Simpan'), { kaki: L.kaki }));
     o.aturJenis();
@@ -171,6 +187,7 @@ const sumberApp = [
   { id: 'api-sqlite', nama: 'catatan', label: tj('API dan SQLite'), ket: tj('Paling hemat, datanya satu berkas') },
   { id: 'api-mariadb', nama: 'toko', label: tj('API dan MariaDB'), ket: tj('Database dan sandinya dibuatkan') },
   { id: 'cbt-offline', nama: 'ujian', label: tj('Ujian (CBT)'), ket: tj('Dikerjakan tanpa jaringan, unduh dan kirim lewat antrean') },
+  { id: 'next', nama: '', label: tj('Situs Next.js'), ket: tj('Dibangun di PC, hemat RAM di STB') },
   { id: 'github', nama: '', label: tj('Dari GitHub'), ket: tj('Repositori yang terbuka untuk umum') },
   { id: 'unggah', nama: '', label: tj('Unggah kode'), ket: tj('Arsip .zip atau .tar.gz') },
   { id: 'kosong', nama: '', label: tj('Kosong'), ket: tj('Kodenya ditulis di sini atau lewat API') },
@@ -193,7 +210,7 @@ async function siapkanAppBaru(L) {
   const isiNama = (v) => { if (nama.value === '' || nama.value === terisi) nama.value = terisi = v; }; // ketikan sendiri tidak ditimpa
   github.addEventListener('input', () => isiNama(jadikanNama(github.value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//, '').split('/')[1]?.replace(/\.git$/, '') || '')));
   berkas.addEventListener('change', () => isiNama(jadikanNama((berkas.files[0]?.name || '').replace(/\.(zip|tgz|tar\.gz)$/i, ''))));
-  const rGithub = ruang(tj('Alamat GitHub'), github, tj('Untuk cabang tertentu, tempel alamat halamannya, misalnya .../tree/dev.')), rBerkas = ruang(tj('Berkas'), berkas, tj('Isi proyeknya, tanpa node_modules. Paling besar 512 MB.')), rDB = ruang(tj('Database MariaDB'), db, tj('Panel membuatkan database beserta sandinya, lalu mengisi DATABASE_URL.'));
+  const rGithub = ruang(tj('Alamat GitHub'), github, tj('Untuk cabang tertentu, tempel alamat halamannya, misalnya .../tree/dev.')), rBerkas = ruang(tj('Berkas'), berkas, ' '), rNext = petunjukNext(), rDB = ruang(tj('Database MariaDB'), db, tj('Panel membuatkan database beserta sandinya, lalu mengisi DATABASE_URL.'));
   const contoh = h('div.contoh', null, sumberApp.map((s) => h('button', { type: 'button', 'aria-pressed': String(s.id === sumber), onclick: () => {
     sumber = s.id;
     for (const b of contoh.children) b.setAttribute('aria-pressed', String(b.dataset.id === sumber));
@@ -201,34 +218,39 @@ async function siapkanAppBaru(L) {
     susun();
   }, 'data-id': s.id }, h('strong', null, s.label), h('small', null, s.ket))));
   const susun = () => {
+    // Contoh bawaan semuanya aplikasi Bun. Program jadi hanya masuk lewat unggahan, GitHub, atau folder kosong.
+    o.rJenis.hidden = !['github', 'unggah', 'kosong'].includes(sumber);
+    if (sumber === 'next') o.jenis.value = 'next'; else if (o.rJenis.hidden) o.jenis.value = 'bun';
+    o.aturJenis();
+    const next = o.jenis.value === 'next';
     rGithub.hidden = sumber !== 'github';
-    rBerkas.hidden = sumber !== 'unggah';
+    rBerkas.hidden = sumber !== 'unggah' && sumber !== 'next';
+    rNext.hidden = rBerkas.hidden || !next;
+    rBerkas.querySelector('.bantu').textContent = next ? tj('Berkas situs.tar.gz tadi. Paling besar 512 MB.') : tj('Isi proyeknya, tanpa node_modules. Paling besar 512 MB.');
     rDB.hidden = sumber === 'web' || sumber === 'api-sqlite' || sumber === 'cbt-offline';
     db.options[0].hidden = db.options[0].disabled = sumber === 'api-mariadb';
     if (sumber === 'api-mariadb' && !db.value && server.length) db.value = server[0].nama;
-    // Contoh bawaan semuanya aplikasi Bun. Program jadi hanya masuk lewat unggahan, GitHub, atau folder kosong.
-    o.rJenis.hidden = !['github', 'unggah', 'kosong'].includes(sumber);
-    if (o.rJenis.hidden) o.jenis.value = 'bun';
-    o.aturJenis();
   };
+  o.jenis.addEventListener('change', susun);
   susun();
   L.isi(formulir([
-    h('div.ruang', null, h('span.label', null, tj('Mulai dari')), contoh), rGithub, rBerkas, o.rJenis,
+    h('div.ruang', null, h('span.label', null, tj('Mulai dari')), contoh), rGithub, o.rJenis, rNext, rBerkas,
     ruang(tj('Nama'), nama, tj('Huruf kecil, angka, dan tanda hubung.')), rDB,
     h('div.dua.rapat', null, ruang(tj('Versi Bun'), o.bun), ruang(tj('Batas memori'), o.memori)), o.otomatis,
     h('details.lanjut', null, h('summary', null, tj('Pengaturan lanjutan')), h('div.isian', null, o.lanjut)),
   ], async (f, t) => {
     const n = nama.value.trim();
     if (sumber === 'github' && !github.value.trim()) throw new Error(tj('Isi alamat GitHub-nya dulu.'));
-    if (sumber === 'unggah' && !berkas.files[0]) throw new Error(tj('Pilih berkasnya dulu.'));
+    const unggah = sumber === 'unggah' || sumber === 'next';
+    if (unggah && !berkas.files[0]) throw new Error(tj('Pilih berkasnya dulu.'));
     if (sumber === 'api-mariadb' && !server.length) throw new Error(tj('Tidak ada server MariaDB yang menyala. Nyalakan dulu di halaman Database, bagian Server.'));
     // Kalau unggahannya terputus, aplikasinya sudah telanjur dibuat, jadi percobaan berikutnya cukup mengunggah.
     if (sudah !== n) {
-      const r = await minta('POST', 'aplikasi', { ...o.nilai(f), nama: n, sumber: sumber === 'unggah' ? 'kosong' : sumber, github: sumber === 'github' ? github.value.trim() : undefined, database: rDB.hidden ? undefined : db.value || undefined });
+      const r = await minta('POST', 'aplikasi', { ...o.nilai(f), nama: n, sumber: unggah ? 'kosong' : sumber, github: sumber === 'github' ? github.value.trim() : undefined, database: rDB.hidden ? undefined : db.value || undefined });
       if (r.id) pantau(r); else if (sumber === 'kosong') kabar('selesai', r.pesan);
       sudah = n;
     }
-    if (sumber === 'unggah') pantau(await kirimKode(n, berkas.files[0], t));
+    if (unggah) pantau(await kirimKode(n, berkas.files[0], t));
     segarkan();
     location.replace('#/aplikasi/' + en(n));
   }, tj('Buat aplikasi'), { kaki: L.kaki }));
@@ -296,8 +318,8 @@ function berkasApp(nama, induk) {
 const pasangBun = (e, versi) => kerjakan(e?.currentTarget, async () => pantau(await minta('POST', 'bun', { versi })));
 const bun = {
   judul: tj('Versi Bun'), induk: 'aplikasi', jeda: 20000,
-  muat: () => ambil('bun', 2000),
-  tampil: ({ terpasang: l, tersedia, catatan }) => {
+  muat: async () => { const [b, next] = await Promise.all([ambil('bun', 2000), ambil('next', 2000)]); return { ...b, next }; },
+  tampil: ({ terpasang: l, tersedia, catatan, next }) => {
     const ada = l.map((b) => b.versi), lain = tersedia.filter((v) => !ada.includes(v)).slice(0, 12);
     return [
       kepala(tj('Aplikasi'), tombol(tj('Pasang versi lain'), pasangLain, { ikon: 'unduh' })),
@@ -307,6 +329,11 @@ const bun = {
         h('div.ket', null, h('span', null, ukuran(b.ukuran)), h('span', null, b.dipakai.length ? tj('dipakai ') + b.dipakai.join(', ') : tj('tidak dipakai')))),
         !b.dipakai.length && h('button.bulat', { type: 'button', 'aria-label': tj`Hapus Bun ${b.versi}`, title: tj('Hapus'), onclick: (e) => hapusBun(e, b.versi) }, ikon('hapus')))))
         : kosong(tj('Belum ada versi yang terpasang'), tj('Bun terpasang sendiri saat aplikasi pertama dibuat.'), h('a.tombol.utama', { href: '#/aplikasi/baru' }, tj('Buat aplikasi'))),
+      next.versi.node && h('section.bagian', { kunci: 'next' }, h('div.judul', null, h('h2', null, tj('Mesin Next.js'))),
+        h('ul.daftar.kotak', null, h('li', { kunci: 'next' }, h('div.utama-baris', null, h('span.nama', null, versiNext(next.versi)),
+          h('div.ket', null, h('span', null, ukuran(next.ukuran)), h('span', null, next.dipakai.length ? tj('dipakai ') + next.dipakai.join(', ') : tj('tidak dipakai')))),
+          next.usang && tombol(tj('Perbarui'), (e) => kerjakan(e.currentTarget, async () => pantau(await minta('POST', 'next'))), { ikon: 'unduh', jenis: 'ringkas' }),
+          !next.dipakai.length && h('button.bulat', { type: 'button', 'aria-label': tj('Hapus mesin Next.js'), title: tj('Hapus'), onclick: hapusNext }, ikon('hapus'))))),
       catatan ? h('div', { gaya: { 'margin-top': '1rem' } }, kotakGalat(catatan)) : lain.length > 0 && h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Bisa dipasang'))),
         h('ul.daftar.kotak', null, lain.map((v) => h('li', { kunci: v }, h('span.nama', null, tj('Bun ') + v), tombol(tj('Pasang'), (e) => pasangBun(e, v), { jenis: 'ringkas', 'aria-label': tj('Pasang Bun ') + v }))))),
     ];
@@ -323,6 +350,11 @@ function pasangLain() {
 async function hapusBun(e, versi) {
   const t = e.currentTarget;
   if (await tanya({ judul: tj`Hapus Bun ${versi}?`, isi: tj('Tidak ada aplikasi yang memakainya. Bisa dipasang lagi kapan saja.'), ya: tj('Hapus'), jenis: 'bahaya' })) await kerjakan(t, async () => { const r = await minta('DELETE', 'bun/' + en(versi)); segarkan(); kabar('selesai', r.pesan); });
+}
+
+async function hapusNext(e) {
+  const t = e.currentTarget;
+  if (await tanya({ judul: tj('Hapus mesin Next.js?'), isi: tj('Tidak ada situs yang memakainya. Dipasang lagi sendiri saat ada situs Next.js yang diunggah.'), ya: tj('Hapus'), jenis: 'bahaya' })) await kerjakan(t, async () => { const r = await minta('DELETE', 'next'); segarkan(); kabar('selesai', r.pesan); });
 }
 
 export const halamanAplikasi = { aplikasi, bun, ...halamanLalin };
