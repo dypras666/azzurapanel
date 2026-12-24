@@ -34,6 +34,7 @@ type alat struct {
 	folderApp, folderBun string
 	folderPlugin         string // data tiap plugin
 	folderSkrip          string // skrip plugin jenis alat
+	folderSistem         string // akar seluruh isi STB untuk pengelola berkas. Kosong: tidak dibuka (mode demo)
 }
 
 // Panel menyatukan web, API, dan MCP di atas satu daftar operasi yang sama.

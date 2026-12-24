@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -17,9 +18,10 @@ import (
 )
 
 // AzzrFileManager (plugin jenis halaman, kunci "fm") menjelajah dan merapikan isi dua folder yang memang boleh
-// ditulisi panel: kode aplikasi (/srv/aplikasi) dan data plugin (/srv/plugin). Jalurnya selalu diawali nama akarnya,
-// misalnya aplikasi/kasir/src/index.ts atau plugin/mosquitto/data. Tiap akar dibuka lewat os.Root, jadi tautan
-// buatan aplikasi atau container tidak bisa membawa panel ke luar folder itu.
+// ditulisi panel: kode aplikasi (/srv/aplikasi) dan data plugin (/srv/plugin). Akar ketiga, sistem, adalah seluruh
+// isi STB mulai dari /, hanya untuk dilihat dan diunduh. Jalurnya selalu diawali nama akarnya, misalnya
+// aplikasi/kasir/src/index.ts, plugin/mosquitto/data, atau sistem/etc/hostname. Tiap akar dibuka lewat os.Root, jadi
+// tautan buatan aplikasi atau container tidak bisa membawa panel ke luar folder itu.
 // Tidak ada proses dan tidak ada yang tinggal di memori: tiap permintaan membuka foldernya, bekerja, lalu selesai.
 
 const (
@@ -43,7 +45,25 @@ type ButirFM struct {
 
 // akarFM memberi folder di STB untuk satu nama akar.
 func (p *Panel) akarFM(akar string) string {
-	return map[string]string{"aplikasi": p.folderApp, "plugin": p.folderPlugin}[akar]
+	return map[string]string{"aplikasi": p.folderApp, "plugin": p.folderPlugin, akarSistemFM: p.folderSistem}[akar]
+}
+
+const akarSistemFM = "sistem"
+
+// tutupSistemFM adalah bagian STB yang tidak dibuka lewat akar sistem: berkas buatan kernel, folder sementara dan
+// folder pengguna, serta berkas yang isinya rahasia (sandi akun dan kunci SSH).
+var tutupSistemFM = []string{"proc", "sys", "dev", "run", "tmp", "root", "home", "lost+found",
+	"etc/shadow", "etc/shadow-", "etc/gshadow", "etc/gshadow-", "etc/ssh", "etc/sudoers", "etc/sudoers.d"}
+
+// tertutupFM memberi tahu apakah satu jalur di akar sistem sengaja ditutup. Folder data panel ikut ditutup, karena
+// di sana tersimpan sandi panel, token API, dan kunci layanan lain.
+func (p *Panel) tertutupFM(dalam string) bool {
+	di := func(induk string) bool { return dalam == induk || strings.HasPrefix(dalam, induk+"/") }
+	if slices.ContainsFunc(tutupSistemFM, di) {
+		return true
+	}
+	data, err := filepath.Rel(p.folderSistem, p.folder)
+	return err == nil && filepath.IsLocal(data) && di(filepath.ToSlash(data))
 }
 
 // uraiFM memecah jalur menjadi nama akar dan jalur di dalamnya. Keduanya kosong berarti daftar akar.
@@ -54,7 +74,7 @@ func (p *Panel) uraiFM(s string) (akar, dalam string, err error) {
 	}
 	akar, dalam, _ = strings.Cut(s, "/")
 	if p.akarFM(akar) == "" {
-		return "", "", galat(400, "jalur harus diawali aplikasi atau plugin, misalnya aplikasi/kasir/src")
+		return "", "", galat(400, "jalur harus diawali aplikasi, plugin, atau sistem, misalnya aplikasi/kasir/src")
 	}
 	if dalam != "" && !fs.ValidPath(dalam) {
 		return "", "", galat(400, "jalur %q tidak sah", potong(s, 80))
@@ -71,6 +91,14 @@ func (p *Panel) bukaFM(s string, ubah bool) (r *os.Root, akar, dalam string, err
 	}
 	if akar == "" {
 		return nil, "", "", galat(400, "jalur wajib diisi, misalnya aplikasi/kasir/src")
+	}
+	if akar == akarSistemFM {
+		switch {
+		case ubah:
+			return nil, "", "", galat(403, "bagian sistem hanya bisa dilihat dan diunduh. Yang bisa diubah dari sini ada di aplikasi dan plugin")
+		case p.tertutupFM(dalam):
+			return nil, "", "", galat(403, "%s sengaja ditutup dari pengelola berkas", potong(s, 80))
+		}
 	}
 	if ubah {
 		ruas := strings.Split(dalam, "/")
@@ -96,8 +124,8 @@ func (p *Panel) isiFM(s string) ([]ButirFM, bool, error) {
 	}
 	out := []ButirFM{}
 	if akar == "" {
-		for _, n := range []string{"aplikasi", "plugin"} {
-			if st, err := os.Stat(p.akarFM(n)); err == nil && st.IsDir() {
+		for _, n := range []string{"aplikasi", "plugin", akarSistemFM} {
+			if st, err := os.Stat(p.akarFM(n)); p.akarFM(n) != "" && err == nil && st.IsDir() {
 				out = append(out, ButirFM{Nama: n, Folder: true, Waktu: st.ModTime()})
 			}
 		}
@@ -124,7 +152,7 @@ func (p *Panel) isiFM(s string) ([]ButirFM, bool, error) {
 	for _, d := range isi[:min(len(isi), maksIsiFM)] {
 		st, err := d.Info()
 		// Tautan, soket, dan pipa buatan program tidak ditampilkan.
-		if err != nil || !st.IsDir() && !st.Mode().IsRegular() {
+		if err != nil || !st.IsDir() && !st.Mode().IsRegular() || akar == akarSistemFM && p.tertutupFM(path.Join(dalam, d.Name())) {
 			continue
 		}
 		b := ButirFM{Nama: d.Name(), Folder: st.IsDir(), Waktu: st.ModTime()}
@@ -237,8 +265,8 @@ func (p *Panel) opsFM() []*Operasi {
 	}
 	return []*Operasi{
 		{ID: "fm_daftar", Judul: "Isi folder", Metode: "GET", Jalur: "/fm", Izin: IzinBaca,
-			Ket:   "Berkas dan folder di satu folder, folder lebih dulu. Tanpa jalur, hasilnya daftar akar: aplikasi (kode aplikasi) dan plugin (data plugin). Butuh plugin AzzrFileManager yang aktif.",
-			Param: []Param{{Nama: "jalur", Jenis: "string", Ket: "Akar diikuti folder di dalamnya, misalnya aplikasi/kasir/src atau plugin/mosquitto. Kosong berarti daftar akar", Maks: 400}},
+			Ket:   "Berkas dan folder di satu folder, folder lebih dulu. Tanpa jalur, hasilnya daftar akar: aplikasi (kode aplikasi), plugin (data plugin), dan sistem (seluruh isi STB, hanya bisa dilihat dan diunduh). Butuh plugin AzzrFileManager yang aktif.",
+			Param: []Param{{Nama: "jalur", Jenis: "string", Ket: "Akar diikuti folder di dalamnya, misalnya aplikasi/kasir/src, plugin/mosquitto, atau sistem/etc. Kosong berarti daftar akar", Maks: 400}},
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				l, lebih, err := p.isiFM(a.S("jalur"))
 				return map[string]any{"jalur": strings.Trim(a.S("jalur"), "/"), "isi": l, "terpotong": lebih}, err

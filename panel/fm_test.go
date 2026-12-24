@@ -228,3 +228,76 @@ func TestArsipFM(t *testing.T) {
 		t.Errorf("berkas bukan zip diekstrak: %d", k)
 	}
 }
+
+func TestSistemFM(t *testing.T) {
+	u := buatUji(t)
+	stb := t.TempDir()
+	for nama, isi := range map[string]string{"etc/hostname": "azzura\n", "etc/shadow": "root:rahasia", "etc/ssh/kunci": "rahasia", "proc/1/environ": "rahasia", "usr/lib/a.so": "\x00\x01"} {
+		if err := errorPertama(os.MkdirAll(filepath.Join(stb, filepath.Dir(nama)), 0o755), os.WriteFile(filepath.Join(stb, nama), []byte(isi), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	q := url.QueryEscape
+	if x := u.selesai("POST", "/api/v1/plugin/azzrfilemanager", nil); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	// Tanpa folder sistem (mode demo), akarnya tidak ada.
+	if _, isi := u.web("GET", "/api/v1/fm", nil); strings.Contains(isi, `"nama":"sistem"`) {
+		t.Errorf("akar sistem muncul padahal tidak diatur: %s", isi)
+	}
+	if r, _ := u.web("GET", "/api/v1/fm?jalur=sistem", nil); r.StatusCode != 400 {
+		t.Errorf("sistem tanpa folder: %d", r.StatusCode)
+	}
+	u.p.folderSistem = stb
+	if _, isi := u.web("GET", "/api/v1/fm", nil); !strings.Contains(isi, `"nama":"sistem"`) {
+		t.Errorf("daftar akar: %s", isi)
+	}
+	// Bagian yang ditutup tidak tampil di daftar dan tidak bisa dibuka.
+	_, isi := u.web("GET", "/api/v1/fm?jalur=sistem", nil)
+	if !strings.Contains(isi, `"nama":"etc"`) || !strings.Contains(isi, `"nama":"usr"`) || strings.Contains(isi, `"nama":"proc"`) {
+		t.Errorf("isi akar sistem: %s", isi)
+	}
+	_, isi = u.web("GET", "/api/v1/fm?jalur="+q("sistem/etc"), nil)
+	if !strings.Contains(isi, `"nama":"hostname"`) || strings.Contains(isi, "shadow") || strings.Contains(isi, `"nama":"ssh"`) {
+		t.Errorf("isi sistem/etc: %s", isi)
+	}
+	if _, isi := u.web("GET", "/api/v1/fm/isi?jalur="+q("sistem/etc/hostname"), nil); urai(t, isi)["isi"] != "azzura\n" {
+		t.Errorf("baca: %s", isi)
+	}
+	if r, isi := u.web("GET", "/api/v1/fm/unduh?jalur="+q("sistem/usr/lib/a.so"), nil); r.StatusCode != 200 || isi != "\x00\x01" {
+		t.Errorf("unduh: %d %q", r.StatusCode, isi)
+	}
+	for _, jalur := range []string{"sistem/etc/shadow", "sistem/etc/ssh/kunci", "sistem/proc/1/environ", "sistem/etc/ssh"} {
+		for _, alamat := range []string{"/api/v1/fm/isi?jalur=", "/api/v1/fm/unduh?jalur=", "/api/v1/fm?jalur="} {
+			if r, isi := u.web("GET", alamat+q(jalur), nil); r.StatusCode != 403 || strings.Contains(isi, "rahasia") {
+				t.Errorf("%s%s: %d %s", alamat, jalur, r.StatusCode, isi)
+			}
+		}
+	}
+	// Akar sistem tidak bisa diubah lewat jalan mana pun.
+	for _, x := range []struct {
+		metode, jalur string
+		isi           map[string]any
+	}{
+		{"PUT", "/api/v1/fm/isi", map[string]any{"jalur": "sistem/etc/hostname", "isi": "lain"}},
+		{"POST", "/api/v1/fm/folder", map[string]any{"jalur": "sistem/etc/baru"}},
+		{"POST", "/api/v1/fm/pindah", map[string]any{"dari": "sistem/etc/hostname", "ke": "sistem/etc/nama"}},
+		{"POST", "/api/v1/fm/salin", map[string]any{"dari": "sistem/etc/hostname", "ke": "sistem/etc/nama"}},
+		{"DELETE", "/api/v1/fm", map[string]any{"jalur": "sistem/etc/hostname"}},
+		{"POST", "/api/v1/fm/kompres", map[string]any{"jalur": []string{"sistem/etc/hostname"}, "ke": "sistem/etc/a.zip"}},
+		{"POST", "/api/v1/fm/ekstrak", map[string]any{"jalur": "sistem/etc/hostname", "ke": "sistem/etc/x"}},
+		{"POST", "/api/v1/fm/unggah?jalur=" + q("sistem/etc/baru.txt"), nil},
+	} {
+		if r, isi := u.web(x.metode, x.jalur, x.isi); r.StatusCode != 403 {
+			t.Errorf("%s %s %v: %d %s", x.metode, x.jalur, x.isi, r.StatusCode, isi)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(stb, "etc/hostname")); string(b) != "azzura\n" {
+		t.Errorf("berkas sistem berubah: %q", b)
+	}
+	// Folder data panel (sandi, token) ikut ditutup.
+	u.p.folderSistem = filepath.Dir(u.p.folder)
+	if nama := filepath.Base(u.p.folder); !u.p.tertutupFM(nama) || !u.p.tertutupFM(nama+"/simpan.json") || u.p.tertutupFM(nama+"-lain") {
+		t.Error("folder data panel tidak ditutup dengan benar")
+	}
+}

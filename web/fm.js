@@ -7,7 +7,7 @@ import { en, kepala, kirimBerkas } from './bagian.js';
 import { formulir, kabar, kerjakan, kolom, kotakGalat, lembar, memuat, minta, ruang, segarkan, tanya } from './inti.js';
 import { editor } from './editor.js';
 
-let di = ''; // folder yang sedang dibuka: kosong (daftar akar), lalu aplikasi/... atau plugin/...
+let di = ''; // folder yang sedang dibuka: kosong (daftar akar), lalu aplikasi/..., plugin/..., atau sistem/...
 let isiKini = [], terpotong = false, saring = '', urut = { k: 'nama', naik: true };
 const pilihan = new Set(); // nama butir yang dicentang di folder ini
 const anak = new Map(); // jalur folder -> nama folder di dalamnya, untuk pohon
@@ -16,8 +16,10 @@ const el = {}; // bagian halaman yang digambar ulang sendiri-sendiri
 
 const gabung = (a, b) => (a ? a + '/' + b : b);
 // Di dalam folder sebuah aplikasi atau plugin isinya boleh diubah. Di atasnya hanya bisa dilihat.
-const bolehUbah = (jalur) => jalur.split('/').length >= 3;
-const namaAkar = { aplikasi: 'Kode aplikasi', plugin: 'Data plugin' };
+// Akar sistem (seluruh isi STB) hanya bisa dilihat dan diunduh.
+const diSistem = (jalur) => jalur === 'sistem' || jalur.startsWith('sistem/');
+const bolehUbah = (jalur) => !diSistem(jalur) && jalur.split('/').length >= 3;
+const namaAkar = { aplikasi: 'Kode aplikasi', plugin: 'Data plugin', sistem: 'Seluruh isi STB' };
 const tampilNama = (jalur, nama) => (jalur.includes('/') ? nama : namaAkar[nama] || nama);
 const akhiran = (nama) => (nama.includes('.') ? nama.slice(nama.lastIndexOf('.') + 1).toLowerCase() : nama.toLowerCase());
 const butir = (nama) => isiKini.find((b) => b.nama === nama);
@@ -100,7 +102,8 @@ async function sunting(jalur) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); simpan(tSimpan); }
   });
   L.isi(h('p.kecil.redup', { gaya: { 'overflow-wrap': 'anywhere', 'margin-bottom': '.5rem' } }, jalur, ' · ', ukuran(d.ukuran), tanda), ed.el);
-  L.kaki(tombol('Unduh', () => unduh(jalur), { ikon: 'unduh' }), tSimpan);
+  ed.area.readOnly = !bolehUbah(jalur);
+  L.kaki(tombol('Unduh', () => unduh(jalur), { ikon: 'unduh' }), bolehUbah(jalur) && tSimpan);
   ed.area.setSelectionRange(0, 0); // mulai dari baris pertama, bukan dari ujung berkas
   ed.fokus();
 }
@@ -171,11 +174,11 @@ function gambarAlat() {
     h('div.fm-kelompok', null,
       t('Unggah', unggah, ubah, { ikon: 'unggah', jenis: 'ringkas utama' }), t('Berkas', aksi.baruBerkas, ubah, { ikon: 'tambah', title: 'Berkas baru' }), t('Folder', aksi.baruFolder, ubah, { ikon: 'tambah', title: 'Folder baru' })),
     h('div.fm-kelompok', null,
-      t('Sunting', () => sunting(gabung(di, satu.nama)), satu && !satu.folder), t('Ganti nama', aksi.ganti, !!satu), t('Salin', aksi.salin, satu && !satu.folder, { ikon: 'salin', title: 'Menyalin satu berkas' }), t('Pindah', aksi.pindah, n > 0),
+      t(ubah ? 'Sunting' : 'Lihat', () => sunting(gabung(di, satu.nama)), satu && !satu.folder), t('Ganti nama', aksi.ganti, ubah && !!satu), t('Salin', aksi.salin, ubah && satu && !satu.folder, { ikon: 'salin', title: 'Menyalin satu berkas' }), t('Pindah', aksi.pindah, ubah && n > 0),
       t('Unduh', aksi.unduh, n > 0 && l.every((b) => !b.folder), { ikon: 'unduh', title: 'Folder diunduh dengan mengompresnya dulu' })),
     h('div.fm-kelompok', null,
-      t('Kompres', aksi.kompres, n > 0, { title: 'Membuat arsip ZIP dari yang dicentang' }), t('Ekstrak', aksi.ekstrak, satu && /\.zip$/i.test(satu.nama), { title: 'Membuka isi arsip ZIP' }),
-      t('Hapus', hapusPilihan, n > 0, { ikon: 'hapus', jenis: 'ringkas hapus' })),
+      t('Kompres', aksi.kompres, ubah && n > 0, { title: 'Membuat arsip ZIP dari yang dicentang' }), t('Ekstrak', aksi.ekstrak, ubah && satu && /\.zip$/i.test(satu.nama), { title: 'Membuka isi arsip ZIP' }),
+      t('Hapus', hapusPilihan, ubah && n > 0, { ikon: 'hapus', jenis: 'ringkas hapus' })),
     h('span.fm-jumlah.kecil.redup', { role: 'status' }, n ? `${n} dicentang` : ''));
 }
 
@@ -209,7 +212,7 @@ function tandai(nama, ya) {
 }
 
 function gambarTabel() {
-  const ubah = bolehUbah(gabung(di, 'x'));
+  const ubah = bolehUbah(gabung(di, 'x')), centang = ubah || diSistem(di);
   const l = isiKini.filter((b) => !saring || b.nama.toLowerCase().includes(saring)).sort((a, b) => {
     if (a.folder !== b.folder) return a.folder ? -1 : 1;
     const x = urut.k === 'ukuran' ? a.ukuran - b.ukuran : urut.k === 'waktu' ? new Date(a.waktu) - new Date(b.waktu) : urut.k === 'jenis' ? jenis(a).localeCompare(jenis(b)) : 0;
@@ -217,14 +220,14 @@ function gambarTabel() {
   });
   const kepalaKolom = (k, teks, kelas = '') => h('th' + kelas, { scope: 'col', 'aria-sort': urut.k === k ? (urut.naik ? 'ascending' : 'descending') : null },
     h('button', { type: 'button', onclick: () => { urut = { k, naik: urut.k === k ? !urut.naik : true }; gambarTabel(); } }, teks, urut.k === k && h('span', { 'aria-hidden': 'true' }, urut.naik ? ' ▲' : ' ▼')));
-  const semua = h('input', { type: 'checkbox', 'aria-label': 'Centang semua', disabled: !ubah || !l.length });
+  const semua = h('input', { type: 'checkbox', 'aria-label': 'Centang semua', disabled: !centang || !l.length });
   semua.checked = l.length > 0 && l.every((b) => pilihan.has(b.nama));
   semua.addEventListener('change', () => { for (const b of l) semua.checked ? pilihan.add(b.nama) : pilihan.delete(b.nama); gambarTabel(); gambarAlat(); });
   const baris = (b) => {
-    const kotak = ubah && h('input', { type: 'checkbox', 'aria-label': 'Centang ' + b.nama });
+    const kotak = centang && h('input', { type: 'checkbox', 'aria-label': 'Centang ' + b.nama });
     const tr = h('tr' + (pilihan.has(b.nama) ? '.pilih' : ''), null,
       h('td.fm-centang', null, kotak),
-      h('td.fm-kolom-nama', null, h('button', { type: 'button', title: b.folder ? 'Buka folder' : 'Sunting', onclick: () => (b.folder ? pergi(gabung(di, b.nama)) : sunting(gabung(di, b.nama))) }, ikon(b.folder ? 'fm' : 'dok'), h('span', null, tampilNama(gabung(di, b.nama), b.nama)))),
+      h('td.fm-kolom-nama', null, h('button', { type: 'button', title: b.folder ? 'Buka folder' : ubah ? 'Sunting' : 'Lihat', onclick: () => (b.folder ? pergi(gabung(di, b.nama)) : sunting(gabung(di, b.nama))) }, ikon(b.folder ? 'fm' : 'dok'), h('span', null, tampilNama(gabung(di, b.nama), b.nama)))),
       h('td.fm-angka', null, b.folder ? '' : ukuran(b.ukuran)),
       h('td.fm-waktu', { title: b.waktu && !b.waktu.startsWith('0001') ? `${tanggal(b.waktu)} ${jam(b.waktu)}` : null }, b.waktu && !b.waktu.startsWith('0001') ? lalu(b.waktu) : ''),
       h('td.fm-jenis', null, jenis(b)));
@@ -259,7 +262,7 @@ const fm = {
     await Promise.all(atas.map(muatAnak));
     return d;
   },
-  tampil: () => [kepala('Berkas', null, 'Kode aplikasi dan data plugin di STB ini.'), h('div.fm-akar', { 'data-tetap': '' })],
+  tampil: () => [kepala('Berkas', null, 'Kode aplikasi, data plugin, dan seluruh isi STB ini.'), h('div.fm-akar', { 'data-tetap': '' })],
   pasca: (isi, d) => {
     const akar = isi.querySelector('.fm-akar');
     if (!akar) return;
