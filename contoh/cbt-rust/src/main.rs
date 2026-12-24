@@ -16,7 +16,7 @@ use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, BufWriter, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -1518,9 +1518,10 @@ fn kalimat_jejak(cara: &str, b: &[&str]) -> Option<String> {
 
 // arsipkan menyimpan laporan dan seluruh hasil ujian yang sekarang ke folder arsip, sebelum hasilnya dihapus.
 // Yang diarsipkan hanya ujian yang sudah ada kirimannya.
-fn arsipkan(n: &Negara) -> bool {
+// Ok(false) berarti tidak ada yang perlu diarsipkan. Kalau gagal, pemanggil tidak boleh menghapus hasilnya.
+fn arsipkan(n: &Negara) -> Result<bool, String> {
     if !n.peserta.values().any(|p| p.kirim.is_some()) {
-        return false;
+        return Ok(false);
     }
     let w = waktu_lokal();
     let judul: String = n
@@ -1531,20 +1532,66 @@ fn arsipkan(n: &Negara) -> bool {
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .take(40)
         .collect();
-    let nama = format!(
-        "arsip/{}-{}.json",
+    let dasar = format!(
+        "arsip/{}-{}",
         w.replace([' ', ':'], "-"),
         judul.trim_matches('-')
     );
-    let isi = fs::read_to_string("data.jsonl").unwrap_or_default();
-    let baris: Vec<Value> = isi
-        .lines()
-        .filter_map(|b| serde_json::from_str(b).ok())
-        .collect();
-    let arsip = json!({ "cadangan": "cbt", "judul": n.ujian.judul, "versi": n.ujian.versi, "dibuat": w, "laporan": laporan(n, None), "baris": baris });
+    // Dua arsip dalam menit yang sama tidak boleh saling menimpa.
+    let nama = (1..1000)
+        .map(|i| {
+            if i == 1 {
+                format!("{dasar}.json")
+            } else {
+                format!("{dasar}-{i}.json")
+            }
+        })
+        .find(|x| !std::path::Path::new(x).exists())
+        .ok_or("arsip penuh")?;
+    let sementara = "arsip.baru";
     fs::create_dir_all("arsip")
-        .and_then(|_| fs::write(nama, arsip.to_string()))
-        .is_ok()
+        .and_then(|_| {
+            let mut f = BufWriter::new(fs::File::create(sementara)?);
+            tulis_cadangan(n, &w, Some(laporan(n, None)), &mut f)?;
+            f.into_inner()?.sync_data()?;
+            fs::rename(sementara, nama)
+        })
+        .map(|_| true)
+        .map_err(|e| {
+            let _ = fs::remove_file(sementara);
+            format!("arsip tidak tersimpan, jadi hasilnya tidak dihapus: {e}")
+        })
+}
+
+// tulis_cadangan menulis seluruh log peserta sebagai satu JSON. Baris log disalin satu per satu, tidak dikumpulkan di
+// ingatan, supaya ujian dengan ribuan peserta tetap hemat RAM.
+fn tulis_cadangan(
+    n: &Negara,
+    w: &str,
+    laporan: Option<Value>,
+    keluar: &mut impl Write,
+) -> std::io::Result<()> {
+    write!(
+        keluar,
+        r#"{{"cadangan":"cbt","judul":{},"versi":{},"dibuat":{}"#,
+        json!(n.ujian.judul),
+        json!(n.ujian.versi),
+        json!(w)
+    )?;
+    if let Some(l) = laporan {
+        write!(keluar, r#","laporan":{l}"#)?;
+    }
+    keluar.write_all(br#","baris":["#)?;
+    let mut koma = "";
+    for baris in BufReader::new(fs::File::open("data.jsonl")?).lines() {
+        let baris = baris?;
+        // Baris yang terpotong karena listrik mati dilewati.
+        if serde_json::from_str::<Value>(&baris).is_ok() {
+            write!(keluar, "{koma}{baris}")?;
+            koma = ",";
+        }
+    }
+    keluar.write_all(b"]}")
 }
 
 fn hapus_hasil(n: &mut Negara) {
@@ -1914,7 +1961,10 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
             if !admin {
                 return tolak();
             }
-            let arsip = arsipkan(n);
+            let arsip = match arsipkan(n) {
+                Ok(ada) => ada,
+                Err(e) => return galat(500, &e),
+            };
             hapus_hasil(n);
             pesan(if arsip {
                 "semua peserta dan hasil dihapus, salinannya ada di arsip"
@@ -2134,15 +2184,16 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
             js(laporan(n, sekelas.then_some(s.kelas.as_str())), 200)
         }
         ("GET", ["cadangan"]) if admin => {
-            let isi = fs::read_to_string("data.jsonl").unwrap_or_default();
-            let baris: Vec<Value> = isi
-                .lines()
-                .filter_map(|b| serde_json::from_str(b).ok())
-                .collect();
-            js(
-                json!({ "cadangan": "cbt", "judul": n.ujian.judul, "versi": n.ujian.versi, "dibuat": waktu_lokal(), "baris": baris }),
-                200,
-            )
+            let mut isi = Vec::new();
+            match tulis_cadangan(n, &waktu_lokal(), None, &mut isi) {
+                Ok(()) => Jawab {
+                    status: 200,
+                    jenis: "application/json",
+                    tajuk: "Cache-Control: no-store\r\n",
+                    isi,
+                },
+                Err(e) => galat(500, &format!("log tidak bisa dibaca: {e}")),
+            }
         }
         // Memulihkan cadangan mengganti semua peserta dan hasil yang sekarang.
         ("POST", ["cadangan"]) if admin => {
@@ -2341,7 +2392,10 @@ fn staf(n: &mut Negara, cara: &str, jalur: &str, izin: &str, badan: &[u8]) -> Ja
                 Err(e) => galat(400, &e),
                 Ok((u, lengkap)) => {
                     if b["kosongkan"] == true {
-                        arsipkan(n); // hasil ujian yang lama disimpan dulu, selagi soalnya masih ada
+                        // Hasil ujian yang lama disimpan dulu, selagi soalnya masih ada.
+                        if let Err(e) = arsipkan(n) {
+                            return galat(500, &e);
+                        }
                     }
                     if let Err(e) = simpan("soal.json", &lengkap) {
                         return galat(500, &e);
