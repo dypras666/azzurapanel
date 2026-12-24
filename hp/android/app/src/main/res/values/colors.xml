@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ikon_latar">#0a5fc4</color>
+    <!-- Warna layar pembuka, sama dengan sudut gelap gambar latar panel. -->
+    <color name="latar_awal">#0a1b3d</color>
+</resources>
