@@ -443,6 +443,8 @@ dialog.bening::backdrop { background: rgb(8 20 36 / .12); }
 .daftar .ket { color: var(--redup); font-size: .8125rem; display: flex; flex-wrap: wrap; gap: .125rem .75rem; overflow-wrap: anywhere; }
 .daftar .kanan { display: flex; align-items: center; gap: .625rem; }
 .daftar .kanan .tombol, .daftar .kanan .bulat, .daftar .ket a { position: relative; z-index: 1; }
+/* Tombol hiasan (span) bukan tombol sungguhan: kliknya diteruskan ke tautan baris di bawahnya. */
+.daftar .kanan span.tombol { pointer-events: none; }
 .daftar .ukur { color: var(--redup); font-size: .8125rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .daftar button.nama.tekan { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: var(--mono); font-size: .8125rem; font-weight: 500; }
 .daftar button.nama.tekan::after { content: ""; position: absolute; inset: 0; }
