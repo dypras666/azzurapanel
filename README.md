@@ -1,52 +1,50 @@
 # AzzuraPanel
 
-Panel server yang ringan untuk STB dan server kecil berprosesor arm64, misalnya STB Amlogic yang dipasangi Armbian. Satu program tanpa ketergantungan: halaman web yang nyaman di HP, API, dan MCP ada di dalamnya.
-
-Diukur di STB Amlogic S905X dengan RAM 2 GB: panel memakai 15 sampai 20 MB RAM, unduhannya sekitar 4 MB, dan bagian yang dimatikan tidak menjalankan apa pun.
+Panel server yang ringan untuk STB dan server kecil berprosesor arm64. Satu program tanpa ketergantungan: halaman web yang nyaman di HP, API, dan MCP ada di dalamnya. Panelnya sendiri memakai 15 sampai 20 MB RAM.
 
 ![Ringkasan](docs/layar-ringkasan.png)
 
-| Aplikasi | Isi database |
+## Perangkat yang cocok
+
+Syaratnya tiga: prosesor **arm64 (64-bit)**, sistem **Debian 13 (trixie)** atau turunannya seperti Armbian, dan **systemd**.
+
+| Perangkat | Keadaan |
 | --- | --- |
-| ![Aplikasi](docs/layar-aplikasi.png) | ![Isi tabel database](docs/layar-database.png) |
-| **Statistik** | **Berkas** |
-| ![Statistik](docs/layar-statistik.png) | ![Pengelola berkas](docs/layar-berkas.png) |
+| STB Fiberhome HG680P (Amlogic S905X, RAM 2 GB) dengan Armbian | sudah diuji, semua angka di dokumentasi diukur di sini |
+| STB Amlogic lain yang bisa dipasangi Armbian 64-bit (S905X, S905W, S905X2, dan sejenisnya) | seharusnya cocok, belum diuji |
+| Papan arm64 lain dengan Debian 13: Raspberry Pi 3, 4, 5, Orange Pi, dan sejenisnya | seharusnya cocok, belum diuji |
+| VPS arm64 dengan Debian 13 | seharusnya cocok, belum diuji |
+| Sistem 32-bit (armhf) dan PC atau server x86 | tidak didukung |
 
-<p>
-<img src="docs/hp-ringkasan.png" alt="Ringkasan di HP" width="240">
-<img src="docs/hp-aplikasi.png" alt="Aplikasi di HP" width="240">
-<img src="docs/hp-statistik.png" alt="Statistik di HP" width="240">
-</p>
+Panel ini dibuat untuk perangkat dengan RAM 1 sampai 2 GB.
 
-## Memasang
+## Yang harus disiapkan
 
-Butuh Debian 13 (trixie) atau Armbian yang berbasis Debian 13, prosesor arm64, dan systemd.
+- Perangkat arm64 seperti di atas, dengan Debian 13 atau Armbian berbasis Debian 13 yang sudah menyala. Untuk STB, Armbian biasanya dijalankan dari microSD.
+- Ruang kosong sekitar 300 MB di penyimpanan sistem. Bagian seperti MariaDB (200 MB) dan container (110 MB) butuh tambahan.
+- Sambungan internet di perangkat, untuk mengunduh panel dan paket Debian.
+- Akses terminal sebagai root atau lewat `sudo`, biasanya lewat SSH.
+- HP atau PC di jaringan yang sama, untuk membuka panelnya.
 
-```sh
-curl -fsSL https://github.com/dypras666/azzurapanel/releases/latest/download/pasang.sh | sudo bash
-```
+## Alurnya
 
-Pemasang menampilkan alamat panel dan kode awal. Buka alamat itu dari HP atau PC di jaringan yang sama, buat sandi, lalu pilih bagian yang mau dipakai.
+1. **Pasang.** Jalankan di terminal perangkat:
 
-## Yang ada di dalamnya
+   ```sh
+   curl -fsSL https://github.com/dypras666/azzurapanel/releases/latest/download/pasang.sh | sudo bash
+   ```
 
-- **Aplikasi Bun, MariaDB, dan container Podman**, masing-masing bisa dimatikan supaya tidak memakai RAM.
-- **Domain dan SSL** lewat Cloudflare Tunnel dan Let's Encrypt.
-- **Plugin** yang dipasang dengan satu tombol: pengelola database dan berkas, statistik, WiFi hotspot, cadangan otomatis, PostgreSQL, Valkey, MQTT, dan Mode Desktop di HDMI.
-- **Keamanan**: firewall, WAF, tambalan Debian otomatis, dan verifikasi dua langkah.
-- **API dan MCP** dengan daftar operasi yang sama seperti halaman webnya.
+   Pemasang memeriksa perangkatnya, mengunduh rilis terbaru, lalu menampilkan alamat panel dan kode awal.
+2. **Buka panel.** Buka alamat itu (port 8088) dari HP atau PC, masukkan kode awal, dan buat sandi.
+3. **Pilih yang dipakai.** Panduan di panel menanyakan bagian mana yang mau dinyalakan: aplikasi, database, container, domain. Paketnya baru diunduh saat dipilih, dan semuanya bisa diubah nanti.
+4. **Isi.** Buat aplikasi atau database pertama, atau pasang plugin dari halaman **Plugin**.
+5. **Buka ke internet (kalau perlu).** Sambungkan Cloudflare di halaman **Domain** supaya aplikasi bisa dibuka dari luar tanpa IP publik.
+
+Setelah itu panel memperbarui diri sendiri dari rilis di repo ini.
 
 ## Dokumentasi
 
-Penjelasan lengkapnya ada di [wiki](https://github.com/dypras666/azzurapanel/wiki):
-
-- [Memasang](https://github.com/dypras666/azzurapanel/wiki/Memasang): pilihan pemasang dan cara mencopot
-- [Bagian panel](https://github.com/dypras666/azzurapanel/wiki/Bagian-panel)
-- [Plugin](https://github.com/dypras666/azzurapanel/wiki/Plugin)
-- [Keamanan](https://github.com/dypras666/azzurapanel/wiki/Keamanan)
-- [Perintah di server](https://github.com/dypras666/azzurapanel/wiki/Perintah-di-server)
-- [API dan MCP](https://github.com/dypras666/azzurapanel/wiki/API-dan-MCP)
-- [Mengembangkan](https://github.com/dypras666/azzurapanel/wiki/Mengembangkan)
+Rinciannya ada di [wiki](https://github.com/dypras666/azzurapanel/wiki): [Memasang](https://github.com/dypras666/azzurapanel/wiki/Memasang) · [Bagian panel](https://github.com/dypras666/azzurapanel/wiki/Bagian-panel) · [Plugin](https://github.com/dypras666/azzurapanel/wiki/Plugin) · [Keamanan](https://github.com/dypras666/azzurapanel/wiki/Keamanan) · [Perintah di server](https://github.com/dypras666/azzurapanel/wiki/Perintah-di-server) · [API dan MCP](https://github.com/dypras666/azzurapanel/wiki/API-dan-MCP) · [Mengembangkan](https://github.com/dypras666/azzurapanel/wiki/Mengembangkan)
 
 ## Lisensi
 
