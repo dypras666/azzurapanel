@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -76,7 +78,7 @@ func resetSandi(folder string) error {
 		return errors.New("perintah ini harus dijalankan sebagai root di STB, misalnya: sudo azzurapanel reset-sandi")
 	}
 	// SSH yang terputus atau Ctrl+C tidak boleh membuat panel tertinggal dalam keadaan mati. Pekerjaan ini paling lama tiga menit.
-	signal.Notify(make(chan os.Signal, 1), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGPIPE)
+	signal.Notify(make(chan os.Signal, 1), os.Interrupt, syscall.SIGTERM, sinyalPutus, sinyalPipa)
 	return alatCLIAsli(folder).resetSandi()
 }
 
@@ -260,4 +262,25 @@ func satuBaris(s string) string {
 		}
 		return r
 	}, s), 300)
+}
+
+// cekSehat berhasil kalau panel di STB ini sudah menjawab.
+func cekSehat(alamat string) error {
+	_, port, err := net.SplitHostPort(alamat)
+	if err != nil {
+		return err
+	}
+	tujuan := "http://" + net.JoinHostPort("127.0.0.1", port) + "/sehat"
+	if a := os.Getenv("AZZURA_ALAMAT"); a != "" {
+		tujuan = a
+	}
+	r, err := (&http.Client{Timeout: 3 * time.Second}).Get(tujuan)
+	if err != nil {
+		return errors.New("panel belum menjawab")
+	}
+	r.Body.Close()
+	if r.StatusCode != 200 {
+		return fmt.Errorf("panel menjawab kode %d", r.StatusCode)
+	}
+	return nil
 }

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0a2b50">
+<title>AzzuraPanel: panel server ringan untuk STB dan server kecil arm64</title>
+<meta name="description" content="Panel server ringan untuk STB dan server kecil arm64. Coba demonya langsung di browser. Sumber terbuka, lisensi MIT.">
+<link rel="canonical" href="https://dypras666.github.io/azzurapanel/">
+<link rel="alternate" hreflang="id" href="https://dypras666.github.io/azzurapanel/">
+<link rel="alternate" hreflang="en" href="https://dypras666.github.io/azzurapanel/en/">
+<link rel="alternate" hreflang="x-default" href="https://dypras666.github.io/azzurapanel/en/">
+<meta property="og:title" content="AzzuraPanel: panel server ringan untuk STB dan server kecil arm64">
+<meta property="og:description" content="Panel server ringan untuk STB dan server kecil arm64. Coba demonya langsung di browser. Sumber terbuka, lisensi MIT.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dypras666.github.io/azzurapanel/">
+<meta property="og:image" content="https://dypras666.github.io/azzurapanel/gambar/id-ringkasan.webp">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="ikon-192.png">
+<link rel="stylesheet" href="gaya.css">
+<script type="module" src="situs.js"></script>
+</head>
+<body>
+<header class="atas pita">
+  <a class="merek" href="./"><img src="ikon.svg" alt="" width="32" height="32">AzzuraPanel</a>
+  <nav><a href="#tampilan">Tampilan</a><a href="#isi">Isi panel</a><a href="#pasang">Pasang</a><a href="#lisensi">Lisensi</a></nav>
+  <a class="bahasa" href="en/" lang="en" hreflang="en">English</a>
+</header>
+<main>
+  <section class="muka pita">
+    <div class="kata">
+      <h1>STB bekas jadi server rumah</h1>
+      <p>AzzuraPanel mengurus aplikasi, database, container, dan domain di perangkat arm64 kecil. Panelnya sendiri memakai 15 sampai 20 MB RAM.</p>
+      <div class="deret"><a class="tombol" href="demo/?bahasa=id">Buka demo</a><a class="tombol garis" href="https://github.com/dypras666/azzurapanel">Lihat kode di GitHub</a></div>
+      <p class="kecil">Demonya panel asli dengan data contoh, sekitar 5 MB, dan berjalan di browsermu. Tidak perlu daftar.</p>
+    </div>
+    <a class="panggung" href="demo/?bahasa=id" aria-label="Buka demo">
+      <img src="gambar/id-ringkasan.webp" alt="Halaman Ringkasan AzzuraPanel: keadaan server, CPU, RAM, dan jaringan" width="1440" height="900">
+      <svg class="stb" viewBox="0 0 640 150" aria-hidden="true">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5b7087"/><stop offset="1" stop-color="#3b4d60"/></linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2a3a4a"/><stop offset="1" stop-color="#141d27"/></linearGradient>
+  </defs>
+  <path d="M40 140h560l26 10H14z" fill="#04142a" opacity=".55"/>
+  <path d="M92 8h456l64 44H28z" fill="url(#g1)"/><path d="M92 8h456l3 2H89z" fill="#8fa5bb"/>
+  <rect x="20" y="50" width="600" height="82" rx="14" fill="url(#g2)"/><path d="M34 51h572" stroke="#54697e" stroke-width="2"/>
+  <circle cx="74" cy="91" r="17" fill="#0aac23" opacity=".25"/><circle cx="74" cy="91" r="7" fill="#3ee05a"/>
+  <path d="M286 93c11-11 23-11 34 0s23 11 34 0" fill="none" stroke="#7cc4ff" stroke-width="5" stroke-linecap="round"/>
+  <rect x="500" y="80" width="62" height="22" rx="4" fill="#0a1017"/><rect x="508" y="86" width="46" height="6" rx="2" fill="#2b3947"/>
+  <path d="M60 132h52v10H60zM528 132h52v10h-52z" fill="#0c131a"/>
+</svg>
+    </a>
+  </section>
+
+  <section class="pita" id="tampilan">
+    <h2>Yang bisa dicoba di demo</h2>
+    <p class="antar">Buat aplikasi, cadangkan database, atau hentikan container tanpa takut merusak apa pun. Muat ulang halaman, dan isinya kembali seperti semula.</p>
+    <ul class="galeri">
+      <li class=""><a href="demo/?bahasa=id#/aplikasi"><img src="gambar/id-aplikasi.webp" alt="" loading="lazy" width="1440" height="900"><h3>Aplikasi</h3><p>Jalankan aplikasi Bun dari contoh, berkas ZIP, atau repo GitHub.</p></a></li>
+      <li class=""><a href="demo/?bahasa=id#/database"><img src="gambar/id-database.webp" alt="" loading="lazy" width="1440" height="900"><h3>Database</h3><p>Buat database MariaDB, atur pengguna, cadangkan, dan pulihkan.</p></a></li>
+      <li class="hp"><a href="demo/?bahasa=id#/ringkasan"><img src="gambar/id-hp.webp" alt="" loading="lazy" width="390" height="844"><h3>Di HP</h3><p>Tampilannya menyesuaikan layar kecil, dengan menu di bawah jempol.</p></a></li>
+    </ul>
+  </section>
+
+  <section class="pita tua" id="isi">
+    <h2>Isi panel</h2>
+    <p class="antar">Bagian yang tidak dipakai bisa dimatikan, jadi tidak memakan RAM.</p>
+    <dl class="isi">
+      <div><dt>Aplikasi Bun</dt><dd>Tiap aplikasi punya batas RAM, log, dan versi Bun sendiri.</dd></div>
+      <div><dt>MariaDB</dt><dd>Beberapa server sekaligus, dengan cadangan harian.</dd></div>
+      <div><dt>Container</dt><dd>Podman untuk image yang sudah ada, misalnya Nginx atau Redis.</dd></div>
+      <div><dt>Domain</dt><dd>Cloudflare Tunnel membuka aplikasi ke internet tanpa IP publik.</dd></div>
+      <div><dt>Keamanan</dt><dd>Firewall, WAF, dan verifikasi dua langkah.</dd></div>
+      <div><dt>Plugin</dt><dd>Pengelola berkas, statistik, PostgreSQL, Mosquitto, dan lainnya.</dd></div>
+      <div><dt>API dan MCP</dt><dd>Semua yang ada di web juga bisa dipanggil dari program lain.</dd></div>
+      <div><dt>Dua bahasa</dt><dd>Indonesia dan Inggris, bisa diganti kapan saja.</dd></div>
+    </dl>
+  </section>
+
+  <section class="pita" id="pasang">
+    <h2>Pasang di perangkatmu</h2>
+    <p class="antar">Butuh perangkat arm64 dengan Debian 13 atau Armbian berbasis Debian 13. Jalankan ini di terminalnya, lalu buka alamat yang ditampilkan:</p>
+    <div class="perintah"><code id="perintah">curl -fsSL https://github.com/dypras666/azzurapanel/releases/latest/download/pasang.sh | sudo bash</code><button type="button" id="salin" data-sudah="Tersalin">Salin</button></div>
+    <table><thead><tr><th>Perangkat</th><th>Keadaan</th></tr></thead><tbody>
+      <tr><td>Fiberhome HG680P (S905X, RAM 2 GB)</td><td>Sudah diuji</td></tr>
+      <tr><td>STB Amlogic lain dengan Armbian 64-bit</td><td>Seharusnya cocok, belum diuji</td></tr>
+      <tr><td>Raspberry Pi 3, 4, 5, Orange Pi, VPS arm64</td><td>Seharusnya cocok, belum diuji</td></tr>
+      <tr><td>Sistem 32-bit dan x86</td><td>Tidak didukung</td></tr>
+    </tbody></table>
+    <p><a href="https://github.com/dypras666/azzurapanel/wiki">Panduan lengkap di wiki</a></p>
+  </section>
+
+  <section class="pita biru" id="lisensi">
+    <h2>Lisensi MIT</h2>
+    <p class="antar">AzzuraPanel gratis dan sumbernya terbuka, termasuk untuk dipakai secara komersial.</p>
+    <dl class="hak">
+      <div><dt>Boleh</dt><dd>Memakai, menyalin, mengubah, menggabungkan, menyebarkan, dan menjualnya.</dd></div>
+      <div><dt>Syaratnya</dt><dd>Sertakan pemberitahuan hak cipta dan teks lisensi MIT di setiap salinan.</dd></div>
+      <div><dt>Tanpa jaminan</dt><dd>Perangkat lunak ini diberikan apa adanya. Pembuatnya tidak menanggung kerusakan yang timbul.</dd></div>
+    </dl>
+    <p>Copyright (c) 2026 dypras666. <a href="https://github.com/dypras666/azzurapanel/blob/main/LICENSE">Baca teks lisensi lengkap</a></p>
+    <p class="kecil">Yang mengikat adalah teks lisensi aslinya dalam bahasa Inggris. Demo ini memuat pustaka bahasa Go dengan <a href="demo/LICENSE-GO.txt">lisensi BSD</a>. MariaDB, Podman, Bun, dan program lain yang dipasang lewat panel punya lisensinya masing-masing.</p>
+  </section>
+</main>
+<footer class="pita">
+  <p>AzzuraPanel {{versi}}. Semua nama, alamat, dan angka di demo hanya contoh.</p>
+  <p><a href="https://github.com/dypras666/azzurapanel">GitHub</a> <a href="https://github.com/dypras666/azzurapanel/releases">Rilis</a> <a href="https://github.com/dypras666/azzurapanel/issues">Laporkan masalah</a></p>
+</footer>
+</body>
+</html>

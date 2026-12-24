@@ -239,7 +239,7 @@ export function tanya({ judul, isi, ya, tidak = tj('Batal'), jenis = 'utama', ke
 export const memuat = (teks = tj('Memuat')) => h('div.memuat', { role: 'status' }, ikon('ulang'), teks);
 export const kotakGalat = (pesan, ulangi) => h('div', null, h('div.galat', { role: 'alert' }, ikon('awas'), h('span', null, tjs(pesan))), ulangi && h('p', { gaya: { 'margin-top': '.75rem' } }, tombol(tj('Coba lagi'), ulangi, { ikon: 'ulang' })));
 
-async function keClipboard(teks, dekat) {
+export async function keClipboard(teks, dekat) {
   try {
     await navigator.clipboard.writeText(teks);
     return true;

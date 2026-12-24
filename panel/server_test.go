@@ -67,13 +67,18 @@ const idUji = "3f1c0a9be7d2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 func TestPodmanDaftar(t *testing.T) {
 	t.Parallel()
 	p, _ := podmanUji(t, map[string]string{"GET /containers/json": `[
-	 {"Id":"` + idUji + `","Names":["situs"],"Image":"docker.io/library/nginx:alpine","State":"running","Created":"2026-12-20T10:00:00.5+07:00","StartedAt":1766203200,"ExitCode":0,"Ports":[{"host_ip":"","container_port":80,"host_port":8080,"range":2,"protocol":"tcp"}]},
+	 {"Id":"` + idUji + `","Names":["situs"],"Image":"docker.io/library/nginx:alpine","State":"running","Created":"2026-12-20T10:00:00.5+07:00","StartedAt":1766203200,"ExitCode":0,"Pid":77,"Networks":["podman"],"Ports":[{"host_ip":"","container_port":80,"host_port":8080,"range":2,"protocol":"tcp"}]},
 	 {"Id":"bbbbbbbbbbbbbbbbbbbb","Names":["rusak"],"Image":"x","State":"exited","Created":"2026-12-20T10:00:00Z","ExitCode":1,"Ports":null},
 	 {"Id":"cccccccccccccccccccc","Names":["dihentikan"],"Image":"x","State":"exited","Created":"2026-12-20T10:00:00Z","ExitCode":137},
 	 {"Id":"dddddddddddddddddddd","Names":["infra"],"IsInfra":true,"State":"running","Created":"2026-12-20T10:00:00Z"}]`})
 	cg := "sys/fs/cgroup/machine.slice/libpod-" + idUji + ".scope/"
 	tulis(t, p.akar, cg+"memory.current", "7340032\n")
 	tulis(t, p.akar, cg+"cpu.stat", "usage_usec 1000000\nuser_usec 1\n")
+	tulis(t, p.akar, cg+"memory.max", "67108864\n")
+	tulis(t, p.akar, cg+"memory.stat", "anon 1\ninactive_file 1048576\nactive_file 5\n")
+	tulis(t, p.akar, cg+"pids.current", "5\n")
+	tulis(t, p.akar, cg+"io.stat", "179:0 rbytes=100 wbytes=20 rios=1\n8:0 rbytes=5 wbytes=1 rios=1\n9:0\n")
+	tulis(t, p.akar, "proc/77/net/dev", "Inter-|   Receive |  Transmit\n face |bytes packets|bytes\n    lo: 9 1 0 0 0 0 0 0 9 1 0 0 0 0 0 0\n  eth0: 700 4 0 0 0 0 0 0 300 2 0 0 0 0 0 0\n")
 	l, err := p.Daftar(contextUji)
 	if err != nil || len(l) != 3 {
 		t.Fatalf("%v %+v", err, l)
@@ -81,7 +86,7 @@ func TestPodmanDaftar(t *testing.T) {
 	if l[0].Nama != "dihentikan" || l[0].Keadaan != "berhenti" || l[1].Keadaan != "gagal" {
 		t.Errorf("%+v", l)
 	}
-	if s := l[2]; s.ID != idUji[:12] || s.Keadaan != "jalan" || s.Memori != 7<<20 || strings.Join(s.Port, " ") != "8080:80/tcp 8081:81/tcp" || s.Mulai.IsZero() {
+	if s := l[2]; s.ID != idUji[:12] || s.Keadaan != "jalan" || s.Memori != 6<<20 || s.PakaiProgram != (PakaiProgram{64 << 20, 5, 105, 21, 700, 300, true, true}) || strings.Join(s.Port, " ") != "8080:80/tcp 8081:81/tcp" || s.Mulai.IsZero() {
 		t.Errorf("%+v", s)
 	}
 }

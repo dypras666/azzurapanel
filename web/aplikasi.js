@@ -1,7 +1,7 @@
 // Halaman Aplikasi (kode JavaScript dan TypeScript yang dijalankan Bun) dan versi Bun.
 import { tj, tjs } from './bahasa.js';
 import { angka, h, ikon, lalu, persen, tombol, ukuran, waktu } from './dom.js';
-import { alamatDB, barisGanda, bukaPort, coba, en, kepala, kirimBerkas, kosong, kotakLog, pilahan, status } from './bagian.js';
+import { alamatDB, bagianPakai, barisGanda, bukaPort, coba, en, kepala, kirimBerkas, kosong, kotakLog, pakaiRAM, pilahan, status } from './bagian.js';
 import { barisInternet } from './domain.js';
 import { ambil, formulir, info, kabar, kerjakan, kolom, kotakGalat, lembar, memuat, minta, pantau, pilih, ruang, segarkan, tanya } from './inti.js';
 
@@ -33,8 +33,8 @@ const aplikasi = {
     kepala(tj('Aplikasi'), h('a.tombol.utama', { href: '#/aplikasi/baru' }, ikon('tambah'), tj('Buat aplikasi'))),
     pilahApp('aplikasi'),
     l.length ? h('ul.daftar.kotak', null, l.map((a) => h('li', { kunci: a.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/aplikasi/' + en(a.nama) }, a.nama),
-      h('div.ket', null, statusApp(a), h('span', null, a.jenis === 'biner' ? tj('Program jadi') : tj('Bun ') + a.bun), a.keadaan === 'jalan' && a.port > 0 && bukaPort(a.port))),
-      h('div.kanan', null, a.keadaan === 'jalan' && h('div.ukur.boleh-hilang', null, h('div', null, ukuran(a.memori)), h('div', null, tj`CPU ${persen(a.cpu_persen)}`)), tombolApp(a)))))
+      h('div.ket', null, statusApp(a), h('span', null, a.jenis === 'biner' ? tj('Program jadi') : tj('Bun ') + a.bun), a.keadaan === 'jalan' && h('span.ukur-hp', null, tj`RAM ${pakaiRAM(a)}, CPU ${persen(a.cpu_persen)}`), a.keadaan === 'jalan' && a.port > 0 && bukaPort(a.port))),
+      h('div.kanan', null, a.keadaan === 'jalan' && h('div.ukur.boleh-hilang', null, h('div', null, pakaiRAM(a)), h('div', null, tj`CPU ${persen(a.cpu_persen)}`)), tombolApp(a)))))
       : kosong(tj('Belum ada aplikasi'), tj('Jalankan situs, API, atau bot JavaScript dan TypeScript langsung di STB. Tanpa container, jadi paling hemat RAM.'), h('a.tombol.utama', { href: '#/aplikasi/baru' }, tj('Buat aplikasi pertama'))),
   ],
   lembar: (kunci, tutup) => (kunci === 'baru' ? lembarAppBaru(tutup) : lembarApp(kunci, tutup)),
@@ -60,9 +60,10 @@ function lembarApp(nama, tutup) {
       a.keadaan === 'gagal' && h('div.galat', { gaya: { 'margin-top': '1rem' } }, ikon('awas'), h('span', null, a.kehabisan_memori
         ? tj`Dihentikan karena melewati batas memori ${angka(a.memori_mb)} MB. Naikkan batasnya di Setelan, atau cari bagian kode yang terus menumpuk data.`
         : (a.dicoba_lagi > 0 ? tj`Aplikasi berhenti sendiri dan sudah dicoba lagi ${angka(a.dicoba_lagi)} kali. ` : tj('Aplikasi berhenti sendiri. ')) + tj('Penyebabnya biasanya ada di baris terakhir log.'))),
+      a.keadaan === 'jalan' && bagianPakai(a, tj('terhitung setelah dimulai ulang')),
       h('dl.rinci', null,
         h('dt', null, tj('Keadaan')), h('dd', null, statusApp(a)),
-        a.keadaan === 'jalan' && [h('dt', null, tj('Menyala', 'sejak')), h('dd', null, waktu(a.mulai)), h('dt', null, tj('Pemakaian')), h('dd', null, ukuran(a.memori) + (a.memori_mb ? tj` dari batas ${angka(a.memori_mb)} MB` : tj(', tanpa batas')) + tj`, CPU ${persen(a.cpu_persen)}`)],
+        a.keadaan === 'jalan' && [h('dt', null, tj('Menyala', 'sejak')), h('dd', null, waktu(a.mulai))],
         a.jenis === 'biner' ? [h('dt', null, tj('Jenis')), h('dd', null, tj('Program jadi'))] : [h('dt', null, tj('Versi Bun')), h('dd', null, a.bun, r.kompilasi && tj(', dikompilasi'))],
         a.port > 0 && [h('dt', null, tj('Port')), h('dd', null, a.keadaan === 'jalan' ? bukaPort(a.port) : a.port), siap && barisInternet(d, 'aplikasi', nama)],
         r.berkas && [h('dt', null, tj('Berkas utama')), h('dd', null, h('code', null, r.berkas))],

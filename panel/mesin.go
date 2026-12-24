@@ -21,6 +21,7 @@ type KeadaanApp struct {
 	Mulai      time.Time `json:"mulai"`
 	Memori     uint64    `json:"memori"`
 	CPU        float64   `json:"cpu_persen"`
+	PakaiProgram
 }
 
 // Mesin menjalankan aplikasi Bun sebagai layanan systemd.
@@ -36,13 +37,14 @@ type Mesin interface {
 }
 
 type mesinSystemd struct {
+	akar  string
 	mu    sync.Mutex
 	stat  map[string]sampelStat
 	gagal map[string]KeadaanApp // kegagalan terakhir yang terlihat
 }
 
 func buatMesin() *mesinSystemd {
-	return &mesinSystemd{stat: map[string]sampelStat{}, gagal: map[string]KeadaanApp{}}
+	return &mesinSystemd{akar: "/", stat: map[string]sampelStat{}, gagal: map[string]KeadaanApp{}}
 }
 
 // lamaStabil: aplikasi yang baru dinyalakan lagi oleh systemd dianggap masih gagal sampai bertahan selama ini.
@@ -55,7 +57,7 @@ func (m *mesinSystemd) Keadaan(ctx context.Context, nama []string) (map[string]K
 	if len(nama) == 0 {
 		return out, nil
 	}
-	arg := []string{"show", "--no-pager", "--timestamp=unix", "-p", "ActiveState,SubState,Result,ExecMainStatus,NRestarts,MemoryCurrent,CPUUsageNSec,ActiveEnterTimestamp"}
+	arg := []string{"show", "--no-pager", "--timestamp=unix", "-p", "ActiveState,SubState,Result,ExecMainStatus,NRestarts,MemoryCurrent,CPUUsageNSec,ActiveEnterTimestamp,ControlGroup,IPIngressBytes,IPEgressBytes"}
 	for _, n := range nama {
 		arg = append(arg, unitApp(n))
 	}
@@ -107,6 +109,16 @@ func (m *mesinSystemd) urai(nama, blok string) KeadaanApp {
 	}
 	if n, err := strconv.ParseUint(v["CPUUsageNSec"], 10, 64); err == nil && n < 1<<63 {
 		k.CPU = hitungCPU(m.stat, nama, n/1000)
+	}
+	if cg := v["ControlGroup"]; cg != "" {
+		var cache uint64
+		k.PakaiProgram, cache = ukurRinci(m.akar, cg)
+		k.Memori -= min(cache, k.Memori)
+	}
+	masuk, err := strconv.ParseUint(v["IPIngressBytes"], 10, 64) // "[no data]" kalau aplikasinya dinyalakan sebelum pencatatan ada
+	keluar, err2 := strconv.ParseUint(v["IPEgressBytes"], 10, 64)
+	if err == nil && err2 == nil && masuk < 1<<63 && keluar < 1<<63 {
+		k.JaringanMasuk, k.JaringanKeluar, k.JaringanAda = masuk, keluar, true
 	}
 	return k
 }

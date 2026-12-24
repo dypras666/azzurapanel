@@ -18,6 +18,9 @@ RestartSteps=6
 RestartMaxDelaySec=30
 TimeoutStopSec=10
 TasksMax=512
+# Untuk angka disk dan jaringan di rincian aplikasi. Kernel yang mencatat, tanpa proses tambahan.
+IOAccounting=yes
+IPAccounting=yes
 OOMScoreAdjust=200
 
 [Install]

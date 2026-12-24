@@ -139,7 +139,7 @@ type Manifes struct {
 	Web        map[string]BerkasPlugin `json:"web,omitempty"` // halaman plugin layar, menurut nama berkasnya
 	Container  *WadahPlugin            `json:"container,omitempty"`
 	Database   bool                    `json:"database,omitempty"` // dibuatkan database MariaDB
-	Halaman    string                  `json:"halaman,omitempty"`  // kunci halaman bawaan panel yang dinyalakan plugin jenis halaman
+	Halaman    string                  `json:"halaman,omitempty"`  // kunci halaman bawaan panel yang dinyalakan plugin jenis halaman atau container
 	Info       []InfoPlugin            `json:"info,omitempty"`
 }
 
@@ -260,16 +260,16 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 			return salah("keterangan %q tidak sah", potong(x.Judul, 40))
 		}
 	}
-	if m.Halaman != "" && m.Jenis != "halaman" {
-		return salah("hanya plugin jenis halaman yang boleh menyebut halaman")
+	if _, ada := halamanPlugin[m.Halaman]; m.Halaman != "" && (!ada || m.Jenis != "halaman" && m.Jenis != "container") {
+		return salah("halaman %q tidak ada di panel ini, atau jenis pluginnya tidak boleh punya halaman", potong(m.Halaman, 40))
 	}
 	switch m.Jenis {
 	case "halaman":
 		if m.Berkas != nil || m.Container != nil || m.Database || len(m.Pemicu)+len(m.Operasi)+len(m.Tombol)+len(m.Setelan) > 0 {
 			return salah("plugin halaman hanya menyebut halaman panel yang dinyalakannya")
 		}
-		if _, ada := halamanPlugin[m.Halaman]; !ada {
-			return salah("halaman %q tidak ada di panel ini", potong(m.Halaman, 40))
+		if m.Halaman == "" {
+			return salah("plugin halaman harus menyebut halamannya")
 		}
 	case "alat":
 		if m.Berkas == nil || !polaHash.MatchString(m.Berkas.SHA256) || m.Berkas.Ukuran <= 0 || m.Berkas.Ukuran > maksSkrip || m.Container != nil || m.Database || m.Web != nil {
@@ -996,6 +996,11 @@ func (p *Panel) hapusPlugin(ctx context.Context, x *PluginTerpasang, hapusData b
 		pesan += ". Database " + x.DB + " dibiarkan, bisa dihapus di halaman Database"
 	}
 	if hapusData {
+		if f := halamanBuang[m.Halaman]; f != nil {
+			if err := f(p); err != nil {
+				return nil, err
+			}
+		}
 		if err := os.RemoveAll(filepath.Join(p.folderPlugin, m.ID)); err != nil {
 			return nil, err
 		}
@@ -1282,7 +1287,7 @@ func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]C
 	if m.Database && !p.modulAktif("database") {
 		butuh = append(butuh, "database")
 	}
-	if b := halamanPlugin[m.Halaman]; b != "" && !p.modulAktif(b) {
+	if b := halamanPlugin[m.Halaman]; b != "" && !p.modulAktif(b) && !slices.Contains(butuh, b) {
 		butuh = append(butuh, b)
 	}
 	if m.Halaman != "" {
@@ -1487,9 +1492,12 @@ func (p *Panel) opsPlugin() []*Operasi {
 					if err != nil {
 						return nil, err
 					}
-					if m.Jenis == "halaman" && !aktif {
-						err = p.matikanHalaman(ctx, m, lapor)
-					} else if m.Jenis == "layar" && aktif {
+					if !aktif {
+						if err = p.matikanHalaman(ctx, m, lapor); err != nil {
+							return nil, err
+						}
+					}
+					if m.Jenis == "layar" && aktif {
 						x.Aktif = true
 						if err = p.simpanPlugin(x); err == nil {
 							if err = p.nyalakanLayar(ctx, x, lapor); err != nil {

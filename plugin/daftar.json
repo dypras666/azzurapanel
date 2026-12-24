@@ -501,6 +501,106 @@
 			]
 		},
 		{
+			"id": "asisten",
+			"nama": "Asisten Pribadi",
+			"versi": "1.0.0",
+			"ket": "Mengobrol dengan AI yang berjalan di STB ini sendiri: bisa membaca gambar, menerima suara, dan menyimpan riwayat. Selama bekerja ia memakai hampir semua RAM dan CPU, jadi seluruh sistem bisa melambat. Modelnya kecil, sehingga jawabannya sering keliru.",
+			"kelompok": "alat",
+			"jenis": "container",
+			"ukuran_mb": 1700,
+			"ram_mb": 850,
+			"situs": "https://github.com/ggml-org/llama.cpp",
+			"setelan": [
+				{
+					"nama": "panggilan",
+					"judul": "Nama panggilanmu",
+					"jenis": "teks",
+					"ket": "Dipakai asisten untuk menyapa. Boleh dikosongkan.",
+					"contoh": "Budi",
+					"pola": ".{1,60}"
+				},
+				{
+					"nama": "tentang",
+					"judul": "Yang perlu diketahui asisten",
+					"jenis": "teks",
+					"ket": "Diingat di semua obrolan. Makin panjang, makin lama jawaban pertamanya. Paling banyak 500 huruf.",
+					"contoh": "Punya warung sembako dan suka jawaban singkat",
+					"pola": ".{1,500}"
+				},
+				{
+					"nama": "suara",
+					"judul": "Mengubah suara menjadi teks",
+					"jenis": "pilihan",
+					"ket": "Lewat browser hasilnya langsung jadi, tetapi browser seperti Chrome biasanya mengirim suaranya ke server pembuatnya. Di STB suaranya tidak keluar rumah, tetapi perlu unduhan 1 GB lagi, sekitar dua menit untuk rekaman pertama, dan hampir seluruh RAM.",
+					"bawaan": "lewat browser (cepat)",
+					"pilihan": [
+						"lewat browser (cepat)",
+						"di STB (lambat, sepenuhnya lokal)"
+					]
+				}
+			],
+			"container": {
+				"image": "ghcr.io/ggml-org/llama.cpp:server-b13681@sha256:51eedc876589a6ac3f0d99b62aa37a538250801c3045e9fdf344cd3c3bdd63fe",
+				"port": 8080,
+				"env": {
+					"LLAMA_API_KEY": "{sandi}"
+				},
+				"volume": [
+					"model:/model"
+				],
+				"perintah": [
+					"--host",
+					"0.0.0.0",
+					"--port",
+					"8080",
+					"--models-dir",
+					"/model",
+					"--models-max",
+					"1",
+					"--sleep-idle-seconds",
+					"300",
+					"-c",
+					"4096",
+					"-np",
+					"1",
+					"-t",
+					"3",
+					"--prio",
+					"-1",
+					"--no-ui",
+					"--cache-ram",
+					"0",
+					"--image-max-tokens",
+					"128",
+					"--no-warmup"
+				],
+				"memori_mb": 1400
+			},
+			"halaman": "asisten",
+			"info": [
+				{
+					"judul": "Cara memakai",
+					"isi": "Buka menu Asisten, lalu unduh modelnya sekali (712 MB). Mikrofon hanya bisa dipakai kalau panel dibuka lewat HTTPS."
+				},
+				{
+					"judul": "Sistem melambat",
+					"isi": "Selama menjawab, 3 dari 4 inti CPU terpakai dan sekitar 850 MB RAM ditempati. Modelnya dilepas dari RAM setelah 5 menit tidak dipakai. Matikan plugin ini kalau tidak dibutuhkan."
+				},
+				{
+					"judul": "Ketepatan jawaban",
+					"isi": "Model sekecil ini sering salah soal fakta. Pakai untuk menyusun kalimat, merangkum, dan mencari ide, dan periksa lagi kalau jawabannya penting."
+				},
+				{
+					"judul": "Privasi",
+					"isi": "Obrolan dan gambar disimpan di STB ini dan tidak dikirim ke mana pun. Yang memegang sandi panel atau token dengan izin kelola bisa membacanya."
+				},
+				{
+					"judul": "Untuk aplikasi lain",
+					"isi": "API gaya OpenAI: http://{ip}:{port}/v1, kunci {sandi}, model obrolan. Jangan buka port ini ke internet."
+				}
+			]
+		},
+		{
 			"id": "azzrfilemanager",
 			"nama": "AzzrFileManager",
 			"versi": "1.2.1",
