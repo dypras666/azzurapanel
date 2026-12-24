@@ -52,8 +52,15 @@ func (d *demo) Proses(context.Context) (*cuplikan, error) {
 	}
 	sort.Strings(app)
 	for _, n := range app {
-		if x := d.app[n]; x.Keadaan == "jalan" {
-			tambah("aplikasi", n, "azzura-app@"+n+".service", "bun", "bun run index.js", x.Memori, x.CPU, 6, x.Mulai)
+		x, unit := d.app[n], "azzura-app@"+n+".service"
+		s, _ := mesinDemo{d}.spek(n)
+		switch {
+		case x.Keadaan != "jalan":
+		case s.Jenis == appNext:
+			tambah("aplikasi", n, unit, "azzuranext", "azzuranext /srv/aplikasi/"+n, 7*mb, x.CPU/3, 5, x.Mulai)
+			tambah("aplikasi", n, unit, "node", "node masuk.mjs", x.Memori-7*mb, x.CPU*2/3, 11, x.Mulai)
+		default:
+			tambah("aplikasi", n, unit, "bun", "bun run index.js", x.Memori, x.CPU, 6, x.Mulai)
 		}
 	}
 	return c, nil

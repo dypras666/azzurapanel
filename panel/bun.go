@@ -177,26 +177,35 @@ func (p *Panel) bunBawaan(ctx context.Context) (string, error) {
 	return l[0].versi, nil
 }
 
+// distNpm menanyakan alamat unduhan dan sidik jari satu versi paket npm.
+func distNpm(ctx context.Context, paket, versi string) (alamat, cap string, err error) {
+	var x struct {
+		Dist struct{ Tarball, Integrity string }
+	}
+	resp, err := ambilHTTP(ctx, alamatRegistri+"/"+paket+"/"+versi, "")
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+	err = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&x)
+	if err != nil || !strings.HasPrefix(x.Dist.Integrity, "sha512-") || !strings.HasPrefix(x.Dist.Tarball, alamatRegistri+"/") {
+		return "", "", galat(502, "keterangan unduhan %s %s tidak terbaca", paket, versi)
+	}
+	return x.Dist.Tarball, x.Dist.Integrity, nil
+}
+
 func (p *Panel) pasangBun(ctx context.Context, versi string, lapor func(string)) error {
 	p.kunciBun.Lock()
 	defer p.kunciBun.Unlock()
 	if p.adaBun(versi) {
 		return nil
 	}
-	var x struct {
-		Dist struct{ Tarball, Integrity string }
-	}
-	resp, err := ambilHTTP(ctx, alamatRegistri+"/"+paketBun()+"/"+versi, "")
+	alamat, cap, err := distNpm(ctx, paketBun(), versi)
 	if err != nil {
 		if strings.Contains(err.Error(), "kode 404") {
 			return galat(404, "Bun %s tidak ada", versi)
 		}
 		return err
-	}
-	err = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&x)
-	resp.Body.Close()
-	if err != nil || !strings.HasPrefix(x.Dist.Integrity, "sha512-") || !strings.HasPrefix(x.Dist.Tarball, alamatRegistri+"/") {
-		return galat(502, "keterangan unduhan Bun %s tidak terbaca", versi)
 	}
 	if err := os.MkdirAll(p.folderBun, 0o755); err != nil {
 		return err
@@ -209,7 +218,7 @@ func (p *Panel) pasangBun(ctx context.Context, versi string, lapor func(string))
 		return err
 	}
 	defer os.RemoveAll(sementara)
-	if err := unduhBun(ctx, versi, x.Dist.Tarball, x.Dist.Integrity, sementara, lapor); err != nil {
+	if err := unduhBun(ctx, versi, alamat, cap, sementara, lapor); err != nil {
 		return err
 	}
 	if err := os.Chmod(sementara, 0o755); err != nil {

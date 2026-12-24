@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -24,7 +26,7 @@ type KeadaanApp struct {
 	PakaiProgram
 }
 
-// Mesin menjalankan aplikasi Bun sebagai layanan systemd.
+// Mesin menjalankan aplikasi sebagai layanan systemd.
 type Mesin interface {
 	Keadaan(ctx context.Context, nama []string) (map[string]KeadaanApp, error)
 	Siapkan(ctx context.Context, nama string) error
@@ -33,7 +35,9 @@ type Mesin interface {
 	Lepas(ctx context.Context, nama string) error
 	Log(ctx context.Context, nama string, baris int) (string, error)
 	UjiBun(ctx context.Context, versi string) error
-	Terbuka(port int) bool // ada yang menjawab di port itu
+	UjiNext(ctx context.Context) error
+	Terbuka(port int) bool                   // ada yang menjawab di port itu
+	Jawab(ctx context.Context, port int) int // kode jawaban halaman depannya. 0: tidak dijawab
 }
 
 type mesinSystemd struct {
@@ -196,22 +200,51 @@ func (m *mesinSystemd) Log(ctx context.Context, nama string, baris int) (string,
 }
 
 func (m *mesinSystemd) UjiBun(ctx context.Context, versi string) error {
-	unit := "azzura-bun@" + versi + ".service"
+	takJalan, err := m.uji(ctx, versi, "Bun "+versi)
+	if takJalan {
+		return galat(409, "Bun %s tidak bisa jalan di prosesor STB ini (Illegal instruction). Pilih versi lain", versi)
+	}
+	return err
+}
+
+func (m *mesinSystemd) UjiNext(ctx context.Context) error {
+	takJalan, err := m.uji(ctx, appNext, "Mesin Next.js")
+	if takJalan {
+		return galat(409, "situs Next.js tidak bisa dijalankan di STB ini, karena prosesornya tidak punya instruksi AES, SHA-2, dan CRC yang dipakai azzuranext")
+	}
+	return err
+}
+
+// uji mencoba satu program di kotak pasir aplikasi. takJalan: prosesor ini tidak mengenal perintah yang dipakainya.
+func (m *mesinSystemd) uji(ctx context.Context, apa, nama string) (takJalan bool, err error) {
+	unit := "azzura-bun@" + apa + ".service"
 	c, e := perintah(ctx, "systemctl", "start", unit)
-	err := c.Run()
-	if err == nil {
-		return nil
+	if err = c.Run(); err == nil {
+		return false, nil
 	}
 	if x := (*exec.ExitError)(nil); !errors.As(err, &x) {
-		return galatPerintah("systemctl", err, e)
+		return false, galatPerintah("systemctl", err, e)
 	}
 	kode, _ := jalankan(ctx, nil, "systemctl", "show", "-P", "ExecMainStatus", unit)
 	log, _ := jalankan(ctx, nil, "journalctl", "--no-pager", "-o", "cat", "-n", "12", "-t", "azzurapanel", "-u", unit)
 	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", unit)
-	if strings.TrimSpace(kode) == strconv.Itoa(kodeTakJalan) {
-		return galat(409, "Bun %s tidak bisa jalan di prosesor STB ini (Illegal instruction). Pilih versi lain", versi)
+	return strings.TrimSpace(kode) == strconv.Itoa(kodeTakJalan), galat(502, "%s tidak lulus uji di STB ini: %s", nama, potong(strings.TrimSpace(log), 400))
+}
+
+func (m *mesinSystemd) Jawab(ctx context.Context, port int) int {
+	ctx, batal := context.WithTimeout(ctx, time.Minute)
+	defer batal()
+	r, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/", port), nil)
+	if err != nil {
+		return 0
 	}
-	return galat(502, "Bun %s tidak lulus uji di STB ini: %s", versi, potong(strings.TrimSpace(log), 400))
+	resp, err := (&http.Transport{DisableKeepAlives: true}).RoundTrip(r) // alihan ke alamat lain tidak diikuti
+	if err != nil {
+		return 0
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 16<<20)) // dibaca sampai habis supaya sempat tersimpan
+	return resp.StatusCode
 }
 
 func (m *mesinSystemd) Terbuka(port int) bool {

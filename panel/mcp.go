@@ -41,7 +41,7 @@ func menyentuhLuar(id string) bool {
 	case "domain", "dns", "alamat", "tunnel", "ssl":
 		return true
 	}
-	return slices.Contains([]string{"aplikasi_buat", "aplikasi_ubah", "aplikasi_pasang", "bun_daftar", "bun_pasang", "container_buat", "image_tarik", "mariadb_buat", "mariadb_perbarui", "modul_nyalakan", "plugin_daftar", "plugin_pasang", "plugin_jalankan", "panel_versi", "panel_perbarui", "keamanan_jalankan"}, id)
+	return slices.Contains([]string{"aplikasi_buat", "aplikasi_ubah", "aplikasi_pasang", "bun_daftar", "bun_pasang", "next_pasang", "container_buat", "image_tarik", "mariadb_buat", "mariadb_perbarui", "modul_nyalakan", "plugin_daftar", "plugin_pasang", "plugin_jalankan", "panel_versi", "panel_perbarui", "keamanan_jalankan"}, id)
 }
 
 // petunjukUntuk menjelaskan kenapa sebagian alat tidak terlihat, supaya asisten tidak menyuruh pengguna mengutak-atik server secara manual.

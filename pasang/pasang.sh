@@ -93,7 +93,7 @@ salin copot.sh /opt/azzurapanel/copot.sh 755 || true
 # ditulis panel dan pengguna itu.
 getent passwd azzura-app >/dev/null || useradd --system --user-group --no-create-home --home-dir /srv/aplikasi --shell /usr/sbin/nologin azzura-app
 install -d -o root -g azzura-app -m 2750 /srv/aplikasi /srv/plugin
-install -d -m 755 /opt/azzurapanel/bun /opt/azzurapanel/cloudflared /opt/azzurapanel/plugin
+install -d -m 755 /opt/azzurapanel/bun /opt/azzurapanel/next /opt/azzurapanel/cloudflared /opt/azzurapanel/plugin
 # cloudflared punya pengguna sendiri, supaya hanya ia yang bisa memakai soket khusus ke panel.
 getent passwd azzura-tunnel >/dev/null || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin azzura-tunnel
 

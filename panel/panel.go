@@ -32,6 +32,7 @@ type alat struct {
 	tunnel               MesinTunnel
 	mesinPlugin          MesinPlugin
 	folderApp, folderBun string
+	folderNext           string // azzuranext dan Node
 	folderPlugin         string // data tiap plugin
 	folderSkrip          string // skrip plugin jenis alat
 	shell                func(ctx context.Context, kolom, baris int) (Shell, error)
@@ -70,7 +71,7 @@ type Panel struct {
 
 	kunciCadangan sync.Mutex
 	kunciKode     sync.Mutex
-	kunciBun      sync.Mutex
+	kunciBun      sync.Mutex // satu pemasangan Bun atau mesin Next.js pada satu waktu
 	kunciPort     sync.Mutex // dipegang sejak port dipilih sampai tercatat, supaya tidak ada dua pemilik
 	kunciSibuk    sync.Mutex
 	kunciModul    sync.Mutex    // satu pemasangan bagian panel pada satu waktu
@@ -92,7 +93,7 @@ func buatPanel(folder string, x alat) (*Panel, error) {
 	p.daftarkan()
 	p.muatSertifikat()
 	// Sisa berkas yang terputus saat STB mati mendadak.
-	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
+	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
 		l, _ := filepath.Glob(pola)
 		for _, f := range l {
 			_ = os.RemoveAll(f)

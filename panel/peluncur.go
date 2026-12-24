@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -24,11 +25,15 @@ import (
 )
 
 // Peluncur dijalankan systemd sebagai pengguna azzura-app, di dalam kotak pasir yang hanya melihat folder aplikasinya sendiri.
-// Mode "jalan" membaca setelan lalu berganti menjadi Bun, jadi tidak ada proses panel yang tertinggal di RAM.
-// Mode "siap" mengambil kode, memasang paket, membangun, dan mengompilasi. Mode "uji" mencoba satu versi Bun.
+// Mode "jalan" membaca setelan lalu berganti menjadi Bun, azzuranext, atau programnya, jadi tidak ada proses panel yang
+// tertinggal di RAM. Mode "siap" mengambil kode, memasang paket, membangun, dan mengompilasi. Mode "uji" mencoba satu
+// versi Bun, atau mesin Next.js.
 func luncurkan(mode, nama string) error {
 	switch mode {
 	case "uji":
+		if nama == appNext {
+			return ujiNext()
+		}
 		return ujiBun(nama)
 	case "plugin":
 		return luncurkanPlugin(nama)
@@ -41,8 +46,7 @@ func luncurkan(mode, nama string) error {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return err
 	}
-	biner := s.Jenis == appBiner
-	if s.Nama != nama || (!biner && !polaVersiBun.MatchString(s.Bun)) {
+	if s.Nama != nama || (s.Jenis == "" && !polaVersiBun.MatchString(s.Bun)) {
 		return fmt.Errorf("setelan aplikasi %q tidak cocok", nama)
 	}
 	folder := FolderAplikasi + "/" + nama
@@ -66,12 +70,19 @@ func luncurkan(mode, nama string) error {
 		}
 		return nil
 	}
-	if biner {
+	switch s.Jenis {
+	case appBiner:
 		program, err := programBiner(os.DirFS(folder), s.Jalankan)
 		if err != nil {
 			return err
 		}
 		return fmt.Errorf("menjalankan %s: %w", program, gantiProses(folder+"/"+program, []string{program}, env))
+	case appNext:
+		situs, err := folderNext(os.DirFS(folder), s.Jalankan)
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("menjalankan azzuranext: %w", gantiProses(FolderNext+"/azzuranext", []string{"azzuranext", path.Join(folder, situs)}, env))
 	}
 	arg, err := argJalan(s, folder)
 	if err != nil {
@@ -80,7 +91,7 @@ func luncurkan(mode, nama string) error {
 	return fmt.Errorf("menjalankan Bun %s: %w", s.Bun, gantiProses(bun, append([]string{"bun"}, arg...), env))
 }
 
-// kodeTakJalan dipakai mode "uji" kalau versi Bun itu memakai perintah yang tidak dimiliki prosesor STB.
+// kodeTakJalan dipakai mode "uji" kalau programnya memakai perintah yang tidak dimiliki prosesor STB.
 const kodeTakJalan = 64
 
 // ujiBun menjalankan satu versi Bun sebentar: SQLite, kompilasi cepat, enkripsi, dan server HTTP.
@@ -88,13 +99,17 @@ func ujiBun(versi string) error {
 	if !polaVersiBun.MatchString(versi) {
 		return errors.New("versi Bun tidak sah")
 	}
-	c := exec.Command(FolderBun+"/"+versi+"/bun", "-e", skripUjiBun)
+	return cobaProgram("Bun "+versi, FolderBun+"/"+versi+"/bun", "-e", skripUjiBun)
+}
+
+func cobaProgram(nama, program string, arg ...string) error {
+	c := exec.Command(program, arg...)
 	c.Env = []string{"PATH=/usr/bin:/bin", "HOME=/tmp", "LANG=C.UTF-8", "DO_NOT_TRACK=1", "NO_COLOR=1"}
 	c.Dir, c.Stdout, c.Stderr = "/tmp", os.Stdout, os.Stderr
 	err := c.Run()
 	if x := (*exec.ExitError)(nil); errors.As(err, &x) {
 		if w, ok := x.Sys().(interface{ Signal() syscall.Signal }); ok && w.Signal() == sinyalTakDikenal {
-			fmt.Println("prosesor ini tidak mengenal perintah yang dipakai Bun " + versi)
+			fmt.Println("prosesor ini tidak mengenal perintah yang dipakai " + nama)
 			os.Exit(kodeTakJalan)
 		}
 	}
@@ -111,8 +126,11 @@ func envAplikasi(s SpekAplikasi, folder string) []string {
 	if tz := os.Getenv("TZ"); tz != "" {
 		m["TZ"] = tz
 	}
-	if s.Jenis == appBiner {
+	switch s.Jenis {
+	case appBiner:
 		m["PATH"] = "/usr/local/bin:/usr/bin:/bin"
+	case appNext:
+		m["PATH"] = FolderNext + ":/usr/local/bin:/usr/bin:/bin" // azzuranext mencari Node di sini
 	}
 	for k, v := range s.Env {
 		m[k] = v
@@ -134,11 +152,12 @@ type HasilSiap struct {
 	Bun       string `json:"bun"`
 	Berkas    string `json:"berkas,omitempty"`
 	Kompilasi bool   `json:"kompilasi"`
+	Build     string `json:"build,omitempty"` // nomor build Next.js
 	Catatan   string `json:"catatan,omitempty"`
 }
 
 // terpasang: kodenya sudah pernah disiapkan, jadi boleh dinyalakan.
-func (h HasilSiap) terpasang() bool { return h.Bun != "" || h.Jenis == appBiner }
+func (h HasilSiap) terpasang() bool { return h.Bun != "" || h.Jenis != "" }
 
 func bacaHasil(folder string) (h HasilSiap) {
 	b, err := os.ReadFile(filepath.Join(folder, filepath.FromSlash(berkasHasil)))
@@ -170,9 +189,18 @@ func siapkanAplikasi(s SpekAplikasi, folder, bun string, env []string, catatan *
 			return err
 		}
 	}
+	if s.Jenis == appNext {
+		h, err := siapkanNext(context.Background(), s, folder, lapor)
+		if err != nil {
+			return err
+		}
+		_ = os.Remove(berkasAOT)
+		b, _ := json.Marshal(h)
+		return os.WriteFile(berkasHasil, b, 0o644)
+	}
 	if _, err := os.Stat(berkasUnggahan); err == nil {
 		lapor("Membuka berkas unggahan")
-		n, err := bukaArsip(berkasUnggahan, folder)
+		n, err := bukaArsip(berkasUnggahan, folder, nil)
 		_ = os.Remove(berkasUnggahan)
 		if err != nil {
 			return err
@@ -302,8 +330,8 @@ func bolehJalan(program string) error {
 // ---- mengambil kode ----
 
 const (
-	maksIsiArsip    = 1 << 30
-	maksBerkasArsip = 60000
+	maksIsiArsip    = 2 << 30 // situs berita Next.js dengan belasan ribu tulisan sudah hampir 1 GB
+	maksBerkasArsip = 100000
 )
 
 func ambilGitHub(alamat, folder string) (int, error) {
@@ -329,7 +357,7 @@ func ambilGitHub(alamat, folder string) (int, error) {
 	if resp.StatusCode != 200 {
 		return 0, fmt.Errorf("GitHub menjawab kode %d. Pastikan alamatnya benar dan repositorinya terbuka untuk umum", resp.StatusCode)
 	}
-	return bukaTar(resp.Body, folder)
+	return bukaTar(resp.Body, folder, nil)
 }
 
 // penulisArsip menulis isi arsip ke folder aplikasi. Nama yang mencoba keluar dari folder itu ditolak.
@@ -337,6 +365,7 @@ type penulisArsip struct {
 	r      *os.Root
 	jumlah int
 	ukuran int64
+	tautan bool // tautan di dalam arsip ikut dibuat
 }
 
 func namaArsip(s string) (string, error) {
@@ -352,7 +381,8 @@ func namaArsip(s string) (string, error) {
 	return path.Clean(s), nil
 }
 
-func (w *penulisArsip) tulis(nama string, isi io.Reader, bolehJalan bool) error {
+// tempat menyiapkan folder untuk satu berkas dan membuang berkas lama yang bernama sama.
+func (w *penulisArsip) tempat(nama string) error {
 	if w.jumlah++; w.jumlah > maksBerkasArsip {
 		return galat(413, "arsip berisi lebih dari %d berkas", maksBerkasArsip)
 	}
@@ -361,11 +391,31 @@ func (w *penulisArsip) tulis(nama string, isi io.Reader, bolehJalan bool) error 
 			return err
 		}
 	}
+	_ = w.r.Remove(nama)
+	return nil
+}
+
+// taut membuat tautan yang menunjuk ke dalam arsip itu sendiri, karena pnpm menyusun node_modules dengan tautan.
+// Yang menunjuk ke luar dilewati.
+func (w *penulisArsip) taut(nama, tujuan string) error {
+	tujuan = strings.ReplaceAll(tujuan, `\`, "/")
+	if path.IsAbs(tujuan) || !fs.ValidPath(path.Join(path.Dir(nama), tujuan)) {
+		return nil
+	}
+	if err := w.tempat(nama); err != nil {
+		return err
+	}
+	return w.r.Symlink(tujuan, nama)
+}
+
+func (w *penulisArsip) tulis(nama string, isi io.Reader, bolehJalan bool) error {
+	if err := w.tempat(nama); err != nil {
+		return err
+	}
 	izin := os.FileMode(0o644)
 	if bolehJalan {
 		izin = 0o755
 	}
-	_ = w.r.Remove(nama) // supaya berkas yang sedang dipakai aplikasi tidak ditimpa di tempat
 	f, err := w.r.OpenFile(nama, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, izin)
 	if err != nil {
 		return err
@@ -375,19 +425,23 @@ func (w *penulisArsip) tulis(nama string, isi io.Reader, bolehJalan bool) error 
 		err = e
 	}
 	if w.ukuran += n; err == nil && w.ukuran > maksIsiArsip {
-		err = galat(413, "isi arsip lebih dari 1 GB")
+		err = galat(413, "isi arsip lebih dari 2 GB")
 	}
 	return err
 }
 
-func bukaTar(r io.Reader, folder string) (int, error) {
+// susunan dipanggil setelah arsipnya terbuka di folder sementara, dan menentukan folder mana yang isinya dipindahkan.
+// Kosong: semuanya dipindahkan apa adanya.
+type susunan func(asal string) (string, error)
+
+func bukaTar(r io.Reader, folder string, susun susunan) (int, error) {
 	z, err := gzip.NewReader(r)
 	if err != nil {
 		return 0, galat(400, "berkasnya bukan .zip atau .tar.gz")
 	}
 	// Arsip GitHub dan npm membungkus semuanya dalam satu folder. Pembungkus itu dilepas setelah semua nama terbaca,
 	// jadi isi arsip ditaruh dulu di folder sementara.
-	return lewatSementara(folder, func(w *penulisArsip) error {
+	return lewatSementara(folder, susun, func(w *penulisArsip) error {
 		t := tar.NewReader(z)
 		for {
 			h, err := t.Next()
@@ -397,28 +451,35 @@ func bukaTar(r io.Reader, folder string) (int, error) {
 			if err != nil {
 				return galat(400, "arsip rusak: %v", err)
 			}
-			if h.Typeflag != tar.TypeReg {
+			taut := h.Typeflag == tar.TypeSymlink && w.tautan
+			if h.Typeflag != tar.TypeReg && !taut {
 				continue // tautan dan berkas khusus dilewati
 			}
 			nama, err := namaArsip(h.Name)
 			if err != nil {
 				return err
 			}
-			if err := w.tulis(nama, t, h.Mode&0o111 != 0); err != nil {
+			if taut {
+				err = w.taut(nama, h.Linkname)
+			} else {
+				err = w.tulis(nama, t, h.Mode&0o111 != 0)
+			}
+			if err != nil {
 				return err
 			}
 		}
 	})
 }
 
-func bukaZip(berkas *os.File, ukuran int64, folder string) (int, error) {
+func bukaZip(berkas *os.File, ukuran int64, folder string, susun susunan) (int, error) {
 	z, err := zip.NewReader(berkas, ukuran)
 	if err != nil {
 		return 0, galat(400, "berkas .zip rusak: %v", err)
 	}
-	return lewatSementara(folder, func(w *penulisArsip) error {
+	return lewatSementara(folder, susun, func(w *penulisArsip) error {
 		for _, f := range z.File {
-			if !f.Mode().IsRegular() {
+			taut := f.Mode()&fs.ModeSymlink != 0 && w.tautan
+			if !f.Mode().IsRegular() && !taut {
 				continue
 			}
 			nama, err := namaArsip(f.Name)
@@ -429,7 +490,14 @@ func bukaZip(berkas *os.File, ukuran int64, folder string) (int, error) {
 			if err != nil {
 				return galat(400, "arsip rusak: %v", err)
 			}
-			err = w.tulis(nama, r, f.Mode()&0o111 != 0)
+			if taut { // isinya letak tujuannya
+				var tujuan []byte
+				if tujuan, err = io.ReadAll(io.LimitReader(r, 4<<10)); err == nil {
+					err = w.taut(nama, string(tujuan))
+				}
+			} else {
+				err = w.tulis(nama, r, f.Mode()&0o111 != 0)
+			}
 			r.Close()
 			if err != nil {
 				return err
@@ -439,7 +507,7 @@ func bukaZip(berkas *os.File, ukuran int64, folder string) (int, error) {
 	})
 }
 
-func bukaArsip(berkas, folder string) (int, error) {
+func bukaArsip(berkas, folder string, susun susunan) (int, error) {
 	f, err := os.Open(berkas)
 	if err != nil {
 		return 0, err
@@ -454,14 +522,14 @@ func bukaArsip(berkas, folder string) (int, error) {
 		return 0, galat(400, "berkas unggahan kosong atau rusak")
 	}
 	if bytes.HasPrefix(awal, []byte("PK")) {
-		return bukaZip(f, st.Size(), folder)
+		return bukaZip(f, st.Size(), folder, susun)
 	}
-	return bukaTar(bufio.NewReaderSize(f, 256<<10), folder)
+	return bukaTar(bufio.NewReaderSize(f, 256<<10), folder, susun)
 }
 
 // lewatSementara membuka arsip di folder sementara dulu, lalu memindahkan isinya. Arsip yang rusak di tengah tidak merusak kode lama.
 // Berkas lama yang tidak ada di arsip dibiarkan, karena bisa jadi itu data aplikasi.
-func lewatSementara(folder string, isi func(*penulisArsip) error) (int, error) {
+func lewatSementara(folder string, susun susunan, isi func(*penulisArsip) error) (int, error) {
 	if err := os.MkdirAll(filepath.Join(folder, folderKerja), 0o755); err != nil {
 		return 0, err
 	}
@@ -474,7 +542,7 @@ func lewatSementara(folder string, isi func(*penulisArsip) error) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	w := &penulisArsip{r: r}
+	w := &penulisArsip{r: r, tautan: susun != nil}
 	err = isi(w)
 	r.Close()
 	if err != nil {
@@ -484,8 +552,13 @@ func lewatSementara(folder string, isi func(*penulisArsip) error) (int, error) {
 		return 0, galat(400, "arsipnya kosong")
 	}
 	asal := s
-	if l, err := os.ReadDir(s); err == nil && len(l) == 1 && l[0].IsDir() {
+	if l, err := os.ReadDir(s); err == nil && len(l) == 1 && l[0].IsDir() && l[0].Name() != ".next" { // .next itu isinya, bukan pembungkus
 		asal = filepath.Join(s, l[0].Name())
+	}
+	if susun != nil {
+		if asal, err = susun(asal); err != nil {
+			return 0, err
+		}
 	}
 	return w.jumlah, pindahkan(asal, folder)
 }

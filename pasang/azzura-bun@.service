@@ -1,6 +1,7 @@
-# Mencoba satu versi Bun di prosesor ini sebelum dipakai aplikasi. %i adalah nomor versinya.
+# Mencoba satu versi Bun di prosesor ini sebelum dipakai aplikasi. %i adalah nomor versinya, atau "next" untuk mencoba
+# azzuranext dan Node yang melayani situs Next.js.
 [Unit]
-Description=Uji Bun %i
+Description=Uji mesin aplikasi %i
 
 [Service]
 Type=oneshot
