@@ -230,7 +230,7 @@ function layarKerja() {
     const s = paket.soal[nomor];
     const terjawab = Object.keys(kerja.jawaban).length;
     badan.replaceChildren(
-      h('p.redup', {}, `Soal ${nomor + 1} dari ${paket.soal.length}. Terjawab ${terjawab}.`),
+      h('p.nomor', {}, h('b', {}, String(nomor + 1)), `/ ${paket.soal.length}`, h('span', {}, `Terjawab ${terjawab}`)),
       h('p.tanya', {}, s.tanya),
       s.gambar && h('img.gambar', { src: s.gambar, alt: 'Gambar soal' }),
       h('div.pilihan', {}, s.pilihan.map((p, i) => h('label' + (kerja.jawaban[s.id] === i ? '.terpilih' : ''), {},
@@ -322,7 +322,7 @@ async function layarKirim() {
 function layarHasil(j) {
   tampil(kartu(
     h('h1', {}, 'Jawaban terkirim'),
-    h('div.angka', {}, j.nilai == null ? '✓' : String(j.nilai)),
+    h('div.angka.nilai', {}, j.nilai == null ? '✓' : String(j.nilai)),
     h('p', {}, j.jumlah ? `${peserta.nama}, kamu benar ${j.benar} dari ${j.jumlah} soal.` : 'Terima kasih.'),
     h('p.redup', {}, 'Halaman ini boleh ditutup.'),
   ));

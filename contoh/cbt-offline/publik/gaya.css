@@ -1,60 +1,104 @@
+/* Tampilannya meniru lembar ujian kertas: kop bergaris ganda, isian bergaris bawah, dan bulatan jawaban yang
+   dihitamkan seperti di lembar jawaban komputer. Hanya huruf bawaan perangkat, supaya tetap utuh tanpa jaringan. */
 :root {
-  color-scheme: light dark;
-  --latar: #f3f5f8; --kartu: #fff; --teks: #18212f; --redup: #5d6b7e; --garis: #d6dce5;
-  --utama: #1f6feb; --utama-teks: #fff; --baik: #1a7f47; --ragu: #b7791f; --bahaya: #c0392b;
+  color-scheme: light;
+  --meja: #e8e3d5; --kertas: #fdfbf5; --tinta: #1c1b18; --redup: #6b6558; --garis: #cfc8b5;
+  --merah: #b3261e; --stabilo: #f4d94a;
+  --serif: Georgia, 'Noto Serif', 'Times New Roman', serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, 'Roboto Mono', monospace;
   font: 16px/1.5 system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --latar: #10151d; --kartu: #1a212c; --teks: #e6ebf2; --redup: #9aa7b8; --garis: #2f3947; --utama: #4c8dff; --baik: #3fb26f; --ragu: #e0a53c; --bahaya: #ef6b5b; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--latar); color: var(--teks); }
-main { max-width: 720px; margin: 0 auto; padding: 12px; }
-h1 { font-size: 1.35rem; margin: 0 0 8px; }
+body { margin: 0; background: var(--meja); color: var(--tinta); }
+.atas, main { max-width: 680px; margin: 0 auto; background: var(--kertas); padding-inline: 20px; }
+.atas { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 14px 10px; border-bottom: 4px double var(--tinta); }
+.atas strong { font: 700 .82rem/1.3 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+main { min-height: calc(100vh - 54px); padding-block: 4px 48px; }
+h1 { font: 700 1.5rem/1.25 var(--serif); margin: 0 0 8px; }
 p { margin: 8px 0; }
-.atas { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; background: var(--kartu); border-bottom: 1px solid var(--garis); }
-.lencana { font-size: .8rem; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--garis); color: var(--redup); white-space: nowrap; }
-.lencana.baik { color: var(--baik); border-color: var(--baik); }
-.lencana.putus { color: var(--bahaya); border-color: var(--bahaya); }
-.kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+
+/* Keadaan jaringan: kotak penuh kalau tersambung, kotak kosong berwarna merah kalau putus. */
+.lencana { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--redup); white-space: nowrap; }
+.lencana::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1.5px solid currentColor; }
+.lencana.baik { color: var(--tinta); }
+.lencana.baik::before { background: currentColor; }
+.lencana.putus { color: var(--merah); font-weight: 700; }
+
+.kartu { padding: 20px 0; border-bottom: 1px solid var(--garis); }
+.kartu:last-child { border-bottom: 0; }
 .redup { color: var(--redup); font-size: .9rem; }
-.galat { color: var(--bahaya); margin: 8px 16px; }
-.kartu .galat { margin: 8px 0; }
-.daftar { padding-left: 20px; margin: 8px 0 16px; }
-.angka { font-size: 3.5rem; font-weight: 700; text-align: center; margin: 12px 0; color: var(--utama); font-variant-numeric: tabular-nums; }
+.galat { color: var(--merah); margin: 12px 0; padding-left: 10px; border-left: 3px solid var(--merah); }
+body > .galat { max-width: 680px; margin: 0 auto; padding: 10px 20px; background: var(--kertas); border-left: 0; }
+.daftar { padding-left: 18px; margin: 12px 0 20px; list-style: square; }
+.daftar li { margin: 4px 0; }
 
-label { display: block; margin: 12px 0; font-size: .9rem; color: var(--redup); }
-input:not([type=radio], [type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit; color: var(--teks); background: var(--latar); border: 1px solid var(--garis); border-radius: 8px; }
-button { font: inherit; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--garis); background: var(--kartu); color: var(--teks); cursor: pointer; }
-button.utama { background: var(--utama); border-color: var(--utama); color: var(--utama-teks); font-weight: 600; }
-button.bahaya { color: var(--bahaya); border-color: var(--bahaya); }
-button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 2px solid var(--utama); outline-offset: 2px; }
-.baris { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+/* Nomor antrean seperti karcis sobek. Nilai akhir seperti angka yang dilingkari pulpen merah guru. */
+.angka { font: 700 4.5rem/1 var(--mono); text-align: center; margin: 20px 0; padding: 20px 0; border-block: 2px dashed var(--tinta); font-variant-numeric: tabular-nums; }
+.angka.nilai { width: fit-content; min-width: 2.2em; margin-inline: auto; padding: .35em .45em; font: 700 3.5rem/1 var(--serif); color: var(--merah); border: 4px solid var(--merah); border-radius: 50%; rotate: -5deg; }
 
-.kepala { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; margin-bottom: 12px; background: var(--kartu); border: 1px solid var(--garis); border-radius: 12px; }
-.kepala span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.waktu { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
-.waktu.genting { color: var(--bahaya); }
-.tanya { font-size: 1.05rem; white-space: pre-wrap; }
-.gambar { display: block; max-width: 100%; max-height: 50vh; margin: 12px auto; border-radius: 8px; background: #fff; }
-.pilihan label { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 12px; border: 1px solid var(--garis); border-radius: 10px; color: var(--teks); font-size: 1rem; cursor: pointer; }
-.pilihan label.terpilih { border-color: var(--utama); box-shadow: inset 0 0 0 1px var(--utama); }
-.pilihan input { accent-color: var(--utama); width: 18px; height: 18px; margin: 0; }
-label.ragu { display: flex; align-items: center; gap: 8px; }
-.peta { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
-.peta button { padding: 8px 0; }
-.peta .isi { background: var(--baik); border-color: var(--baik); color: #fff; }
-.peta .ragu { background: var(--ragu); border-color: var(--ragu); color: #fff; }
-.peta .kini { outline: 2px solid var(--utama); outline-offset: 1px; }
+/* Isian: garis bawah saja, seperti titik-titik di formulir. */
+label { display: block; margin: 18px 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--redup); }
+input:not([type=radio], [type=checkbox]) { display: block; width: 100%; margin-top: 2px; padding: 8px 0; font: 1.15rem var(--serif); color: var(--tinta); background: none; border: 0; border-bottom: 1.5px solid var(--tinta); border-radius: 0; }
+input:not([type=radio], [type=checkbox]):focus { outline: 0; border-bottom-width: 3px; padding-bottom: 6.5px; }
+button { min-height: 44px; padding: 10px 18px; font: 600 .8rem/1.3 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--tinta); background: none; border: 1.5px solid var(--tinta); border-radius: 0; cursor: pointer; }
+button.utama { background: var(--tinta); color: var(--kertas); }
+button.bahaya { color: var(--merah); border-color: var(--merah); }
+button:disabled { opacity: .3; cursor: default; }
+@media (hover: hover) {
+  button:not(:disabled):hover { background: var(--tinta); color: var(--kertas); }
+  button.utama:not(:disabled):hover { background: none; color: var(--tinta); }
+  button.bahaya:not(:disabled):hover { background: var(--merah); color: var(--kertas); }
+}
+:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+.baris { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
 
-.lebar { max-width: 1000px; }
+/* Layar mengerjakan */
+.kepala { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-inline: -20px; padding: 8px 20px; background: var(--kertas); border-bottom: 1.5px solid var(--tinta); }
+.kepala span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.waktu { font: 700 1.35rem var(--mono); font-variant-numeric: tabular-nums; }
+.waktu.genting { color: var(--merah); }
+.nomor { display: flex; align-items: baseline; gap: 6px; margin: 0 0 12px; font: .95rem var(--mono); color: var(--redup); }
+.nomor b { font: 700 2.5rem/1 var(--serif); color: var(--tinta); }
+.nomor span { margin-left: auto; font: .72rem system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.tanya { font: 1.15rem/1.55 var(--serif); white-space: pre-wrap; }
+.gambar { display: block; max-width: 100%; max-height: 50vh; margin: 16px auto; border: 1px solid var(--garis); background: #fff; }
+
+/* Pilihan jawaban: bulatan berhuruf yang dihitamkan seperti memakai pensil 2B. */
+.pilihan { margin-top: 16px; border-top: 1px solid var(--garis); }
+.pilihan label { position: relative; display: flex; align-items: center; gap: 14px; min-height: 56px; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--garis); font: 1.05rem var(--serif); letter-spacing: 0; text-transform: none; color: var(--tinta); cursor: pointer; }
+.pilihan input { position: absolute; opacity: 0; pointer-events: none; }
+.pilihan b { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1.5px solid var(--tinta); border-radius: 50%; font: 600 .9rem var(--mono); }
+.pilihan .terpilih b { color: var(--kertas); background: radial-gradient(circle at 35% 30%, #55534d, var(--tinta) 70%); }
+.pilihan .terpilih span { font-weight: 700; }
+.pilihan label:focus-within b { outline: 2px solid var(--tinta); outline-offset: 3px; }
+
+/* Ragu-ragu ditandai stabilo kuning, di sini dan di daftar soal. */
+label.ragu { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0 0; padding: 4px 8px 4px 4px; color: var(--tinta); cursor: pointer; }
+label.ragu input { width: 18px; height: 18px; margin: 0; accent-color: var(--tinta); }
+label.ragu:has(:checked) { background: var(--stabilo); }
+.peta { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 10px 6px; justify-items: center; margin-top: 12px; }
+.peta button { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; font: .82rem var(--mono); letter-spacing: 0; }
+.peta .isi { color: var(--kertas); background: var(--tinta); }
+.peta .ragu { color: var(--tinta); background: var(--stabilo); }
+.peta .kini { box-shadow: 0 0 0 3px var(--kertas), 0 0 0 4.5px var(--tinta); }
+
+/* Halaman guru: buku rekap */
+.lebar, .atas:has(+ .lebar) { max-width: 980px; }
 .gulir { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--garis); white-space: nowrap; }
-th { color: var(--redup); font-weight: 600; }
-.ringkas { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 12px 0; }
-.ringkas div { border: 1px solid var(--garis); border-radius: 10px; padding: 10px; }
-.ringkas b { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
-.ringkas span { color: var(--redup); font-size: .85rem; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--garis); white-space: nowrap; }
+th { font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--redup); border-bottom: 1.5px solid var(--tinta); }
+td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+td:nth-child(2) { font: 1rem var(--serif); white-space: normal; min-width: 12em; }
+td:last-child { font: 700 1.05rem var(--serif); color: var(--merah); }
+.ringkas { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px 20px; margin: 20px 0; }
+.ringkas div { padding-top: 8px; border-top: 1.5px solid var(--tinta); }
+.ringkas b { display: block; font: 700 2rem/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+.ringkas span { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--redup); }
+
+@media print {
+  body { background: none; }
+  .atas, main { max-width: none; }
+  button, .lencana { display: none; }
+}
