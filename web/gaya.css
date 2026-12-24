@@ -422,7 +422,9 @@ dialog.bening::backdrop { background: rgb(8 20 36 / .12); }
 .meter.awas .ket { color: var(--awas); }
 .meter.bahaya .batang i { background: var(--titik-bahaya); }
 .meter.bahaya .ket { color: var(--bahaya); }
-@media (min-width: 1000px) { .meter-kisi { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .meter-kisi:not(.dua) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.meter-kisi.dua { gap: 0; }
+.meter-kisi + .kecil { margin-top: .5rem; }
 
 /* ---- grafik ---- */
 .grafik { position: relative; padding: .875rem 1rem .5rem; }
@@ -485,6 +487,7 @@ dialog.bening::backdrop { background: rgb(8 20 36 / .12); }
 .port .ikon { width: 14px; height: 14px; }
 @media (pointer: coarse) { .port { padding: .375rem 0; } }
 @media (max-width: 480px) { .daftar .ukur.boleh-hilang { display: none; } }
+@media (min-width: 481px) { .daftar .ukur-hp { display: none; } }
 .status { display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; font-weight: 550; color: var(--redup); white-space: nowrap; }
 .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--garis-isian); flex: none; }
 .status.jalan { color: var(--baik); }

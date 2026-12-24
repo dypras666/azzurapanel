@@ -58,9 +58,9 @@ func buatDemo() *demo {
 		maria: map[string]KeadaanMaria{serverUtama: {"jalan", 136 * mb, 0.6}}, versi: map[string]string{serverUtama: "11.8.9"}}
 	d.wadah = []*Container{
 		{ID: "3f1c0a9be7d2", Nama: "adminer", Image: "docker.io/library/adminer:latest", Keadaan: "berhenti", Port: []string{"8081:8080/tcp"}, Dibuat: lalu(70)},
-		{ID: "a94d7be01c33", Nama: "pantau", Image: "docker.io/louislam/uptime-kuma:1", Keadaan: "jalan", Port: []string{"3001:3001/tcp"}, Dibuat: lalu(74), Mulai: lalu(74), Memori: 118 * mb, CPU: 1.4},
-		{ID: "c02e55f6a871", Nama: "redis", Image: "docker.io/library/redis:7-alpine", Keadaan: "jalan", Port: []string{}, Dibuat: lalu(52), Mulai: lalu(30), Memori: 9 * mb, CPU: 0.3},
-		{ID: "77b8e1d4f09a", Nama: "situs", Image: "docker.io/library/nginx:alpine", Keadaan: "jalan", Port: []string{"8080:80/tcp"}, Dibuat: lalu(73), Mulai: lalu(73), Memori: 7 * mb, CPU: 0.1},
+		{ID: "a94d7be01c33", Nama: "pantau", Image: "docker.io/louislam/uptime-kuma:1", Keadaan: "jalan", Port: []string{"3001:3001/tcp"}, Dibuat: lalu(74), Mulai: lalu(74), Memori: 118 * mb, CPU: 1.4, PakaiProgram: PakaiProgram{256 * mb, 12, 96 * mb, 310 * mb, 84 * mb, 41 * mb, true, true}},
+		{ID: "c02e55f6a871", Nama: "redis", Image: "docker.io/library/redis:7-alpine", Keadaan: "jalan", Port: []string{}, Dibuat: lalu(52), Mulai: lalu(30), Memori: 9 * mb, CPU: 0.3, PakaiProgram: PakaiProgram{64 * mb, 6, 14 * mb, 22 * mb, 3 * mb, 5 * mb, true, true}},
+		{ID: "77b8e1d4f09a", Nama: "situs", Image: "docker.io/library/nginx:alpine", Keadaan: "jalan", Port: []string{"8080:80/tcp"}, Dibuat: lalu(73), Mulai: lalu(73), Memori: 7 * mb, CPU: 0.1, PakaiProgram: PakaiProgram{64 * mb, 5, 18 * mb, 1 * mb, 26 * mb, 412 * mb, true, true}},
 		{ID: "e6a3920c5b1d", Nama: "sinkron-stok", Image: "ghcr.io/contoh/sinkron-stok:1.4", Keadaan: "gagal", KodeKeluar: 1, Port: []string{}, Dibuat: lalu(20), Mulai: lalu(20)},
 	}
 	d.rinci["pantau"] = SpekContainer{Volume: []string{"pantau-data:/app/data"}, Env: map[string]string{"TZ": "Asia/Jakarta"}, MemoriMB: 256, Otomatis: true}
@@ -139,9 +139,9 @@ func (p *Panel) isiDemo() error {
 		contoh string
 		k      KeadaanApp
 	}{
-		{SpekAplikasi{Nama: "api-kasir", Bun: "1.5.0", Port: 3000, MemoriMB: 256, Otomatis: true, Env: map[string]string{"DATABASE_URL": "mysql://api_kasir:contoh-saja@127.0.0.1:3306/api_kasir"}}, "api-mariadb", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-50 * time.Hour), Memori: 34 * mb, CPU: 0.7}},
+		{SpekAplikasi{Nama: "api-kasir", Bun: "1.5.0", Port: 3000, MemoriMB: 256, Otomatis: true, Env: map[string]string{"DATABASE_URL": "mysql://api_kasir:contoh-saja@127.0.0.1:3306/api_kasir"}}, "api-mariadb", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-50 * time.Hour), Memori: 34 * mb, CPU: 0.7, PakaiProgram: PakaiProgram{256 * mb, 11, 42 * mb, 5 * mb, 68 * mb, 190 * mb, true, true}}},
 		{SpekAplikasi{Nama: "bot-pesan", Bun: "1.4.5", MemoriMB: 128, Otomatis: true, Env: map[string]string{"BOT_TOKEN": "contoh-saja"}}, "api-sqlite", KeadaanApp{Keadaan: "gagal", KodeKeluar: 1}},
-		{SpekAplikasi{Nama: "catatan", Bun: "1.5.0", Port: 3002, MemoriMB: 128, Otomatis: true, Kompilasi: true}, "api-sqlite", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-6 * time.Hour), Memori: 23 * mb, CPU: 0.2}},
+		{SpekAplikasi{Nama: "catatan", Bun: "1.5.0", Port: 3002, MemoriMB: 128, Otomatis: true, Kompilasi: true}, "api-sqlite", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-6 * time.Hour), Memori: 23 * mb, CPU: 0.2, PakaiProgram: PakaiProgram{128 * mb, 9, 31 * mb, 2 * mb, 0, 0, true, false}}},
 	} {
 		s := x.SpekAplikasi
 		d.app[s.Nama] = x.k
@@ -291,9 +291,10 @@ func (d wadahDemo) Aksi(ctx context.Context, id, aksi string) error {
 		return err
 	}
 	if aksi == "henti" {
-		c.Keadaan, c.Memori, c.CPU = "berhenti", 0, 0
+		c.Keadaan, c.Memori, c.CPU, c.PakaiProgram = "berhenti", 0, 0, PakaiProgram{}
 	} else {
 		c.Keadaan, c.KodeKeluar, c.Mulai, c.Memori, c.CPU = "jalan", 0, time.Now(), 24*mb, 0.8
+		c.PakaiProgram = PakaiProgram{MemoriMaks: uint64(d.rinci[c.Nama].MemoriMB) * mb, Proses: 4, DiskBaca: 6 * mb, DiskAda: true, JaringanAda: true}
 	}
 	return nil
 }
@@ -336,7 +337,8 @@ func (d wadahDemo) Buat(ctx context.Context, s SpekContainer, lapor func(string)
 	}
 	lapor("Membuat container " + s.Nama)
 	jeda(ctx, 500)
-	c := &Container{ID: pendek(hashKunci(s.Nama + time.Now().String())), Nama: s.Nama, Image: imageLengkap(s.Image), Keadaan: "jalan", Dibuat: time.Now(), Mulai: time.Now(), Memori: 21 * mb, CPU: 2.1, Port: []string{}}
+	c := &Container{ID: pendek(hashKunci(s.Nama + time.Now().String())), Nama: s.Nama, Image: imageLengkap(s.Image), Keadaan: "jalan", Dibuat: time.Now(), Mulai: time.Now(), Memori: 21 * mb, CPU: 2.1, Port: []string{},
+		PakaiProgram: PakaiProgram{MemoriMaks: uint64(s.MemoriMB) * mb, Proses: 4, DiskBaca: 6 * mb, DiskAda: true, JaringanAda: true}}
 	for _, q := range s.Port {
 		if !strings.Contains(q, "/") {
 			q += "/tcp"
@@ -559,7 +561,7 @@ func (d mesinDemo) Aksi(ctx context.Context, nama, aksi string) error {
 	jeda(ctx, 300)
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.app[nama] = (KeadaanApp{Keadaan: "jalan", Mulai: time.Now(), Memori: 21 * mb, CPU: 0.9}); aksi == "henti" {
+	if d.app[nama] = (KeadaanApp{Keadaan: "jalan", Mulai: time.Now(), Memori: 21 * mb, CPU: 0.9, PakaiProgram: PakaiProgram{MemoriMaks: 128 * mb, Proses: 9, DiskBaca: 8 * mb, DiskAda: true, JaringanAda: true}}); aksi == "henti" {
 		d.app[nama] = KeadaanApp{Keadaan: "berhenti"}
 	}
 	return nil

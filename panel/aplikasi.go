@@ -622,7 +622,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 
 	return []*Operasi{
 		{ID: "aplikasi_daftar", Judul: "Daftar aplikasi", Metode: "GET", Jalur: "/aplikasi", Izin: IzinBaca,
-			Ket: "Aplikasi JavaScript dan TypeScript yang berjalan langsung di STB dengan Bun, beserta keadaan, port, versi Bun, dan pemakaian memorinya.",
+			Ket: "Aplikasi JavaScript dan TypeScript yang berjalan langsung di STB dengan Bun, beserta keadaan, port, versi Bun, serta pemakaian memori, CPU, disk, dan jaringannya. Disk dan jaringan dalam byte sejak dinyalakan, dan hanya berlaku kalau disk_terhitung dan jaringan_terhitung bernilai true.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				l, err := p.daftarApp(ctx)
 				return map[string]any{"aplikasi": l}, err
