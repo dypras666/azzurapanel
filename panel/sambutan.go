@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -249,8 +250,66 @@ func (p *Panel) belokSambutan(w http.ResponseWriter, r *http.Request) bool {
 		return false // alamat panel lengkap dengan port-nya: memang mau membuka panel
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if p.tamuSambutan(r, false) && jawabPeriksaJaringan(w, r) {
+		return true
+	}
 	http.Redirect(w, r, fmt.Sprintf("http://%s/sambutan/", net.JoinHostPort(jaringanHotspot.Addr().String(), strconv.Itoa(p.port))), http.StatusFound)
 	return true
+}
+
+const umurTamu = 12 * time.Hour
+
+// tamuSambutan memberi tahu apakah perangkat ini sudah melihat halaman sambutan. Dengan catat=true perangkatnya dicatat.
+func (p *Panel) tamuSambutan(r *http.Request, catat bool) bool {
+	a, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip, kini := a.Addr().Unmap(), time.Now()
+	p.wifi.mu.Lock()
+	defer p.wifi.mu.Unlock()
+	if !catat {
+		return kini.Sub(p.wifi.tamu[ip]) < umurTamu
+	}
+	if p.wifi.tamu == nil {
+		p.wifi.tamu = map[netip.Addr]time.Time{}
+	}
+	if len(p.wifi.tamu) >= 256 { // lebih banyak dari alamat yang dibagikan hotspot: buang yang sudah lama
+		for k, t := range p.wifi.tamu {
+			if kini.Sub(t) >= umurTamu {
+				delete(p.wifi.tamu, k)
+			}
+		}
+	}
+	p.wifi.tamu[ip] = kini
+	return true
+}
+
+// jawabPeriksaJaringan menjawab pemeriksaan "apakah WiFi ini tersambung" dari HP dan laptop dengan jawaban yang
+// mereka harapkan. Tanpa ini iPhone memutus hotspot yang tidak punya internet begitu jendela sambutannya ditutup.
+func jawabPeriksaJaringan(w http.ResponseWriter, r *http.Request) bool {
+	h, jalur := w.Header(), strings.ToLower(r.URL.Path)
+	teks := func(jenis, isi string) bool {
+		h.Set("Content-Type", jenis)
+		if r.Method != http.MethodHead {
+			_, _ = io.WriteString(w, isi)
+		}
+		return true
+	}
+	switch {
+	case strings.HasSuffix(jalur, "/generate_204"), strings.HasSuffix(jalur, "/gen_204"): // Android dan Chrome
+		w.WriteHeader(http.StatusNoContent)
+		return true
+	case strings.HasSuffix(jalur, "/hotspot-detect.html"), strings.HasSuffix(jalur, "/library/test/success.html"), strings.Contains(r.UserAgent(), "CaptiveNetworkSupport"): // iPhone, iPad, Mac
+		return teks("text/html", "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>")
+	case strings.HasSuffix(jalur, "/connecttest.txt"): // Windows
+		return teks("text/plain", "Microsoft Connect Test")
+	case strings.HasSuffix(jalur, "/ncsi.txt"):
+		return teks("text/plain", "Microsoft NCSI")
+	case strings.HasSuffix(jalur, "/success.txt"), strings.HasSuffix(jalur, "/canonical.html"): // Firefox
+		return teks("text/plain", "success\n")
+	}
+	return false
 }
 
 // tautanSambutan memberi tombol yang tampil: pilihan pemilik STB, atau semua aplikasi dan plugin yang punya halaman web.
@@ -291,6 +350,9 @@ func (p *Panel) layaniSambutan(w http.ResponseWriter, r *http.Request) {
 	switch nama := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/sambutan"), "/"); nama {
 	case "":
 		s := p.setelanWifi().Sambutan
+		if p.dariHotspot(r) {
+			p.tamuSambutan(r, true)
+		}
 		h.Set("Content-Type", "text/html; charset=utf-8")
 		if r.Method == http.MethodGet {
 			_, _ = io.WriteString(w, p.naskahSambutan(&s, namaHost(r.Host)))

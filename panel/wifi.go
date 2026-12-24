@@ -98,6 +98,9 @@ type keadaanWifi struct {
 	mu        sync.Mutex
 	dns       net.PacketConn  // terbuka hanya selama hotspot dengan halaman sambutan menyala
 	antarmuka func() []string // diganti saat uji. nil: antarmuka WiFi STB yang sebenarnya
+	// tamu mencatat perangkat hotspot yang sudah melihat halaman sambutan. Setelah itu pemeriksaan jaringan dari
+	// perangkatnya dijawab "beres", supaya HP tidak memutus WiFi yang memang tidak punya internet.
+	tamu map[netip.Addr]time.Time
 }
 
 // JaringanWifi adalah satu jaringan yang terlihat saat memindai.
@@ -256,6 +259,9 @@ func naskahBelok(s *isiWifi) string {
 	if s.Portal {
 		l = append(l, fmt.Sprintf(`		iifname "%s" udp dport 53 redirect to :%d`, s.Antarmuka, portDNSWifi))
 	}
+	// STB tidak melayani HTTPS di port 443. Ditolak terang-terangan supaya HP tidak menunggu sampai kehabisan waktu.
+	l = append(l, "	}", "	chain tolak {", "		type filter hook input priority -10; policy accept;",
+		fmt.Sprintf(`		iifname "%s" tcp dport 443 reject with tcp reset`, s.Antarmuka))
 	return strings.Join(append(l, "	}", "}", ""), "\n")
 }
 

@@ -59,7 +59,7 @@ func TestNaskahWifi(t *testing.T) {
 		t.Errorf("hotspot tanpa internet tidak boleh meneruskan apa pun:\n%s", j)
 	}
 	b := naskahBelok(s)
-	if !strings.Contains(b, `iifname "wlan0" ip daddr 10.77.0.1 tcp dport 80 redirect to :8088`) || !strings.Contains(b, `iifname "wlan0" udp dport 53 redirect to :5380`) {
+	if !strings.Contains(b, `iifname "wlan0" ip daddr 10.77.0.1 tcp dport 80 redirect to :8088`) || !strings.Contains(b, `iifname "wlan0" udp dport 53 redirect to :5380`) || !strings.Contains(b, `iifname "wlan0" tcp dport 443 reject with tcp reset`) {
 		t.Errorf("aturan belok:\n%s", b)
 	}
 	s.Internet, s.Portal = true, false
@@ -242,9 +242,22 @@ func TestWifi(t *testing.T) {
 	}
 	// HP yang memeriksa "apakah WiFi ini perlu login" dan alamat tanpa port diarahkan ke halaman sambutan.
 	for _, x := range [][2]string{{"/generate_204", "connectivitycheck.gstatic.com"}, {"/hotspot-detect.html", "captive.apple.com"}, {"/", "10.77.0.1"}} {
-		if w := buka(x[0], x[1], "10.77.0.21:40000"); w.Code != 302 || w.Header().Get("Location") != "http://10.77.0.1:"+strings.TrimPrefix(w.Header().Get("Location"), "http://10.77.0.1:") || !strings.HasSuffix(w.Header().Get("Location"), "/sambutan/") {
+		if w := buka(x[0], x[1], "10.77.0.22:40000"); w.Code != 302 || w.Header().Get("Location") != "http://10.77.0.1:"+strings.TrimPrefix(w.Header().Get("Location"), "http://10.77.0.1:") || !strings.HasSuffix(w.Header().Get("Location"), "/sambutan/") {
 			t.Errorf("%s%s dari hotspot: %d %s", x[1], x[0], w.Code, w.Header().Get("Location"))
 		}
+	}
+	// Perangkat yang sudah melihat halaman sambutan dijawab "beres", supaya HP-nya tidak memutus hotspot tanpa internet.
+	if w := buka("/hotspot-detect.html", "captive.apple.com", "10.77.0.21:40000"); w.Code != 200 || !strings.Contains(w.Body.String(), "<TITLE>Success</TITLE>") {
+		t.Errorf("pemeriksaan iPhone setelah sambutan: %d %s", w.Code, w.Body)
+	}
+	if w := buka("/generate_204", "connectivitycheck.gstatic.com", "10.77.0.21:40000"); w.Code != 204 {
+		t.Errorf("pemeriksaan Android setelah sambutan: %d", w.Code)
+	}
+	if w := buka("/connecttest.txt", "www.msftconnecttest.com", "10.77.0.21:40000"); w.Code != 200 || w.Body.String() != "Microsoft Connect Test" {
+		t.Errorf("pemeriksaan Windows setelah sambutan: %d %s", w.Code, w.Body)
+	}
+	if w := buka("/apa-saja", "situs.example", "10.77.0.21:40000"); w.Code != 302 {
+		t.Errorf("alamat lain dari tamu hotspot tidak diarahkan ke sambutan: %d", w.Code)
 	}
 	// Panel sendiri tetap terbuka di port-nya, dan perangkat di luar hotspot tidak pernah dibelokkan.
 	if w := buka("/", "10.77.0.1:8088", "10.77.0.21:40000"); w.Code != 200 {
