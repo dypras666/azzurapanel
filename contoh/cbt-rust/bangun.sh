@@ -9,7 +9,7 @@ hasil=${CARGO_TARGET_DIR:-target}/aarch64-unknown-linux-musl/release/cbt-rust
 rm -rf paket
 mkdir -p paket
 cp "$hasil" paket/cbt-rust
-cp -r ../cbt-offline/publik paket/publik
+cp -r publik paket/publik
 sed -i.asli "s/NAMA_APLIKASI/${NAMA:-Ujian}/g" paket/publik/*.html
 rm -f paket/publik/*.asli
 tar -czf cbt-rust.tar.gz -C paket .

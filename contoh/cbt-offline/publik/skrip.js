@@ -229,7 +229,7 @@ function layarKerja() {
   const gambar = () => {
     const s = paket.soal[nomor];
     const terjawab = Object.keys(kerja.jawaban).length;
-    badan.replaceChildren(
+    badan.replaceChildren(...[
       h('p.nomor', {}, h('b', {}, String(nomor + 1)), `/ ${paket.soal.length}`, h('span', {}, `Terjawab ${terjawab}`)),
       h('p.tanya', {}, s.tanya),
       s.gambar && h('img.gambar', { src: s.gambar, alt: 'Gambar soal' }),
@@ -248,7 +248,7 @@ function layarKerja() {
         nomor < paket.soal.length - 1
           ? h('button.utama', { onclick: () => { nomor++; gambar(); scrollTo(0, 0); } }, 'Berikutnya')
           : h('button.utama', { onclick: tanyaSelesai }, 'Selesai')),
-    );
+    ].filter(Boolean));
     peta.replaceChildren(...paket.soal.map((x, i) => h('button' + (i === nomor ? '.kini' : '') + (kerja.ragu[x.id] ? '.ragu' : x.id in kerja.jawaban ? '.isi' : ''),
       { onclick: () => { nomor = i; gambar(); scrollTo(0, 0); } }, String(i + 1))));
   };
