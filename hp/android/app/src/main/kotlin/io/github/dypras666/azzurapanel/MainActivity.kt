@@ -18,7 +18,11 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         berkas = Berkas(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "azzurapanel/jaringan").setMethodCallHandler { panggilan, hasil ->
-            if (panggilan.method == "ikat") hasil.success(ikat()) else hasil.notImplemented()
+            when (panggilan.method) {
+                "ikat" -> hasil.success(ikat())
+                "lepas" -> hasil.success(getSystemService(ConnectivityManager::class.java).bindProcessToNetwork(null))
+                else -> hasil.notImplemented()
+            }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "azzurapanel/tautan").setMethodCallHandler { panggilan, hasil ->
             if (panggilan.method == "buka") hasil.success(buka(panggilan.arguments as String)) else hasil.notImplemented()

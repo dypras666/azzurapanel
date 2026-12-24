@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'buka.dart';
+import 'demo.dart';
 import 'jaringan.dart';
 import 'pindai.dart';
 import 'tautan.dart';
@@ -70,6 +71,7 @@ class _LayarCariState extends State<LayarCari> {
     });
     final simpanan = await SharedPreferences.getInstance();
     final terakhir = simpanan.getString(_kunciTerakhir);
+    if (ini != _putaran) return; // jangan mengikat Wi-Fi lagi setelah demo dibuka
     final sendiri = await alamatSendiri();
     if (ini != _putaran) return;
     final alamat = <String>{
@@ -97,6 +99,17 @@ class _LayarCariState extends State<LayarCari> {
     if (!mounted) return;
     setState(() => _terakhir = p.host);
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LayarPanel(alamat: p.alamat)));
+  }
+
+  // Demo butuh internet, jadi pencarian dihentikan dan ikatan ke Wi-Fi dilepas: Wi-Fi itu bisa saja hotspot STB
+  // yang tidak punya internet. Pencarian berikutnya memasang ikatannya lagi.
+  Future<void> _bukaDemo() async {
+    _putaran++;
+    await lepasJaringan();
+    if (!mounted) return;
+    final alamat = alamatDemo(View.of(context).platformDispatcher.locale.languageCode);
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LayarPanel(alamat: alamat, demo: true)));
+    if (mounted) _mulai();
   }
 
   void _pesan(String teks) {
@@ -219,6 +232,7 @@ class _LayarCariState extends State<LayarCari> {
                           FilledButton(onPressed: _mencari ? null : _mulai, child: const Text('Cari lagi')),
                           const SizedBox(height: 4),
                           TextButton(onPressed: _ketikAlamat, child: const Text('Ketik alamat')),
+                          TextButton(onPressed: _bukaDemo, child: const Text('Coba demo')),
                           TextButton(
                             onPressed: _bukaPrivasi,
                             style: TextButton.styleFrom(foregroundColor: w.redup, textStyle: const TextStyle(fontSize: 13)),

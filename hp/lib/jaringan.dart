@@ -35,3 +35,13 @@ Future<List<String>> alamatSendiri() async {
   }
   return out.where(pribadi).toList();
 }
+
+/// Melepas ikatan ke Wi-Fi, supaya internet dipakai lewat sambungan mana pun yang punya.
+Future<void> lepasJaringan() async {
+  if (!Platform.isAndroid) return;
+  try {
+    await _kanal.invokeMethod<bool>('lepas');
+  } catch (_) {
+    // Tanpa dilepas pun Wi-Fi yang punya internet tetap jalan.
+  }
+}

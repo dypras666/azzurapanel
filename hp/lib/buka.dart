@@ -4,13 +4,16 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'berkas.dart';
+import 'demo.dart';
+import 'tautan.dart';
 import 'tema.dart';
 
-/// Menampilkan panel satu STB di dalam aplikasi.
+/// Menampilkan panel satu STB, atau panel demo di situs, di dalam aplikasi.
 class LayarPanel extends StatefulWidget {
-  const LayarPanel({super.key, required this.alamat});
+  const LayarPanel({super.key, required this.alamat, this.demo = false});
 
   final String alamat;
+  final bool demo;
 
   @override
   State<LayarPanel> createState() => _LayarPanelState();
@@ -52,10 +55,30 @@ class _LayarPanelState extends State<LayarPanel> {
 
   // Unduhan dari panel disimpan ke HP. Yang lain dibuka seperti biasa.
   NavigationDecision _arahkan(NavigationRequest r) {
+    if (widget.demo) return _arahkanDemo(r);
     final nama = _web.platform is AndroidWebViewController ? namaUnduhan(widget.alamat, r.url) : null;
     if (nama == null) return NavigationDecision.navigate;
     _unduh(r.url, nama);
     return NavigationDecision.prevent;
+  }
+
+  NavigationDecision _arahkanDemo(NavigationRequest r) {
+    final arah = r.isMainFrame ? arahDemo(r.url) : ArahDemo.lanjut;
+    switch (arah) {
+      case ArahDemo.lanjut:
+        return NavigationDecision.navigate;
+      case ArahDemo.pulang:
+        if (mounted) Navigator.of(context).pop();
+      case ArahDemo.luar:
+        _bukaLuar(r.url);
+      case ArahDemo.tolak:
+        _pesan('Berkas contoh tidak bisa dibuka di demo');
+    }
+    return NavigationDecision.prevent;
+  }
+
+  Future<void> _bukaLuar(String alamat) async {
+    if (!await bukaDiPeramban(alamat)) _pesan('Peramban tidak bisa dibuka');
   }
 
   Future<void> _unduh(String alamat, String nama) async {
@@ -103,7 +126,14 @@ class _LayarPanelState extends State<LayarPanel> {
         backgroundColor: w.latar,
         body: SafeArea(
           child: _gagal
-              ? _Gagal(alamat: widget.alamat, kembali: () => Navigator.of(context).pop())
+              ? _Gagal(
+                  judul: widget.demo ? 'Demo tidak bisa dibuka' : 'Panel tidak bisa dibuka',
+                  sebab: widget.demo
+                      ? 'Demo dimuat dari internet. Periksa sambungan HP, lalu coba lagi.'
+                      : '${widget.alamat} tidak menjawab. STB mungkin mati atau sudah pindah jaringan.',
+                  tombol: widget.demo ? 'Kembali' : 'Cari lagi',
+                  kembali: () => Navigator.of(context).pop(),
+                )
               : Stack(
                   children: [
                     WebViewWidget(controller: _web),
@@ -117,9 +147,9 @@ class _LayarPanelState extends State<LayarPanel> {
 }
 
 class _Gagal extends StatelessWidget {
-  const _Gagal({required this.alamat, required this.kembali});
+  const _Gagal({required this.judul, required this.sebab, required this.tombol, required this.kembali});
 
-  final String alamat;
+  final String judul, sebab, tombol;
   final VoidCallback kembali;
 
   @override
@@ -131,15 +161,19 @@ class _Gagal extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Panel tidak bisa dibuka', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+            Text(
+              judul,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 6),
             Text(
-              '$alamat tidak menjawab. STB mungkin mati atau sudah pindah jaringan.',
+              sebab,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, height: 1.5, color: w.redup),
             ),
             const SizedBox(height: 18),
-            FilledButton(onPressed: kembali, child: const Text('Cari lagi')),
+            FilledButton(onPressed: kembali, child: Text(tombol)),
           ],
         ),
       ),
