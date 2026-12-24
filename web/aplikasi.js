@@ -154,6 +154,7 @@ const sumberApp = [
   { id: 'web', nama: 'situs', label: 'Situs', ket: 'Halaman web dengan server kecil' },
   { id: 'api-sqlite', nama: 'catatan', label: 'API dan SQLite', ket: 'Paling hemat, datanya satu berkas' },
   { id: 'api-mariadb', nama: 'toko', label: 'API dan MariaDB', ket: 'Database dan sandinya dibuatkan' },
+  { id: 'cbt-offline', nama: 'ujian', label: 'Ujian (CBT)', ket: 'Dikerjakan tanpa jaringan, unduh dan kirim lewat antrean' },
   { id: 'github', nama: '', label: 'Dari GitHub', ket: 'Repositori yang terbuka untuk umum' },
   { id: 'unggah', nama: '', label: 'Unggah kode', ket: 'Arsip .zip atau .tar.gz' },
   { id: 'kosong', nama: '', label: 'Kosong', ket: 'Kodenya ditulis di sini atau lewat API' },
@@ -186,7 +187,7 @@ async function siapkanAppBaru(L) {
   const susun = () => {
     rGithub.hidden = sumber !== 'github';
     rBerkas.hidden = sumber !== 'unggah';
-    rDB.hidden = sumber === 'web' || sumber === 'api-sqlite';
+    rDB.hidden = sumber === 'web' || sumber === 'api-sqlite' || sumber === 'cbt-offline';
     db.options[0].hidden = db.options[0].disabled = sumber === 'api-mariadb';
     if (sumber === 'api-mariadb' && !db.value && server.length) db.value = server[0].nama;
   };

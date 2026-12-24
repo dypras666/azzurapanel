@@ -20,7 +20,7 @@ import (
 	"unicode/utf8"
 )
 
-var contohAplikasi = map[string]bool{"web": true, "api-sqlite": true, "api-mariadb": true}
+var contohAplikasi = map[string]bool{"web": true, "api-sqlite": true, "api-mariadb": true, "cbt-offline": true}
 
 // Aplikasi adalah setelan satu aplikasi beserta keadaannya sekarang.
 type Aplikasi struct {
@@ -635,7 +635,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 		{ID: "aplikasi_buat", Judul: "Buat aplikasi", Metode: "POST", Jalur: "/aplikasi", Izin: IzinKelola,
 			Ket: "Membuat aplikasi Bun dari contoh, dari GitHub, atau kosong. Kalau kosong, isi kodenya dengan aplikasi_tulis atau unggah arsipnya, lalu panggil aplikasi_pasang. Berjalan sebagai tugas.",
 			Param: append([]Param{nama,
-				{Nama: "sumber", Jenis: "string", Ket: "web: situs dengan server kecil. api-sqlite: API dengan database SQLite, paling hemat. api-mariadb: API dengan MariaDB. github: ambil dari isian github. kosong: kodenya menyusul", Pilihan: []string{"web", "api-sqlite", "api-mariadb", "github", "kosong"}, Bawaan: "web"},
+				{Nama: "sumber", Jenis: "string", Ket: "web: situs dengan server kecil. api-sqlite: API dengan database SQLite, paling hemat. api-mariadb: API dengan MariaDB. cbt-offline: ujian (CBT) yang dikerjakan tanpa jaringan, soal diunduh dan jawaban dikirim lewat antrean satu per satu. github: ambil dari isian github. kosong: kodenya menyusul", Pilihan: []string{"web", "api-sqlite", "api-mariadb", "github", "kosong"}, Bawaan: "web"},
 				{Nama: "database", Jenis: "string", Ket: "Nama server MariaDB, misalnya utama. Panel membuatkan database dan mengisi DATABASE_URL. Kosongkan kalau tidak perlu", Pola: polaServer, PolaKet: "pakai nama dari mariadb_daftar"}}, bawaan...),
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				p.kunciPort.Lock()
