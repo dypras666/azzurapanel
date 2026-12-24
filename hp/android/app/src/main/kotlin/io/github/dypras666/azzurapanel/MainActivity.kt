@@ -1,5 +1,6 @@
 package io.github.dypras666.azzurapanel
 
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -9,11 +10,24 @@ import io.flutter.plugin.common.MethodChannel
 import java.net.Inet4Address
 
 class MainActivity : FlutterActivity() {
+    private var berkas: Berkas? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        berkas = Berkas(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "azzurapanel/jaringan").setMethodCallHandler { panggilan, hasil ->
             if (panggilan.method == "ikat") hasil.success(ikat()) else hasil.notImplemented()
         }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (berkas?.jawaban(requestCode, resultCode, data) != true) super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        berkas?.tutup()
+        super.onDestroy()
     }
 
     // Mengikat aplikasi ke Wi-Fi atau kabel, lalu mengembalikan alamat IPv4 HP di sana. Wi-Fi tanpa internet

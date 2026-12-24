@@ -15,7 +15,8 @@ pengembang, atau server milik pengembang.
   masuk. Semuanya terhapus saat data aplikasi dihapus atau aplikasinya dicopot.
 - **Sandi dan isi panel.** Dikirim langsung dari HP ke server milik kamu sendiri. Di jaringan lokal, sambungannya memakai
   HTTP tanpa enkripsi, jadi pakailah di jaringan yang kamu percaya.
-- **Izin.** Akses internet dan membaca keadaan jaringan. Aplikasi tidak meminta lokasi, kontak, kamera, atau berkas.
+- **Berkas.** Berkas yang kamu pilih untuk diunggah dikirim langsung ke server kamu. Unduhan dari panel disimpan di HP.
+- **Izin.** Akses internet dan membaca keadaan jaringan. Aplikasi tidak meminta izin lokasi, kontak, kamera, atau penyimpanan.
 
 Pertanyaan soal privasi bisa dikirim lewat [halaman Issues](https://github.com/dypras666/azzurapanel/issues). Kalau
 kebijakan ini berubah, perubahannya tercatat di riwayat berkas ini.
@@ -39,7 +40,8 @@ developer-run servers.
   of it is removed when you clear the app's data or uninstall it.
 - **Password and panel content.** Sent directly from the phone to your own server. On the local network this uses unencrypted
   HTTP, so use it on a network you trust.
-- **Permissions.** Internet access and reading network state. The app does not ask for location, contacts, camera, or files.
+- **Files.** Files you pick for upload are sent directly to your own server. Downloads from the panel are saved on the phone.
+- **Permissions.** Internet access and reading network state. The app does not ask for location, contacts, camera, or storage permissions.
 
 Send privacy questions through the [Issues page](https://github.com/dypras666/azzurapanel/issues). Changes to this policy are
 recorded in this file's history.
