@@ -6,6 +6,7 @@ import { cadanganTerakhir, halamanDatabase, kunciDB, tautanDB } from './database
 import { alamatPanel as dasar, barisInternet, halamanDomain } from './domain.js';
 import { grafik, tulisLaju, tulisPersen } from './grafik.js';
 import { ambil, formulir, info, kabar, kerjakan, kolom, kolomSandi, kotakGalat, lembar, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
+import { aturWidget, bukaLatar, menyeret, pakaiTema, papan, temaKini, widgetJam, widgetTanggal } from './meja.js';
 import { halamanPlugin, kartuVersi } from './plugin.js';
 import { halamanTambahan } from './tambahan.js';
 
@@ -14,20 +15,23 @@ import { halamanTambahan } from './tambahan.js';
 let rentang = '1jam';
 let gPakai, gJaringan;
 
-function meter(nama, nilai, isi, ket, tingkat = '') {
-  return h('div.meter' + (tingkat && '.' + tingkat), { kunci: nama }, h('dt', null, nama), h('dd', null,
-    h('div.nilai', null, nilai), h('div.batang', { 'aria-hidden': 'true' }, h('i', { gaya: { width: Math.max(1.5, Math.min(100, isi)) + '%' } })),
-    h('div.ket', null, tingkat && ikon('awas'), h('span', null, ket))));
+// takar adalah widget kecil: cincin yang terisi sesuai pemakaian, dengan angkanya di tengah.
+function takar(k, judul, nilai, isi, ket, tingkat = '') {
+  return { k, judul, kelas: 'takar' + (tingkat && '.' + tingkat), kepala: tingkat && ikon('awas'), isi: [
+    h('div.cincin', { role: 'img', 'aria-label': `${judul} ${nilai}` + ({ awas: ', perlu diperhatikan', bahaya: ', gawat' }[tingkat] || '') },
+      h('svg', { viewBox: '0 0 36 36', 'aria-hidden': 'true' }, h('circle.jalur', { cx: 18, cy: 18, r: 15.5 }), h('circle.terisi', { cx: 18, cy: 18, r: 15.5, pathLength: 100, 'stroke-dasharray': `${Math.max(1, Math.min(100, isi)).toFixed(1)} 100` })),
+      h('strong', null, nilai)),
+    h('p.ket', null, ket)] };
 }
 const tingkatan = (v, awas, bahaya) => (v >= bahaya ? 'bahaya' : v >= awas ? 'awas' : '');
 
-function meterServer(s) {
-  const { cpu, ram, disk } = s;
-  return h('dl.meter-kisi.kotak', null,
-    meter('CPU', persen(cpu.persen), cpu.persen, `${cpu.inti} inti` + (cpu.mhz ? `, ${angka(cpu.mhz)} MHz` : '')),
-    meter('RAM', persen(ram.persen), ram.persen, `${ukuran(ram.terpakai)} dari ${ukuran(ram.total)}`, tingkatan(ram.persen, 92, 97)),
-    disk.map((d) => meter(d.tempat === '/' ? 'Penyimpanan' : d.tempat, persen(d.persen), d.persen, `sisa ${ukuran(d.total - d.terpakai)} dari ${ukuran(d.total)}`, tingkatan(d.persen, 85, 95))),
-    cpu.suhu_c > 0 && meter('Suhu', angka(cpu.suhu_c) + ' °C', cpu.suhu_c, { '': 'normal', awas: 'mulai panas', bahaya: 'terlalu panas' }[tingkatan(cpu.suhu_c, 75, 85)], tingkatan(cpu.suhu_c, 75, 85)));
+function takarServer({ cpu, ram, disk }) {
+  return [
+    takar('cpu', 'CPU', persen(cpu.persen), cpu.persen, `${cpu.inti} inti` + (cpu.mhz ? `, ${angka(cpu.mhz)} MHz` : '')),
+    takar('ram', 'RAM', persen(ram.persen), ram.persen, `${ukuran(ram.terpakai)} dari ${ukuran(ram.total)}`, tingkatan(ram.persen, 92, 97)),
+    ...disk.map((d) => takar('disk:' + d.tempat, d.tempat === '/' ? 'Penyimpanan' : d.tempat, persen(d.persen), d.persen, `sisa ${ukuran(d.total - d.terpakai)} dari ${ukuran(d.total)}`, tingkatan(d.persen, 85, 95))),
+    cpu.suhu_c > 0 && takar('suhu', 'Suhu', angka(cpu.suhu_c) + ' °C', cpu.suhu_c, { '': 'normal', awas: 'mulai panas', bahaya: 'terlalu panas' }[tingkatan(cpu.suhu_c, 75, 85)], tingkatan(cpu.suhu_c, 75, 85)),
+  ];
 }
 
 // tujuanMasalah memberi halaman tempat satu masalah bisa dibereskan.
@@ -40,44 +44,46 @@ const ringkasan = {
       ...[['aplikasi', 'aplikasi', 14000], ['container', 'container', 14000], ['database', 'database', 55000], ['database', 'cadangan', 55000]].map(([bagian, jalur, umur]) => (hidup(bagian) ? coba(ambil(jalur, umur)) : {}))]);
     return { s, m, g, a, c, d, b };
   },
+  // Ringkasan adalah meja berisi widget. Urutan di bawah ini urutan bawaan; pemilik bisa menggeser dan menyembunyikannya.
   tampil: ({ s, m, a, c, d, b }) => {
     const l = m.masalah || [], ip = s.jaringan.flatMap((j) => j.alamat)[0];
     const tingkat = l.some((x) => x.tingkat === 'bahaya') ? 'bahaya' : l.length ? 'awas' : '';
     const wadah = [...(c.container || [])].sort((p, q) => urut(p) - urut(q) || p.nama.localeCompare(q.nama)), app = [...(a.aplikasi || [])].sort((p, q) => urutApp(p) - urutApp(q) || p.nama.localeCompare(q.nama)), akhir = cadanganTerakhir(b.cadangan);
-    const daftar = (judul, ke, galatnya, l, baris, sepi) => hidup(ke) && h('section.bagian', { kunci: ke }, h('div.judul', null, h('h2', null, judul), l.length > 0 && h('a', { href: '#/' + ke }, 'Lihat semua')), galatnya ? kotakGalat(galatnya) : l.length ? h('ul.daftar.kotak', null, l.slice(0, 5).map(baris)) : sepi());
-    return [
-      h('div.sapa', null, gambarSTB(tingkat), h('div', null, h('h1', null, l.length ? `Ada ${l.length} hal yang perlu dicek` : 'Semua berjalan normal'),
-        h('p', null, `${s.host} sudah menyala ${lama(s.nyala_detik)}` + (ip ? `, alamatnya ${ip}` : '')))),
-      l.length > 0 && h('ul.masalah.kotak', { kunci: 'masalah' }, l.map((x) => h('li.' + x.tingkat, null, ikon('awas'), h('strong', null, x.judul), h('p', null, x.saran),
-        tujuanMasalah(x) && h('a.tombol.polos.ringkas', { href: '#/' + tujuanMasalah(x) }, 'Buka ' + (halaman[x.bagian]?.judul || 'setelan'))))),
-      info.pembaruan && h('div.catatan', { kunci: 'pembaruan' }, ikon('unduh'), h('span', null, `AzzuraPanel ${info.pembaruan} sudah tersedia.`), h('a', { href: '#/pengaturan' }, 'Lihat')),
-      meterServer(s),
-      h('section.bagian', { kunci: 'pakai' }, h('div.judul', null, h('h2', null, 'Pemakaian'), h('div.pilah', { role: 'group', 'aria-label': 'Rentang waktu' },
-        [['1jam', '1 jam'], ['24jam', '24 jam']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === rentang), onclick: () => { rentang = k; segarkan(); } }, t)))),
-        h('div.dua.rapat', null, h('div', { id: 'g-pakai', 'data-tetap': '1' }), h('div', { id: 'g-jaringan', 'data-tetap': '1' }))),
-      h('div.dua', { kunci: 'isi' },
-        daftar('Aplikasi', 'aplikasi', a.gagal, app, (x) => h('li', { kunci: x.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/aplikasi/' + en(x.nama) }, x.nama)), h('div.kanan', null, x.keadaan === 'jalan' && !x.sibuk && h('span.ukur.boleh-hilang', null, ukuran(x.memori)), statusApp(x))),
-          () => kosong('Belum ada aplikasi', 'Jalankan situs, API, atau bot JavaScript langsung di STB. Paling hemat RAM.', h('a.tombol', { href: '#/aplikasi/baru' }, 'Buat aplikasi'))),
-        daftar('Database', 'database', d.gagal, [...(d.database || [])].sort((p, q) => q.ukuran - p.ukuran), (x) => h('li', { kunci: kunciDB(x) }, h('div.utama-baris', null, h('a.nama', { href: tautanDB(x) }, x.nama)), h('div.ukur', null, ukuran(x.ukuran) + ', ' + (akhir(x) ? 'dicadangkan ' + lalu(akhir(x)) : 'belum dicadangkan'))),
-          () => kosong('Belum ada database', 'Buat database MariaDB beserta penggunanya dalam satu langkah.', h('a.tombol', { href: '#/database/baru' }, 'Buat database'))),
-        daftar('Container', 'container', c.gagal, wadah, (x) => h('li', { kunci: x.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/container/' + en(x.nama) }, x.nama)), h('div.kanan', null, statusWadah(x))),
-          () => kosong('Belum ada container', 'Untuk program siap pakai dari Docker Hub, misalnya Uptime Kuma atau Redis.', h('a.tombol', { href: '#/container/baru' }, 'Buat container')))),
-    ];
+    const daftar = (judul, ke, galatnya, l, baris, sepi) => hidup(ke) && { k: ke, judul, u: 'u4', kepala: l.length > 0 && h('a', { href: '#/' + ke }, 'Lihat semua'), isi: galatnya ? kotakGalat(galatnya) : l.length ? h('ul.daftar', null, l.slice(0, 5).map(baris)) : sepi() };
+    const pilihRentang = () => h('div.pilah', { role: 'group', 'aria-label': 'Rentang waktu' }, [['1jam', '1 jam'], ['24jam', '24 jam']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === rentang), onclick: () => { rentang = k; segarkan(); } }, t)));
+    const [cpu, ram, ...takarLain] = takarServer(s);
+    return papan([
+      { k: 'status', judul: 'Keadaan STB', u: 'panjang', kelas: 'sapa', kepala: false, isi: [gambarSTB(tingkat), h('div', null, h('h1', null, l.length ? `Ada ${l.length} hal yang perlu dicek` : 'Semua berjalan normal'),
+        h('p', null, `${s.host} sudah menyala ${lama(s.nyala_detik)}` + (ip ? `, alamatnya ${ip}` : '')),
+        info.pembaruan && h('a.baru', { href: '#/pengaturan' }, ikon('unduh'), `AzzuraPanel ${info.pembaruan} sudah tersedia`))] },
+      l.length > 0 && { k: 'masalah', judul: 'Perlu dicek', u: 'lebar', wajib: true, isi: h('ul.masalah', null, l.map((x) => h('li.' + x.tingkat, null, ikon('awas'), h('strong', null, x.judul), h('p', null, x.saran),
+        tujuanMasalah(x) && h('a.tombol.polos.ringkas', { href: '#/' + tujuanMasalah(x) }, 'Buka ' + (halaman[x.bagian]?.judul || 'setelan'))))) },
+      widgetJam(), widgetTanggal(), cpu, ram,
+      { k: 'pakai', judul: 'CPU dan RAM', u: 'u4', kepala: pilihRentang(), isi: h('div', { id: 'g-pakai', 'data-tetap': '1' }) },
+      { k: 'jaringan', judul: 'Jaringan', u: 'u4', kepala: pilihRentang(), isi: h('div', { id: 'g-jaringan', 'data-tetap': '1' }) },
+      ...takarLain,
+      daftar('Aplikasi', 'aplikasi', a.gagal, app, (x) => h('li', { kunci: x.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/aplikasi/' + en(x.nama) }, x.nama)), h('div.kanan', null, x.keadaan === 'jalan' && !x.sibuk && h('span.ukur.boleh-hilang', null, ukuran(x.memori)), statusApp(x))),
+        () => kosong('Belum ada aplikasi', 'Jalankan situs, API, atau bot JavaScript langsung di STB. Paling hemat RAM.', h('a.tombol', { href: '#/aplikasi/baru' }, 'Buat aplikasi'))),
+      daftar('Database', 'database', d.gagal, [...(d.database || [])].sort((p, q) => q.ukuran - p.ukuran), (x) => h('li', { kunci: kunciDB(x) }, h('div.utama-baris', null, h('a.nama', { href: tautanDB(x) }, x.nama)), h('div.ukur', null, ukuran(x.ukuran) + ', ' + (akhir(x) ? 'dicadangkan ' + lalu(akhir(x)) : 'belum dicadangkan'))),
+        () => kosong('Belum ada database', 'Buat database MariaDB beserta penggunanya dalam satu langkah.', h('a.tombol', { href: '#/database/baru' }, 'Buat database'))),
+      daftar('Container', 'container', c.gagal, wadah, (x) => h('li', { kunci: x.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/container/' + en(x.nama) }, x.nama)), h('div.kanan', null, statusWadah(x))),
+        () => kosong('Belum ada container', 'Untuk program siap pakai dari Docker Hub, misalnya Uptime Kuma atau Redis.', h('a.tombol', { href: '#/container/baru' }, 'Buat container'))),
+    ].filter(Boolean));
   },
+  tahan: menyeret, // selama widget digeser, tampilannya tidak diganti data baru
   pasca: (akar, { s, g }) => {
     if (g.gagal) return;
     // Titik terakhir memakai angka yang sama dengan meteran di atasnya.
     const kini = new Date(s.waktu) / 1000, tambah = (l, v) => (kini > g.waktu.at(-1) ? [...l, v] : l), laju = (k) => s.jaringan.reduce((n, j) => n + j[k], 0);
-    const a = akar.querySelector('#g-pakai'), b = akar.querySelector('#g-jaringan');
-    if (!a.firstChild) {
-      gPakai = grafik({ judul: 'CPU dan RAM', puncak: 100, tulis: tulisPersen, seri: [{ nama: 'CPU' }, { nama: 'RAM' }] });
-      gJaringan = grafik({ judul: 'Jaringan', tulis: tulisLaju, seri: [{ nama: 'Unduh' }, { nama: 'Unggah' }] });
-      a.append(gPakai);
-      b.append(gJaringan);
+    const a = akar.querySelector('#g-pakai'), b = akar.querySelector('#g-jaringan'), t = tambah(g.waktu, kini);
+    if (a) {
+      if (!a.firstChild) a.append(gPakai = grafik({ judul: 'CPU dan RAM', puncak: 100, tulis: tulisPersen, seri: [{ nama: 'CPU' }, { nama: 'RAM' }] }));
+      gPakai.perbarui(t, [tambah(g.cpu_persen, s.cpu.persen), tambah(g.ram_persen, s.ram.persen)]);
     }
-    const t = tambah(g.waktu, kini);
-    gPakai.perbarui(t, [tambah(g.cpu_persen, s.cpu.persen), tambah(g.ram_persen, s.ram.persen)]);
-    gJaringan.perbarui(t, [tambah(g.turun_bps, laju('turun_bps')), tambah(g.naik_bps, laju('naik_bps'))]);
+    if (b) {
+      if (!b.firstChild) b.append(gJaringan = grafik({ judul: 'Jaringan', tulis: tulisLaju, seri: [{ nama: 'Unduh' }, { nama: 'Unggah' }] }));
+      gJaringan.perbarui(t, [tambah(g.turun_bps, laju('turun_bps')), tambah(g.naik_bps, laju('naik_bps'))]);
+    }
   },
 };
 
@@ -333,19 +339,19 @@ const pengaturan = {
     const host = kolom({ name: 'host', nilai: s.host_tambahan.join(', '), placeholder: 'panel.rumah.net' });
     const kirim = async (ubah) => { Object.assign(s, await minta('PUT', 'setelan', { cadangan_aktif: s.cadangan_aktif, cadangan_jam: s.cadangan_jam, cadangan_simpan: s.cadangan_simpan, host_tambahan: s.host_tambahan, ...ubah })); segarkan(); kabar('selesai', 'Pengaturan disimpan'); };
     const lama2 = kolomSandi({ name: 'lama', autocomplete: 'current-password' }), baru = kolomSandi({ name: 'baru', autocomplete: 'new-password' });
-    let tema = '';
-    try { tema = localStorage.getItem('tema') || ''; } catch { /* ikuti perangkat */ }
     const versi = h('section.bagian', null, h('div.judul', null, h('h2', null, 'Pembaruan panel')), kartuVersi());
     return [
       kepala('Pengaturan'),
       info.pembaruan && versi, // didahulukan kalau ada yang baru
       hidup('database') && h('section.bagian', null, h('div.judul', null, h('h2', null, 'Cadangan harian')), h('div.kotak.isi-kotak', null, formulir([h('label.centang', null, h('input', { type: 'checkbox', name: 'aktif', checked: s.cadangan_aktif }), 'Cadangkan semua database tiap hari'),
         h('div.dua.rapat', null, ruang('Mulai pukul', jamnya), ruang('Simpan', simpan))], (f) => kirim({ cadangan_aktif: f.has('aktif'), cadangan_jam: Number(jamnya.value), cadangan_simpan: Number(simpan.value) }), 'Simpan jadwal'))),
-      h('section.bagian', null, h('div.judul', null, h('h2', null, 'Tampilan')), h('div.pilah', { role: 'group', 'aria-label': 'Tema' }, [['', 'Ikuti perangkat'], ['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === tema), onclick: (e) => {
-        try { if (k) localStorage.setItem('tema', k); else localStorage.removeItem('tema'); } catch { /* hanya berlaku sampai halaman ditutup */ }
-        if (k) document.documentElement.dataset.tema = k; else delete document.documentElement.dataset.tema;
-        for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
-      } }, t)))),
+      h('section.bagian', null, h('div.judul', null, h('h2', null, 'Tampilan')), h('div.kotak.isi-kotak.isian', null,
+        h('div', null, h('div.pilah', { role: 'group', 'aria-label': 'Tema' }, [['', 'Ikuti perangkat'], ['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === temaKini()), onclick: (e) => {
+          pakaiTema(k);
+          for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+        } }, t)))),
+        h('p.redup', null, 'Gambar latar dan susunan widget di Ringkasan disimpan di browser ini, jadi tiap perangkat bisa berbeda.'),
+        h('div.deret', null, tombol('Ganti latar', bukaLatar, { ikon: 'latar' }), tombol('Atur widget', () => { aturWidget(true); location.hash = '#/ringkasan'; }, { ikon: 'widget' })))),
       h('section.bagian', null, h('div.judul', null, h('h2', null, 'Sandi panel')), h('div.kotak.isi-kotak', null, formulir([kolom({ name: 'nama', nilai: 'admin', autocomplete: 'username', hidden: true, type: 'text' }), ruang('Sandi sekarang', lama2), ruang('Sandi baru', baru, 'Minimal 8 huruf atau angka, dan minimal 12 kalau panel dibuka ke internet. Perangkat lain yang sedang masuk akan dikeluarkan.')], async () => {
         const r = await minta('POST', 'sandi', { lama: lama2.value, baru: baru.value });
         lama2.value = baru.value = '';

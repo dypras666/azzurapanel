@@ -16,6 +16,8 @@ Dibuat untuk perangkat dengan RAM 1 sampai 2 GB. Diukur di STB Amlogic S905X den
 
 <img src="docs/layar-hp.png" alt="Tampilan di HP" width="300">
 
+Tampilannya seperti desktop: halaman Ringkasan berupa meja berisi widget yang bisa digeser dan disembunyikan, halaman lain terbuka sebagai jendela, dan gambar latarnya bisa diganti (ada beberapa bawaan, atau pakai foto sendiri). Susunan dan latar itu disimpan di browser masing-masing, jadi tidak membebani STB.
+
 ## Memasang
 
 Butuh Debian 13 (trixie) atau Armbian yang berbasis Debian 13, prosesor arm64, dan systemd. Jalankan di server:
