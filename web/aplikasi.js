@@ -3,6 +3,7 @@ import { tj, tjs } from './bahasa.js';
 import { angka, h, ikon, lalu, persen, tombol, ukuran, waktu } from './dom.js';
 import { alamatDB, bagianPakai, barisGanda, bukaPort, coba, en, kepala, kirimBerkas, kosong, kotakLog, pakaiRAM, pilahan, status } from './bagian.js';
 import { barisInternet } from './domain.js';
+import { grafik, tulisPersen } from './grafik.js';
 import { ambil, formulir, info, kabar, kerjakan, kolom, kotakGalat, lembar, memuat, minta, pantau, pilih, ruang, segarkan, tanya } from './inti.js';
 
 const kataApp = { jalan: tj('Jalan'), berhenti: tj('Berhenti'), 'belum dipasang': tj('Belum dipasang') };
@@ -61,6 +62,7 @@ function lembarApp(nama, tutup) {
         ? tj`Dihentikan karena melewati batas memori ${angka(a.memori_mb)} MB. Naikkan batasnya di Setelan, atau cari bagian kode yang terus menumpuk data.`
         : (a.dicoba_lagi > 0 ? tj`Aplikasi berhenti sendiri dan sudah dicoba lagi ${angka(a.dicoba_lagi)} kali. ` : tj('Aplikasi berhenti sendiri. ')) + tj('Penyebabnya biasanya ada di baris terakhir log.'))),
       a.keadaan === 'jalan' && bagianPakai(a, tj('terhitung setelah dimulai ulang')),
+      a.keadaan === 'jalan' && h('section.bagian', { kunci: 'langsung' }, h('div.judul', null, h('h3', null, tj('Grafik langsung'))), h('div', { id: 'g-lalin', 'data-tetap': '1' })),
       h('dl.rinci', null,
         h('dt', null, tj('Keadaan')), h('dd', null, statusApp(a)),
         a.keadaan === 'jalan' && [h('dt', null, tj('Menyala', 'sejak')), h('dd', null, waktu(a.mulai))],
@@ -78,7 +80,41 @@ function lembarApp(nama, tutup) {
         log.gagal ? kotakGalat(log.gagal) : kotakLog(log.log, tj('Log aplikasi'))),
     ];
   }, 4000);
+  grafikApp(L, nama);
   return L;
+}
+
+// grafikApp mengisi bagian Grafik langsung tiap dua detik selama rinciannya terbuka. CPU dan RAM terkumpul sejak dibuka;
+// lalu lintasnya diingat panel, jadi lima menit terakhir langsung tampak.
+function grafikApp(L, nama) {
+  const riwayat = [], gPakai = grafik({ judul: tj('CPU dan RAM'), puncak: 100, tulis: tulisPersen, seri: [{ nama: 'CPU' }, { nama: 'RAM' }] });
+  const gMinta = grafik({ judul: tj('Permintaan per detik'), tulis: (v) => angka(v, v % 1 ? 1 : 0), seri: [{ nama: tj('Permintaan') }] });
+  const gJawab = grafik({ judul: tj('Waktu jawab, 95% permintaan'), tulis: (v) => angka(v, v % 1 ? 1 : 0) + ' ms', seri: [{ nama: tj('Jawab') }] });
+  const ket = h('p.antara', { role: 'status' }), wadah = [ket, gMinta, gJawab, gPakai];
+  const setel = (aktif) => (e) => kerjakan(e.currentTarget, async () => { kabar('selesai', (await minta('PUT', `aplikasi/${en(nama)}/lalin`, { aktif })).pesan); await isi(); });
+  async function isi() {
+    const el = document.getElementById('g-lalin');
+    if (!el) return;
+    const [a, d] = await Promise.all([minta('GET', 'aplikasi/' + en(nama)), minta('GET', `aplikasi/${en(nama)}/lalin`)]);
+    if (!el.firstChild) el.append(...wadah);
+    riwayat.push([Date.now() / 1000, a.cpu_persen, a.memori_maks ? a.memori / a.memori_maks * 100 : null]);
+    if (riwayat.length > 150) riwayat.shift();
+    gPakai.perbarui(riwayat.map((r) => r[0]), [riwayat.map((r) => r[1]), riwayat.map((r) => r[2])]);
+    gMinta.hidden = gJawab.hidden = !d.tercatat;
+    if (d.tercatat) {
+      gMinta.perbarui(d.waktu, [d.permintaan]);
+      gJawab.perbarui(d.waktu, [d.jawab_ms]);
+    }
+    ket.replaceChildren(...(d.tercatat ? [tj`${angka(d.pengunjung)} pengunjung aktif semenit terakhir, ${angka(d.galat)} jawaban galat dalam lima menit. `, !d.lewat_waf && tombol(tj('Berhenti mencatat'), setel(false), { jenis: 'ringkas' })]
+      : d.ada_alamat ? [tj('Pengunjung belum dicatat. Kalau dicatat, alamat publiknya lewat panel dulu, jadi ikut terputus beberapa detik saat panel diperbarui. '), tombol(tj('Catat pengunjung'), setel(true), { ikon: 'mulai', jenis: 'ringkas' })]
+        : [tj('Pengunjung bisa dicatat setelah aplikasi ini punya alamat publik.')]).filter(Boolean));
+  }
+  const putar = async () => {
+    if (!L.hidup) return;
+    if (!document.hidden) try { await isi(); } catch { /* dicoba lagi di putaran berikutnya */ }
+    setTimeout(putar, 2000);
+  };
+  setTimeout(putar, 300);
 }
 
 async function hapusApp(e, nama, L) {

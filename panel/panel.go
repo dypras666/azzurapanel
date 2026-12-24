@@ -64,6 +64,7 @@ type Panel struct {
 	wifi         keadaanWifi
 	asisten      keadaanAsisten
 	waf          keadaanWAF
+	lalin        pencatatLalin
 	pembaruan    keadaanPembaruan
 	terminal     keadaanTerminal
 

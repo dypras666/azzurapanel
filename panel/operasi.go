@@ -190,7 +190,7 @@ func (p *Panel) daftarkan() {
 				return map[string]any{"pesan": fmt.Sprintf("%d image dihapus", n), "jumlah": n, "ukuran": b}, err
 			}},
 	})
-	p.ops = slices.Concat(p.ops, p.opsDatabase(), p.opsMaria(), p.opsTunnel(), p.opsDomain(), p.opsSSL(), p.opsModul(), p.opsPlugin(), p.opsFirewall(), p.opsWAF(), p.opsKeamanan(), p.opsPembaruan(), []*Operasi{
+	p.ops = slices.Concat(p.ops, p.opsDatabase(), p.opsMaria(), p.opsTunnel(), p.opsDomain(), p.opsSSL(), p.opsModul(), p.opsPlugin(), p.opsFirewall(), p.opsWAF(), p.opsLalin(), p.opsKeamanan(), p.opsPembaruan(), []*Operasi{
 		{ID: "layanan_daftar", Judul: "Daftar layanan", Metode: "GET", Jalur: "/layanan", Izin: IzinBaca,
 			Ket: "Layanan penting di STB dan layanan yang sedang gagal.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {

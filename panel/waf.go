@@ -675,7 +675,7 @@ func (p *Panel) pintuWAF() http.Handler {
 				return
 			}
 		}
-		teruskanWAF(w, r, a)
+		teruskanWAF(p.hitungLalin(w, r, a), r, a)
 	})
 }
 

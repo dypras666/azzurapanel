@@ -29,7 +29,8 @@ type AlamatPublik struct {
 	Port   int       `json:"port,omitempty"`
 	Domain string    `json:"domain,omitempty"`
 	ZonaID string    `json:"zona_id,omitempty"`
-	DNS    string    `json:"dns,omitempty"` // ID rekaman DNS-nya
+	DNS    string    `json:"dns,omitempty"`   // ID rekaman DNS-nya
+	Catat  bool      `json:"catat,omitempty"` // lalu lintasnya dicatat, jadi lewat pintu panel walau WAF mati
 	Dibuat time.Time `json:"dibuat"`
 }
 
@@ -639,9 +640,10 @@ func (p *Panel) pindahkanPort(ctx context.Context, nama string, port int) error 
 	return p.terapkanTunnel(ctx)
 }
 
-// layananAlamat memberi tujuan cloudflared untuk satu alamat: lewat WAF kalau bagian itu menyala, kalau tidak langsung ke programnya.
+// layananAlamat memberi tujuan cloudflared untuk satu alamat: lewat pintu WAF kalau bagian itu menyala atau lalu lintasnya
+// dicatat, kalau tidak langsung ke programnya.
 func (p *Panel) layananAlamat(a AlamatPublik) string {
-	if p.lewatWAF(a) {
+	if p.lewatPintu(a) {
 		return "http://127.0.0.1:" + strconv.Itoa(PortWAF)
 	}
 	return a.layanan()

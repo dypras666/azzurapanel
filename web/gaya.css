@@ -456,6 +456,8 @@ dialog.bening::backdrop { background: rgb(8 20 36 / .12); }
 .grafik th, .grafik td { text-align: right; padding: .3125rem .5rem; border-bottom: 1px solid var(--kisi); font-weight: 400; }
 .grafik th { color: var(--redup); font-weight: 550; position: sticky; top: 0; background: var(--bidang); }
 .grafik th:first-child, .grafik td:first-child { text-align: left; }
+#g-lalin { display: grid; gap: .75rem; }
+#g-lalin .antara { margin: 0; }
 
 /* ---- daftar ---- */
 .daftar > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .125rem .875rem; padding: .75rem 1rem; }

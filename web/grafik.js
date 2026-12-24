@@ -22,6 +22,7 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis }) {
   let data = { waktu: [], nilai: seri.map(() => []) }, lebar = 0, maks = 1, pilih = -1;
   const PAD = { kiri: 44, kanan: 12 + 6.8 * Math.max(...seri.map((s) => s.nama.length)), atas: 10, bawah: 22 };
 
+  const nilai = (v) => (v == null ? '-' : tulis(v));
   const x = (i) => PAD.kiri + (lebar - PAD.kiri - PAD.kanan) * (data.waktu.length < 2 ? 1 : (data.waktu[i] - data.waktu[0]) / (data.waktu.at(-1) - data.waktu[0] || 1));
   const y = (v) => PAD.atas + (T - PAD.atas - PAD.bawah) * (1 - Math.min(v, maks) / maks);
 
@@ -42,9 +43,17 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis }) {
       const ujung = [];
       data.nilai.forEach((l, s) => {
         const k = s ? '.s2' : '';
-        const d = l.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-        isi.push(h('path.luas' + k, { d: `${d}L${x(n - 1).toFixed(1)} ${dasarY}L${x(0).toFixed(1)} ${dasarY}Z` }), h('path.garis' + k, { d }));
-        ujung.push({ s, k, py: y(l[n - 1]) });
+        // Nilai null berarti tidak ada data: garisnya terputus di situ. Titik yang sendirian tetap tampak karena ujung garisnya bulat.
+        let garis = '', luas = '';
+        for (let i = 0; i < n; i++) {
+          if (l[i] == null) continue;
+          const awal = i, titik = [];
+          for (; i < n && l[i] != null; i++) titik.push(`${x(i).toFixed(1)} ${y(l[i]).toFixed(1)}`);
+          garis += `M${titik.join('L')}` + (titik.length === 1 ? 'h.01' : '');
+          luas += `M${titik.join('L')}L${x(i - 1).toFixed(1)} ${dasarY}L${x(awal).toFixed(1)} ${dasarY}Z`;
+        }
+        isi.push(h('path.luas' + k, { d: luas }), h('path.garis' + k, { d: garis }));
+        ujung.push({ s, k, py: y(l[n - 1] ?? 0), kosong: l[n - 1] == null });
       });
       // Nama di ujung garis digeser kalau kedua garis berdekatan, supaya tidak bertumpuk.
       const [a, b] = [...ujung].sort((p, q) => p.py - q.py);
@@ -54,10 +63,10 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis }) {
         const kurang = 14 - (b.py - a.py);
         if (kurang > 0) { a.ny -= kurang / 2; b.ny += kurang / 2; }
       }
-      for (const u of ujung) isi.push(h('circle.ujung' + u.k, { cx: x(n - 1), cy: u.py, r: 5 }), h('text.nama', { x: lebar - PAD.kanan + 9, y: Math.min(T - PAD.bawah, Math.max(12, u.ny + 4)) }, seri[u.s].nama));
+      for (const u of ujung) isi.push(!u.kosong && h('circle.ujung' + u.k, { cx: x(n - 1), cy: u.py, r: 5 }), h('text.nama', { x: lebar - PAD.kanan + 9, y: Math.min(T - PAD.bawah, Math.max(12, u.ny + 4)) }, seri[u.s].nama));
     } else isi.push(h('text', { x: lebar / 2, y: T / 2, 'text-anchor': 'middle' }, tj('Mengumpulkan data, tunggu sebentar')));
-    kanvas.replaceChildren(...isi);
-    legenda.replaceChildren(...seri.map((s, i) => h('li', null, h('i.kunci-seri' + (i ? '.s2' : '')), s.nama, h('b', null, n ? tulis(data.nilai[i][n - 1]) : '-'))));
+    kanvas.replaceChildren(...isi.filter(Boolean));
+    legenda.replaceChildren(...seri.map((s, i) => h('li', null, h('i.kunci-seri' + (i ? '.s2' : '')), s.nama, h('b', null, n ? nilai(data.nilai[i][n - 1]) : '-'))));
     if (pilih >= 0) tunjuk(Math.min(pilih, n - 1));
   }
 
@@ -67,8 +76,8 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis }) {
     petunjuk.hidden = i < 0 || data.waktu.length < 2;
     if (petunjuk.hidden) return;
     const px = x(i);
-    kanvas.append(h('line.tunjuk', { x1: px, x2: px, y1: PAD.atas, y2: T - PAD.bawah }), ...data.nilai.map((l, s) => h('circle.ujung.tunjuk' + (s ? '.s2' : ''), { cx: px, cy: y(l[i]), r: 5 })));
-    petunjuk.replaceChildren(h('div.redup', null, jam(data.waktu[i] * 1000)), h('dl', null, seri.map((s, k) => [h('i.kunci-seri' + (k ? '.s2' : '')), h('dt', null, s.nama), h('dd', null, tulis(data.nilai[k][i]))])));
+    kanvas.append(h('line.tunjuk', { x1: px, x2: px, y1: PAD.atas, y2: T - PAD.bawah }), ...data.nilai.flatMap((l, s) => (l[i] == null ? [] : h('circle.ujung.tunjuk' + (s ? '.s2' : ''), { cx: px, cy: y(l[i]), r: 5 }))));
+    petunjuk.replaceChildren(h('div.redup', null, jam(data.waktu[i] * 1000)), h('dl', null, seri.map((s, k) => [h('i.kunci-seri' + (k ? '.s2' : '')), h('dt', null, s.nama), h('dd', null, nilai(data.nilai[k][i]))])));
     const kotak = kanvas.getBoundingClientRect(), induk = el.getBoundingClientRect(), pw = petunjuk.offsetWidth;
     const kiri = kotak.left - induk.left + px;
     petunjuk.style.left = `${Math.max(8, Math.min(induk.width - pw - 8, kiri + (kiri + pw + 20 > induk.width ? -pw - 12 : 12)))}px`;
@@ -94,7 +103,7 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis }) {
 
   function isiTabel() {
     const n = data.waktu.length, lompat = Math.max(1, Math.ceil(n / 24)), baris = [];
-    for (let i = n - 1; i >= 0; i -= lompat) baris.push(h('tr', null, h('td', null, jam(data.waktu[i] * 1000)), data.nilai.map((l) => h('td', null, tulis(l[i])))));
+    for (let i = n - 1; i >= 0; i -= lompat) baris.push(h('tr', null, h('td', null, jam(data.waktu[i] * 1000)), data.nilai.map((l) => h('td', null, nilai(l[i])))));
     badanTabel.replaceChildren(h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, tj('Jam')), seri.map((s) => h('th', { scope: 'col' }, s.nama)))), h('tbody', null, baris)));
   }
 
