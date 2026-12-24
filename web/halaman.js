@@ -4,7 +4,7 @@ import { angka, h, ikon, lalu, lama, persen, pukul, tanggal, tombol, ukuran, wak
 import { halamanAplikasi, statusApp, urutApp } from './aplikasi.js';
 import { barisGanda, coba, en, gambarSTB, hidup, imagePendek, kepala, kosong, kotakLog, menuBawah, pemilihBahasa, pilahan, status, tautanPort, terpasang } from './bagian.js';
 import { cadanganTerakhir, halamanDatabase, kunciDB, tautanDB } from './database.js';
-import { alamatPanel as dasar, barisInternet, halamanDomain } from './domain.js';
+import { alamatPanel as dasar, barisInternet, halamanDomain, kartuOnline } from './domain.js';
 import { grafik, tulisLaju, tulisPersen } from './grafik.js';
 import { ambil, formulir, info, kabar, kenali, kerjakan, kolom, kolomSandi, kotakGalat, lembar, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
 import { aturWidget, bukaLatar, menyeret, pakaiTema, papan, temaKini, widgetJam, widgetTanggal } from './meja.js';
@@ -397,10 +397,12 @@ const pengaturan = {
         h('p.redup', null, tj('Gambar latar dan susunan widget di Ringkasan disimpan di browser ini, jadi tiap perangkat bisa berbeda.')),
         h('div.deret', null, tombol(tj('Ganti latar'), bukaLatar, { ikon: 'latar' }), tombol(tj('Atur widget'), () => { aturWidget(true); location.hash = '#/ringkasan'; }, { ikon: 'widget' })))),
       bahasaDanWaktu(),
+      hidup('domain') && h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Panel online'))), kartuOnline()),
       h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Sandi panel'))), h('div.kotak.isi-kotak', null, formulir([kolom({ name: 'nama', nilai: 'admin', autocomplete: 'username', hidden: true, type: 'text' }), ruang(tj('Sandi sekarang'), lama2), ruang(tj('Sandi baru'), baru, tj('Minimal 8 huruf atau angka, dan minimal 12 kalau panel dibuka ke internet. Perangkat lain yang sedang masuk akan dikeluarkan.'))], async () => {
         const r = await minta('POST', 'sandi', { lama: lama2.value, baru: baru.value });
         lama2.value = baru.value = '';
         info.sandi_kuat = r.sandi_kuat;
+        segarkan(); // bagian Panel online ikut tahu sandinya sudah cukup panjang
         kabar('selesai', r.pesan);
       }, tj('Ganti sandi')))),
       h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Alamat tambahan'))), h('div.kotak.isi-kotak', null, formulir(ruang(tj('Nama domain'), host, tj('Isi kalau panel dibuka lewat nama yang diatur sendiri, misalnya Tailscale. Yang dibuat di halaman Domain tidak perlu ditulis di sini. Pisahkan dengan koma.')), () => kirim({ host_tambahan: host.value.toLowerCase().split(/[\s,]+/).filter(Boolean) }), tj('Simpan alamat')))),

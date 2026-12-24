@@ -98,7 +98,7 @@ export async function siapkanBuka(awal = {}) {
     : z.gagal ? [z.gagal] : !aktif.length && [tj('Belum ada domain yang aktif di Cloudflare, jadi yang bisa dipakai baru alamat sementara. '), ke('#/dns', tj('Buka daftar domain'))];
   return {
     d, aktif,
-    isi: [aktif.length > 0 ? caranya : h('p.redup', null, tj('Alamatnya nama acak dari Cloudflare, untuk mencoba. Tertutup sendiri paling lama 24 jam. '), tanpa), ruang(tj('Yang dibuka'), tujuan), rPort, aktif.length > 0 && host.el, timpa.el, pesan],
+    isi: [aktif.length > 0 ? caranya : h('p.redup', null, tj('Alamatnya nama acak dari Cloudflare, untuk mencoba. Tertutup sendiri paling lama 24 jam. '), tanpa), !awal.kunci && ruang(tj('Yang dibuka'), tujuan), rPort, aktif.length > 0 && host.el, timpa.el, pesan],
     kirim: () => {
       const u = urai();
       if (u.tujuan === 'port' && !u.port) throw new Error(tj('Isi port-nya dulu.'));
@@ -108,7 +108,7 @@ export async function siapkanBuka(awal = {}) {
 }
 
 export function bukaInternet(awal, tutup) {
-  const L = lembar(tj('Buka ke internet'), { tutup, keras: true });
+  const L = lembar(awal.kunci ? tj('Buat panel online') : tj('Buka ke internet'), { tutup, keras: true });
   L.isi(memuat());
   siapkanBuka(awal).then((b) => L.hidup && L.isi(formulir(b.isi, async () => { pantau(await b.kirim()); L.tutup(); }, tj('Buka'), { kaki: L.kaki }))).catch((e) => L.isi(kotakGalat(e.message)));
   return L;
@@ -126,6 +126,41 @@ async function lepas(e, a) {
   if (await tanya({ judul: tj`Lepas ${a.host}?`, isi: tj`Alamatnya langsung tertutup dan rekaman DNS-nya dihapus. ${a.tujuan === 'panel' ? tj('Panel tetap bisa dibuka dari jaringan rumah.') : tj('Yang berjalan di STB tidak berubah.')}` + (info.dari_internet && location.hostname === a.host ? tj(' Kamu sedang memakai alamat ini, jadi panel tidak bisa dibuka lagi dari luar rumah.') : ''), ya: tj('Lepas alamat'), jenis: 'bahaya' })) {
     await kirimLalu({ currentTarget: t }, () => minta('DELETE', 'alamat/' + en(a.host)));
   }
+}
+
+// kartuOnline adalah bagian Panel online di Pengaturan: membuka panel ini ke internet tanpa mampir ke halaman Domain.
+// Isinya digambar sendiri tiap ada perubahan, karena halaman Pengaturan tidak digambar ulang.
+export function kartuOnline() {
+  const el = h('div', null, h('div.kotak.isi-kotak', null, memuat()));
+  const buka = () => bukaInternet({ tujuan: 'panel', kunci: true });
+  const baris = (host, ket, aksi) => h('li', null, h('div.utama-baris', null, host ? h('a.nama.luar', { href: 'https://' + host, target: '_blank', rel: 'noopener' }, host, ikon('luar')) : h('span.nama', null, tj('Menunggu alamat')), h('div.ket', null, ket)), h('div.kanan', null, aksi));
+  const tutupCepat = async (e, host) => {
+    const t = e.currentTarget;
+    if (info.dari_internet && location.hostname === host && !(await tanya({ judul: tj('Tutup alamat ini?'), isi: tj('Kamu sedang memakai alamat ini, jadi panel tidak bisa dibuka lagi dari luar rumah.'), ya: tj('Tutup alamat'), jenis: 'bahaya' }))) return;
+    await kirimLalu({ currentTarget: t }, () => minta('DELETE', 'tunnel/cepat'));
+  };
+  const gambar = async () => {
+    let d;
+    try { d = await ambil('alamat', 2000); } catch (e) { return void el.replaceChildren(h('div.kotak.isi-kotak', null, kotakGalat(e.message, gambar))); }
+    const tetap = d.alamat.filter((a) => a.tujuan === 'panel'), cepat = d.cepat?.alamat.tujuan === 'panel' ? d.cepat : null;
+    if (!tetap.length && !cepat) {
+      return void el.replaceChildren(h('div.kotak.isi-kotak.isian', null,
+        h('p.redup', null, tj('Sekarang panel hanya bisa dibuka dari jaringan rumah. Lewat Cloudflare Tunnel, panel mendapat alamat HTTPS yang bisa dibuka dari mana saja, tanpa IP publik dan tanpa membuka port di router.')),
+        info.sandi_kuat ? h('div', null, tombol(tj('Buat panel online'), buka, { ikon: 'domain', jenis: 'utama' }))
+          : h('div.galat', null, ikon('awas'), h('span', null, tj('Ganti dulu sandi panel di bawah dengan yang minimal 12 huruf, karena halaman masuknya nanti bisa dibuka siapa saja.')))));
+    }
+    el.replaceChildren(
+      h('ul.daftar.kotak', null,
+        tetap.map((a) => baris(a.host, [statusTunnel(d.tunnel), h('span', null, tj('alamat tetap'))], tombol(tj('Lepas'), (e) => lepas(e, a), { jenis: 'ringkas', 'aria-label': tj('Lepas ') + a.host }))),
+        cepat && baris(cepat.keadaan.host, [statusTunnel(cepat.keadaan), h('span', null, tj('alamat sementara, tertutup sendiri paling lama 24 jam'))], tombol(tj('Tutup'), (e) => tutupCepat(e, cepat.keadaan.host), { jenis: 'ringkas', 'aria-label': tj('Tutup alamat sementara') }))),
+      h('p.kecil.redup', { gaya: { 'margin-top': '.75rem' } }, tj('Halaman masuk panel bisa dibuka siapa saja yang tahu alamatnya, jadi jaga sandinya. '),
+        !tetap.length && [h('a', { href: '#', onclick: (e) => { e.preventDefault(); buka(); } }, tj('Pakai domain sendiri')), tj(' supaya alamatnya tetap. ')],
+        tj('Alamat lain diatur di halaman '), h('a', { href: '#/domain' }, tj('Domain')), '.'));
+  };
+  const dengar = () => (el.isConnected ? gambar() : removeEventListener('segarkan', dengar));
+  addEventListener('segarkan', dengar);
+  gambar();
+  return el;
 }
 
 const kataTunnel = { jalan: tj('Tersambung'), menyambung: tj('Sedang menyambung'), berhenti: tj('Berhenti'), gagal: tj('Gagal tersambung') };
