@@ -42,12 +42,23 @@ function buatRuang(unduh, buka) {
   const R = ruang = { tab: [], aktif: null, folder: '', isiFolder: null, unduh, buka, el: {} };
   R.L = lembar('Penyunting', {
     keras: true,
-    tutup: () => { if (ruang === R) ruang = null; },
+    tutup: () => { if (ruang === R) ruang = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); },
     jaga: () => { const n = R.tab.filter((t) => t.kotor).length; return n > 0 && `${n} berkas belum disimpan.`; },
   });
   R.L.badan.parentElement.classList.add('lebar', 'kode');
   Object.assign(R.el, { samping: h('nav.kode-samping', { 'aria-label': 'Penjelajah folder' }), tab: h('div.kode-tab', { role: 'tablist', 'aria-label': 'Berkas terbuka' }), wadah: h('div.kode-wadah'), kaki: h('div.kode-kaki') });
-  R.L.isi(h('div.kode', null, R.el.samping, h('div.kode-utama', null, R.el.tab, R.el.wadah, R.el.kaki)));
+  // Layar penuh: lembarnya melebar selebar jendela, dan browser diminta masuk mode layar penuh kalau diizinkan.
+  const kotak = R.L.badan.parentElement;
+  const tPenuh = tombol('Layar penuh', async () => {
+    const penuh = kotak.classList.toggle('penuh');
+    tPenuh.lastChild.textContent = penuh ? 'Kecilkan' : 'Layar penuh';
+    try {
+      if (penuh) await document.documentElement.requestFullscreen?.();
+      else if (document.fullscreenElement) await document.exitFullscreen();
+    } catch { /* browser menolak: lembar tetap melebar selebar jendela */ }
+    R.aktif?.ed.fokus();
+  }, { jenis: 'polos ringkas', title: 'Penyunting memenuhi layar' });
+  R.L.isi(h('div.kode', null, R.el.samping, h('div.kode-utama', null, h('div.kode-atas', null, R.el.tab, tPenuh), R.el.wadah, R.el.kaki)));
   R.L.badan.parentElement.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); simpan(); }
   });

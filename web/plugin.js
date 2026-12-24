@@ -198,7 +198,7 @@ function lembarPlugin(id, tutup) {
 
   // Bagian panel yang dibutuhkan ditawarkan di sini, supaya tidak perlu pindah halaman.
   const kurang = async (x) => {
-    if (x.butuh_panel) return catatan(`Butuh AzzuraPanel ${x.butuh_panel} atau lebih baru. Yang terpasang ${info.versi}.`, h('a.tombol.ringkas', { href: '#/pengaturan' }, 'Buka Pengaturan'), 'awas');
+    if (x.butuh_panel) return catatan(`Butuh AzzuraPanel ${x.butuh_panel} atau lebih baru. Yang terpasang ${info.versi}.`, tombolPanel(), 'awas');
     if (!x.butuh.length) return null;
     const l = (await ambil('modul', 5000)).modul.filter((m) => x.butuh.includes(m.id)), nama = l.map((m) => m.nama).join(' dan '), biaya = l.map(biayaBagian).filter(Boolean).join('; ');
     return catatan(`${nama} harus dinyalakan dulu` + (biaya ? ` (${biaya}).` : '.'), tombol('Nyalakan', (e) => kerjakan(e.currentTarget, async () => { await nyalakanBagian(x.butuh); if (L.hidup) await gambar(); }), { jenis: 'ringkas utama', 'aria-label': 'Nyalakan ' + nama }), 'awas');
@@ -241,6 +241,7 @@ function lembarPlugin(id, tutup) {
       h('p.redup', null, x.ket),
       x.aktif && halangan && h('div', { gaya: { 'margin-top': '1rem' } }, halangan),
       x.versi_usang && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(`${x.versi_program ? 'Versi ' + x.versi_program : 'Versi yang terpasang'} sudah tidak ada di katalog, jadi tidak diperbarui lagi. Untuk pindah versi: cadangkan datanya, hapus plugin ini beserta datanya, lalu pasang lagi.`, null, 'awas')),
+      x.menyusul && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(`Versi ${x.menyusul.versi} plugin ini ikut di AzzuraPanel ${x.menyusul.panel}. Yang terpasang panel ${info.versi}.`, tombolPanel())),
       x.ada_pembaruan && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(imageBaru && imageBaru !== x.image ? `Pembaruan sudah tersedia: ${imagePendek(imageBaru)}.` : `Versi ${x.versi} sudah tersedia.`, tombol('Perbarui', (e) => kerja(e.currentTarget, () => minta('POST', 'plugin/' + id, { setelan: {} }), x), { jenis: 'ringkas utama', ikon: 'unduh' }))),
       h('div', { gaya: { 'margin-top': '.875rem' } }, barisSaklar('Aktif', x.jenis === 'alat' ? 'Selama dimatikan, plugin ini tidak pernah dijalankan. Setelannya tetap ada.' : x.jenis === 'halaman' ? 'Selama dimatikan, halamannya hilang dari menu dan operasinya hilang dari API dan MCP.' : x.jenis === 'layar' ? 'Selama dimatikan, layar HDMI kembali menampilkan tulisan login dan browsernya tidak memakai RAM.' : 'Selama dimatikan, container-nya tidak ada dan tidak memakai RAM. Datanya tetap ada.', x.aktif, (e) => kerja(e.currentTarget, () => minta('PUT', `plugin/${id}/aktif`, { aktif: !x.aktif }), x))),
       h('div.deret', { gaya: { 'margin-top': '.875rem' } }, x.buka && x.aktif && x.port > 0 && h('a.tombol.utama', { href: `http://${alamatDB()}:${x.port}`, target: '_blank', rel: 'noopener' }, ikon('luar'), 'Buka'),
@@ -437,6 +438,15 @@ export function kartuVersi() {
   gambar();
   return el;
 }
+
+// tombolPanel memperbarui panel langsung dari halaman Plugin, untuk plugin yang versi barunya ikut di dalam panel.
+const tombolPanel = () => tombol('Perbarui panel', (e) => kerjakan(e.currentTarget, async () => {
+  const v = await minta('GET', 'panel/versi?cek=true');
+  if (!v.ada) return void kabar('selesai', `AzzuraPanel ${v.versi} sudah yang terbaru`, v.galat || 'Belum ada rilis yang lebih baru.');
+  if (!await tanya({ judul: `Perbarui panel ke versi ${v.terbaru}?`, isi: akibatPasang, tambahan: logRilis(v, 'Yang baru'), ya: 'Perbarui' })) return;
+  const L = lembar(`Memperbarui ke versi ${v.terbaru}`, { keras: true });
+  await pasangVersi(v, L.badan).finally(() => info.demo && L.tutup());
+}), { jenis: 'ringkas utama', ikon: 'unduh' });
 
 // Yang sudah ditunjukkan diingat per browser. Kalau penyimpanannya tidak ada, cukup sampai halaman ditutup.
 const sementara = new Map();

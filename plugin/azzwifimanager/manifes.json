@@ -2,6 +2,7 @@
 	"id": "azzwifimanager",
 	"nama": "AzzWifi Manager",
 	"versi": "1.0.0",
+	"panel": "1.0.4",
 	"ket": "Mengatur WiFi STB: mode hotspot supaya HP, tablet kasir, atau laptop bisa membuka aplikasi di STB tanpa router, atau menyambung ke WiFi yang sudah ada. Hotspot punya halaman sambutan sendiri berisi tombol aplikasi, keterangan, kabar, logo, dan gambar latar. Selama WiFi mati tidak ada proses yang berjalan.",
 	"kelompok": "alat",
 	"jenis": "halaman",

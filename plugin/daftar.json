@@ -503,10 +503,11 @@
 		{
 			"id": "azzrfilemanager",
 			"nama": "AzzrFileManager",
-			"versi": "1.2.0",
+			"versi": "1.2.1",
 			"ket": "Pengelola berkas di panel: menjelajah kode aplikasi, data plugin, dan seluruh isi STB, menyunting berkas teks di penyunting bertab dengan cari dan ganti, mengunggah, mengunduh, mengganti nama, menyalin, memindah, menghapus, serta mengompres dan mengekstrak ZIP. Tanpa proses tambahan dan tidak memakai RAM selama tidak dibuka.",
 			"kelompok": "alat",
 			"jenis": "halaman",
+			"panel": "1.0.7",
 			"ukuran_mb": 0,
 			"ram_mb": 0,
 			"halaman": "fm",
@@ -521,7 +522,7 @@
 				},
 				{
 					"judul": "Penyunting",
-					"isi": "Beberapa berkas terbuka sebagai tab, dengan penjelajah folder di samping, nomor baris, pewarnaan, cari dan ganti (Ctrl+F), dan simpan dengan Ctrl+S. Paling banyak 12 tab."
+					"isi": "Beberapa berkas terbuka sebagai tab, dengan penjelajah folder di samping, nomor baris, pewarnaan, cari dan ganti (Ctrl+F), dan simpan dengan Ctrl+S, dan tombol layar penuh. Paling banyak 12 tab."
 				},
 				{
 					"judul": "Batas",
@@ -540,6 +541,7 @@
 			"ket": "Mengatur WiFi STB: mode hotspot supaya HP, tablet kasir, atau laptop bisa membuka aplikasi di STB tanpa router, atau menyambung ke WiFi yang sudah ada. Hotspot punya halaman sambutan sendiri berisi tombol aplikasi, keterangan, kabar, logo, dan gambar latar. Selama WiFi mati tidak ada proses yang berjalan.",
 			"kelompok": "alat",
 			"jenis": "halaman",
+			"panel": "1.0.4",
 			"ukuran_mb": 3,
 			"ram_mb": 4,
 			"halaman": "wifi",

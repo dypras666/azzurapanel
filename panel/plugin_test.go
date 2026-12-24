@@ -728,3 +728,31 @@ func TestPluginHalaman(t *testing.T) {
 		t.Errorf("%+v", x)
 	}
 }
+
+// Versi plugin halaman yang lebih baru ikut di panel yang lebih baru: katalog tetap menampilkan versi bawaan, dan
+// memberi tahu versi mana yang menyusul bersama panel mana.
+func TestPluginMenyusul(t *testing.T) {
+	u := buatUji(t)
+	var bawaan Manifes
+	for _, m := range u.p.katalogBawaan() {
+		if m.ID == "azzrfilemanager" {
+			bawaan = m
+		}
+	}
+	if bawaan.ID == "" {
+		t.Fatal("azzrfilemanager tidak ada di katalog bawaan")
+	}
+	baru := bawaan
+	baru.Versi, baru.Panel = "99.0.0", "99.0.0"
+	katalogUji(t, nil, baru)
+	_, isi := u.web("GET", "/api/v1/plugin?segarkan=true", nil)
+	if !strings.Contains(isi, `"menyusul":{"panel":"99.0.0","versi":"99.0.0"}`) || !strings.Contains(isi, `"versi":"`+bawaan.Versi+`"`) || strings.Contains(isi, `"butuh_panel"`) {
+		t.Errorf("katalog dengan versi yang menyusul: %s", isi)
+	}
+	// Versi yang sama dengan bawaan bukan hal baru.
+	baru.Versi = bawaan.Versi
+	katalogUji(t, nil, baru)
+	if _, isi := u.web("GET", "/api/v1/plugin?segarkan=true", nil); strings.Contains(isi, `"menyusul"`) {
+		t.Errorf("menyusul muncul padahal versinya sama: %s", isi)
+	}
+}

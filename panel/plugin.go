@@ -176,6 +176,7 @@ type keadaanPlugin struct {
 
 	kunciKatalog sync.Mutex
 	katalog      []Manifes
+	menyusul     map[string][2]string // id plugin -> versi plugin dan versi panel yang membawanya
 	sumber       string
 	sampai       time.Time
 	galat        string
@@ -433,7 +434,7 @@ func (p *Panel) katalog(ctx context.Context, segar bool) (l []Manifes, sumber, p
 	if k.katalog != nil && !segar && time.Now().Before(k.sampai) {
 		return k.katalog, k.sumber, k.galat
 	}
-	k.katalog, k.sumber, k.sampai, k.galat = p.katalogBawaan(), "bawaan", time.Now().Add(umurKatalog), ""
+	k.katalog, k.sumber, k.sampai, k.galat, k.menyusul = p.katalogBawaan(), "bawaan", time.Now().Add(umurKatalog), "", nil
 	if alamatPlugin == "" {
 		return k.katalog, k.sumber, ""
 	}
@@ -454,18 +455,21 @@ func (p *Panel) katalog(ctx context.Context, segar bool) (l []Manifes, sumber, p
 		k.galat, k.sampai = "Katalog terbaru belum terambil, yang tampil plugin bawaan panel: "+err.Error(), time.Now().Add(10*time.Minute)
 		return k.katalog, k.sumber, k.galat
 	}
-	gabung := slices.Clone(k.katalog)
+	gabung, menyusul := slices.Clone(k.katalog), map[string][2]string{}
 	for _, m := range jauh {
 		i := slices.IndexFunc(gabung, func(x Manifes) bool { return x.ID == m.ID })
 		switch {
 		case i >= 0 && m.butuhPanel(): // versi bawaan masih bisa dipakai panel ini
+			if bandingVersi(m.Versi, gabung[i].Versi) > 0 {
+				menyusul[m.ID] = [2]string{m.Versi, m.Panel}
+			}
 		case i >= 0:
 			gabung[i] = m
 		default:
 			gabung = append(gabung, m)
 		}
 	}
-	k.katalog, k.sumber = gabung, "github"
+	k.katalog, k.sumber, k.menyusul = gabung, "github", menyusul
 	return k.katalog, k.sumber, ""
 }
 
@@ -1287,6 +1291,12 @@ func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]C
 	if out["butuh"] = butuh; m.butuhPanel() {
 		out["butuh_panel"] = m.Panel
 	}
+	// Versi plugin yang lebih baru sudah ada di katalog, tetapi baru bisa dipakai setelah panelnya diperbarui.
+	p.plugin.kunciKatalog.Lock()
+	if v, ada := p.plugin.menyusul[m.ID]; ada {
+		out["menyusul"] = map[string]string{"versi": v[0], "panel": v[1]}
+	}
+	p.plugin.kunciKatalog.Unlock()
 	if m.Container != nil {
 		out["image"], out["buka"] = m.Container.Image, m.Container.Buka
 	}

@@ -586,7 +586,10 @@ textarea.editor { flex: 1 1 auto; min-height: 46dvh; font-family: var(--mono); f
 .kode-butir.terbuka { font-weight: 600; }
 .kode-butir.kini { background: color-mix(in srgb, var(--aksen) 14%, transparent); }
 .kode-utama { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.kode-tab { display: flex; overflow-x: auto; border-bottom: 1px solid var(--garis); background: var(--bidang); flex: none; }
+.kode-atas { display: flex; align-items: center; border-bottom: 1px solid var(--garis); background: var(--bidang); flex: none; }
+.kode-atas > .tombol { flex: none; margin: 0 .375rem; }
+.kode-tab { display: flex; overflow-x: auto; flex: 1; min-width: 0; }
+.lembar.kode.penuh { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
 .kode-tab-butir { display: flex; align-items: center; flex: none; border-right: 1px solid var(--garis); border-top: 2px solid transparent; }
 .kode-tab-butir.kini { background: var(--cekung); border-top-color: var(--aksen); }
 .kode-tab-nama, .kode-tab-tutup { border: 0; background: none; color: var(--redup); font: inherit; font-size: .875rem; cursor: pointer; min-height: 36px; }
