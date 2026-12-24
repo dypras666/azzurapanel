@@ -36,6 +36,26 @@ func (u *uji) selesai(metode, jalur string, isi any) *Tugas {
 	return u.tungguTugas(b)
 }
 
+// TestContohAplikasi memastikan setiap contoh yang ditanam memang bisa dipilih lewat API, bukan hanya terdaftar.
+func TestContohAplikasi(t *testing.T) {
+	t.Parallel()
+	u := buatUji(t)
+	for contoh := range contohAplikasi {
+		nama := "coba-" + contoh
+		if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": nama, "sumber": contoh}); x.Keadaan != "selesai" {
+			t.Errorf("%s: %+v", contoh, x)
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(u.p.folderApp, nama, "package.json"))
+		if err != nil || !strings.Contains(string(b), nama) || strings.Contains(string(b), "NAMA_APLIKASI") {
+			t.Errorf("%s: package.json belum memakai nama aplikasi: %v %s", contoh, err, b)
+		}
+		if _, err := os.Stat(filepath.Join(u.p.folderApp, nama, "index.ts")); err != nil {
+			t.Errorf("%s: %v", contoh, err)
+		}
+	}
+}
+
 func TestAlurAplikasi(t *testing.T) {
 	t.Parallel()
 	u := buatUji(t)
