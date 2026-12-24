@@ -2,11 +2,22 @@
 // Halamannya milik plugin azzwifimanager, jadi hanya muncul selama plugin itu aktif.
 import { tj } from './bahasa.js';
 import { h, ikon, tombol } from './dom.js';
-import { barisGanda, coba, kepala, kirimBerkas, status } from './bagian.js';
+import { barisGanda, coba, kepala, kirimBerkas, pegangan, status, urutSeret } from './bagian.js';
 import { ambil, formulir, kabar, kerjakan, kolom, kolomSandi, lembar, minta, pantau, pilih, radio, ruang, segarkan, tanya } from './inti.js';
 
 const namaMode = { mati: tj('Mati'), hotspot: tj('Hotspot'), sambung: tj('Tersambung ke WiFi lain') };
-const namaTemplat = { terang: tj('Terang'), gelap: tj('Gelap'), laut: tj('Laut'), senja: tj('Senja'), hutan: tj('Hutan') };
+const namaTemplat = { terang: tj('Terang'), gelap: tj('Gelap'), laut: tj('Laut'), senja: tj('Senja'), hutan: tj('Hutan'), kopi: tj('Kopi'), anggur: tj('Anggur'), lavender: tj('Lavender'),
+  permen: tj('Permen'), lemon: tj('Lemon'), batu: tj('Batu'), kertas: tj('Kertas'), malam: tj('Malam'), bara: tj('Bara'), zamrud: tj('Zamrud'), neon: tj('Neon') };
+const namaTata = { tumpuk: tj('Tumpuk'), kisi: tj('Kisi'), daftar: tj('Daftar'), spanduk: tj('Spanduk'), pil: tj('Pil'), kaca: tj('Kaca') };
+const namaBlok = { kepala: tj('Logo, judul, dan keterangan'), tombol: tj('Tombol aplikasi'), kabar: tj('Kabar') };
+// Templat siap pakai: nama, warna, tata letak, dan (kalau bukan urutan biasa) susunan bloknya.
+const siapPakai = [
+  [tj('Polos'), 'terang', 'tumpuk'], [tj('Malam'), 'gelap', 'tumpuk'], [tj('Toko'), 'senja', 'kisi'], [tj('Warung kopi'), 'kopi', 'daftar'],
+  [tj('Sekolah'), 'laut', 'spanduk'], [tj('Kantor'), 'batu', 'daftar'], [tj('Acara'), 'anggur', 'spanduk'], [tj('Kafe'), 'kertas', 'pil'],
+  [tj('Taman'), 'hutan', 'kisi'], [tj('Butik'), 'permen', 'pil'], [tj('Studio'), 'lavender', 'kaca'], [tj('Bioskop'), 'malam', 'kaca'],
+  [tj('Bengkel'), 'bara', 'daftar'], [tj('Gim'), 'neon', 'kisi'], [tj('Apotek'), 'zamrud', 'spanduk'], [tj('Papan kabar'), 'lemon', 'daftar', ['kepala', 'kabar', 'tombol']],
+  [tj('Kasir cepat'), 'terang', 'kisi', ['tombol', 'kepala', 'kabar']], [tj('Pengumuman'), 'gelap', 'spanduk', ['kabar', 'kepala', 'tombol']],
+];
 const centang = (nama, teks, nyala) => h('label.centang', null, h('input', { type: 'checkbox', name: nama, checked: nyala }), teks);
 const tanpaGaris = (s) => s.replace(/\|/g, '/').trim();
 
@@ -69,17 +80,40 @@ function aturSambutan(d, app) {
   const s = d.sambutan, L = lembar(tj('Halaman sambutan'), { keras: true });
   const judul = kolom({ name: 'judul', nilai: s.judul, maxlength: 60 }), ket = h('textarea', { name: 'keterangan', rows: 3, maxlength: 600 });
   ket.value = s.keterangan || '';
-  const templat = pilih({ name: 'templat' }, Object.entries(namaTemplat), s.templat);
-  const tautan = barisGanda(tj('Tombol aplikasi'), tj('Tujuannya nomor port aplikasi di STB, misalnya 3000, atau alamat web lengkap. Kalau dikosongkan semua, yang tampil adalah semua aplikasi di STB yang punya port.'), [tj('Judul tombol'), tj('Kasir')], [tj('Port atau alamat'), '3000'], '→');
+  // Tampilan: warna, tata letak, dan susunan blok bisa dipadukan bebas. Templat siap pakai mengisi ketiganya sekaligus.
+  const P = d.pilihan_sambutan;
+  let warna = s.templat, tata = s.tata, susunan = [...s.susunan];
+  const mini = (w, t, urutan) => {
+    const c = P.warna.find((x) => x.id === w) || P.warna[0];
+    const blok = { kepala: () => h('span.m-kepala', null, h('i.m-logo'), h('i.m-judul')), tombol: () => h('span.m-tombol', null, h('i'), h('i'), h('i')), kabar: () => h('span.m-kabar', null, h('i')) };
+    return h('span.mini.m-' + t, { 'aria-hidden': 'true', gaya: { '--m-dasar': c.dasar, '--m-teks': c.teks, '--m-kartu': c.kartu, '--m-garis': c.garis, '--m-aksen': c.aksen } }, urutan.map((b) => blok[b]?.()));
+  };
+  const galeri = h('div.templat-kisi'), pilihWarna = h('div.warna-kisi'), pilihTata = h('div.templat-kisi'), susun = h('ul.susun');
+  const pratinjau = h('a.tombol.ringkas', { target: '_blank', rel: 'noopener' }, ikon('luar'), tj('Pratinjau'));
+  // Isi wadah diganti tanpa membuat tombol yang sedang dipakai kehilangan fokusnya.
+  const ganti = (wadah, anak) => { const i = [...wadah.children].indexOf(document.activeElement); wadah.replaceChildren(...anak); if (i >= 0) wadah.children[i]?.focus({ preventScroll: true }); };
+  const pilihan = (nyala, pilihIni, ...isi) => h('button.templat-kartu', { type: 'button', 'aria-pressed': String(nyala), onclick: pilihIni }, isi);
+  const segarSusun = () => susun.replaceChildren(...susunan.map((b) => h('li', { kunci: b }, pegangan(), h('span', null, namaBlok[b] || b))));
+  const segar = () => {
+    ganti(galeri, siapPakai.map(([nama, w, t, u = P.blok]) => pilihan(w === warna && t === tata && u.join() === susunan.join(), () => { warna = w; tata = t; susunan = [...u]; segarSusun(); segar(); }, mini(w, t, u), h('span', null, nama))));
+    ganti(pilihWarna, P.warna.map((c) => h('button.warna-titik', { type: 'button', title: namaTemplat[c.id] || c.id, 'aria-label': namaTemplat[c.id] || c.id, 'aria-pressed': String(c.id === warna),
+      gaya: { '--m-dasar': c.dasar, '--m-aksen': c.aksen }, onclick: () => { warna = c.id; segar(); } })));
+    ganti(pilihTata, P.tata.map((t) => pilihan(t === tata, () => { tata = t; segar(); }, mini(warna, t, susunan), h('span', null, namaTata[t] || t))));
+    pratinjau.href = `http://${location.hostname}:${d.port_panel}/sambutan/?templat=${warna}&tata=${tata}&susunan=${susunan.join(',')}`;
+  };
+  urutSeret(susun, () => { susunan = [...susun.children].map((li) => li.dataset.k); segar(); });
+  segarSusun();
+  segar();
+  const kelompok = (judulnya, isinya, bantu) => h('fieldset.ruang', null, h('legend', null, judulnya), isinya, bantu && h('p.bantu', null, bantu));
+  const tautan = barisGanda(tj('Tombol aplikasi'), tj('Tujuannya nomor port aplikasi di STB, misalnya 3000, atau alamat web lengkap. Kalau dikosongkan semua, yang tampil adalah semua aplikasi di STB yang punya port. Seret pegangannya untuk mengurutkan.'), [tj('Judul tombol'), tj('Kasir')], [tj('Port atau alamat'), '3000'], '→', { urut: true });
   tautan.atur(s.tautan.map((t) => [t.judul, t.port ? String(t.port) : t.alamat]));
-  const berita = barisGanda(tj('Kabar'), tj('Tampil di bawah tombol, yang paling atas lebih dulu.'), [tj('Judul'), tj('Jam buka')], [tj('Isi'), tj('Senin sampai Sabtu, 08.00 sampai 16.00')], ':');
+  const berita = barisGanda(tj('Kabar'), tj('Tampil di bawah tombol, yang paling atas lebih dulu.'), [tj('Judul'), tj('Jam buka')], [tj('Isi'), tj('Senin sampai Sabtu, 08.00 sampai 16.00')], ':', { urut: true });
   berita.atur(s.berita.map((b) => [b.judul, b.isi || '']));
   const adaApp = app.filter((a) => a.port > 0);
   const tambahApp = adaApp.length > 0 && h('div.deret', null, adaApp.map((a) => tombol(a.nama, () => tautan.atur([...tautan.nilai(), [a.nama, String(a.port)]]), { ikon: 'tambah', jenis: 'ringkas', title: tj`Tambah tombol untuk ${a.nama}` })));
   const gambar = (jenis, label, bantu) => {
     const pilihan = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp' }), ada = h('span.kecil.redup', null, d.gambar[jenis] ? tj('Sudah ada gambar.') : tj('Belum ada gambar.'));
-    pilihan.addEventListener('change', async () => {
-      const f = pilihan.files[0];
+    const unggah = async (f) => {
       if (!f) return;
       try {
         await kirimBerkas(f, 'wifi/gambar?jenis=' + jenis, () => {});
@@ -87,8 +121,12 @@ function aturSambutan(d, app) {
         d.gambar[jenis] = true;
       } catch (e) { kabar('gagal', tj('Gambar tidak tersimpan'), e.message, 12000); }
       pilihan.value = '';
-    });
-    return h('div.ruang', null, ruang(label, pilihan, bantu), h('div.deret', null, ada, tombol(tj('Hapus gambar'), (e) => kerjakan(e.currentTarget, async () => {
+    };
+    pilihan.addEventListener('change', () => unggah(pilihan.files[0]));
+    // Gambar juga bisa dijatuhkan langsung dari folder ke kotaknya.
+    const jatuh = (e, di) => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); e.currentTarget.classList.toggle('di-atas', di); };
+    return h('div.ruang.jatuh', { ondragover: (e) => jatuh(e, true), ondragleave: (e) => e.currentTarget.classList.remove('di-atas'), ondrop: (e) => { jatuh(e, false); unggah(e.dataTransfer.files[0]); } },
+      ruang(label, pilihan, bantu), h('div.deret', null, ada, tombol(tj('Hapus gambar'), (e) => kerjakan(e.currentTarget, async () => {
       await minta('DELETE', 'wifi/gambar', { jenis });
       ada.textContent = tj('Belum ada gambar.');
       d.gambar[jenis] = false;
@@ -98,15 +136,19 @@ function aturSambutan(d, app) {
     centang('aktif', tj('Tampilkan halaman sambutan ke perangkat di hotspot'), s.aktif),
     ruang(tj('Judul'), judul, tj('Misalnya nama toko, sekolah, atau acaranya.')),
     ruang(tj('Keterangan'), ket, tj('Kalimat di bawah judul. Boleh beberapa baris.')),
-    ruang(tj('Warna'), templat),
+    kelompok(tj('Templat siap pakai'), galeri, tj('Pilih satu sebagai awal, lalu ubah warna, tata letak, atau susunannya di bawah sesukamu.')),
+    kelompok(tj('Warna'), pilihWarna),
+    kelompok(tj('Tata letak'), pilihTata),
+    kelompok(tj('Susunan halaman'), susun, tj('Seret pegangannya untuk menentukan mana yang tampil lebih dulu.')),
+    h('div.deret', null, pratinjau, h('span.kecil.redup', null, tj('Membuka tampilan pilihan ini di tab baru, dengan tulisan yang sudah tersimpan.'))),
     tautan.el, tambahApp,
     berita.el,
-    gambar('logo', tj('Logo'), tj('PNG, JPEG, atau WebP, paling besar 3 MB. Ditampilkan bulat di atas judul.')),
-    gambar('latar', tj('Gambar latar'), tj('Memenuhi layar di belakang isi halaman.')),
+    gambar('logo', tj('Logo'), tj('PNG, JPEG, atau WebP, paling besar 3 MB. Ditampilkan bulat di atas judul. Bisa juga dijatuhkan ke sini.')),
+    gambar('latar', tj('Gambar latar'), tj('Memenuhi layar di belakang isi halaman. Bisa juga dijatuhkan ke sini.')),
   ], async (f) => {
     if (!judul.value.trim()) throw new Error(tj('Isi judulnya dulu.'));
     const baris = (l) => l.filter(([a]) => a).map(([a, b]) => `${tanpaGaris(a)} | ${tanpaGaris(b)}`);
-    const r = await minta('PUT', 'wifi/sambutan', { aktif: f.has('aktif'), templat: templat.value, judul: judul.value.trim(), keterangan: ket.value, tautan: baris(tautan.nilai()), berita: baris(berita.nilai()) });
+    const r = await minta('PUT', 'wifi/sambutan', { aktif: f.has('aktif'), templat: warna, tata, susunan, judul: judul.value.trim(), keterangan: ket.value, tautan: baris(tautan.nilai()), berita: baris(berita.nilai()) });
     L.tutup();
     if (r.id) pantau(r); else { kabar('selesai', r.pesan); segarkan(); }
   }, tj('Simpan'), { kaki: L.kaki }));

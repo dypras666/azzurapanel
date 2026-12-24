@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -205,7 +206,7 @@ func TestWifi(t *testing.T) {
 	}
 
 	// Halaman sambutan.
-	if r, isi := u.web("PUT", "/api/v1/wifi/sambutan", map[string]any{"judul": "Toko <b>Maju</b>", "keterangan": "Buka tiap hari\nJam 8", "templat": "senja",
+	if r, isi := u.web("PUT", "/api/v1/wifi/sambutan", map[string]any{"judul": "Toko <b>Maju</b>", "keterangan": "Buka tiap hari\nJam 8", "templat": "senja", "tata": "kisi", "susunan": []string{"kabar", "kabar"},
 		"tautan": []string{"Kasir | 3000 | Untuk <kasir>", "Situs | https://contoh.example/a?b=1&c=2"}, "berita": []string{"Libur | Tutup tanggal 1"}}); r.StatusCode != 200 {
 		t.Fatalf("sambutan: %d %s", r.StatusCode, isi)
 	}
@@ -214,6 +215,8 @@ func TestWifi(t *testing.T) {
 		{"judul": "A", "tautan": []string{"Kasir | 70000"}},
 		{"judul": "A", "tautan": []string{" | 3000"}},
 		{"judul": "A", "templat": "pelangi"},
+		{"judul": "A", "tata": "miring"},
+		{"judul": "A", "susunan": []string{"kepala", "iklan"}},
 		{"judul": " "},
 	} {
 		if r, isi := u.web("PUT", "/api/v1/wifi/sambutan", salah); r.StatusCode != 400 {
@@ -229,7 +232,7 @@ func TestWifi(t *testing.T) {
 	}
 	w := buka("/sambutan/", "10.77.0.1:8088", "10.77.0.21:40000")
 	html := w.Body.String()
-	for _, mau := range []string{`class="t-senja"`, "Toko &lt;b&gt;Maju&lt;/b&gt;", `href="http://10.77.0.1:3000/"`, "Untuk &lt;kasir&gt;", `href="https://contoh.example/a?b=1&amp;c=2"`, "<h3>Libur</h3>", "Tutup tanggal 1"} {
+	for _, mau := range []string{`class="t-senja b-kisi"`, "Toko &lt;b&gt;Maju&lt;/b&gt;", `href="http://10.77.0.1:3000/"`, "Untuk &lt;kasir&gt;", `href="https://contoh.example/a?b=1&amp;c=2"`, "<h3>Libur</h3>", "Tutup tanggal 1"} {
 		if !strings.Contains(html, mau) {
 			t.Errorf("halaman sambutan tidak memuat %q:\n%s", mau, html)
 		}
@@ -237,8 +240,30 @@ func TestWifi(t *testing.T) {
 	if w.Code != 200 || strings.Contains(html, "<b>Maju") || strings.Contains(html, "<script") {
 		t.Errorf("halaman sambutan: %d\n%s", w.Code, html)
 	}
-	if w := buka("/sambutan/gaya.css", "10.77.0.1:8088", "10.77.0.21:40000"); w.Code != 200 || !strings.Contains(w.Body.String(), ".t-senja") {
+	if w := buka("/sambutan/gaya.css", "10.77.0.1:8088", "10.77.0.21:40000"); w.Code != 200 || !strings.Contains(w.Body.String(), ".t-senja") || !strings.Contains(w.Body.String(), ".t-neon{") || !strings.Contains(w.Body.String(), ".b-kaca ") {
 		t.Errorf("gaya: %d", w.Code)
+	}
+	// Blok tampil menurut susunannya: yang disebut lebih dulu, sisanya menyusul dalam urutan bawaan.
+	urutan := func(html string) string {
+		letak := map[string]int{"kepala": strings.Index(html, "<header>"), "tombol": strings.Index(html, "<nav"), "kabar": strings.Index(html, "<section>")}
+		l := []string{"kepala", "tombol", "kabar"}
+		slices.SortFunc(l, func(a, b string) int { return letak[a] - letak[b] })
+		return strings.Join(l, ",")
+	}
+	if u := urutan(html); u != "kabar,kepala,tombol" {
+		t.Errorf("susunan blok: %s", u)
+	}
+	// Pratinjau lewat alamat mengganti tampilan untuk sekali buka saja; nilai yang tidak dikenal diabaikan.
+	coba := buka("/sambutan/?templat=neon&tata=kaca&susunan=tombol,iklan", "10.77.0.1:8088", "10.77.0.21:40000").Body.String()
+	if !strings.Contains(coba, `class="t-neon b-kaca"`) || urutan(coba) != "tombol,kepala,kabar" {
+		t.Errorf("pratinjau: %s\n%s", urutan(coba), coba)
+	}
+	if lagi := buka("/sambutan/?templat=pelangi&tata=%3Cb%3E", "10.77.0.1:8088", "10.77.0.21:40000").Body.String(); !strings.Contains(lagi, `class="t-senja b-kisi"`) {
+		t.Errorf("pratinjau mengubah setelan atau menerima nilai asing:\n%s", lagi)
+	}
+	// Setelan lama yang belum punya tata letak dan susunan tetap tampil dengan bawaannya.
+	if lama := (SetelanSambutan{Templat: "ungu", Tata: "x", Susunan: []string{"kabar", "y"}}).salin(); lama.Templat != "terang" || lama.Tata != "tumpuk" || strings.Join(lama.Susunan, ",") != "kabar,kepala,tombol" {
+		t.Errorf("setelan lama: %+v", lama)
 	}
 	// HP yang memeriksa "apakah WiFi ini perlu login" dan alamat tanpa port diarahkan ke halaman sambutan.
 	for _, x := range [][2]string{{"/generate_204", "connectivitycheck.gstatic.com"}, {"/hotspot-detect.html", "captive.apple.com"}, {"/", "10.77.0.1"}} {

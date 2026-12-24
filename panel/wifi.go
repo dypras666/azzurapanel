@@ -590,7 +590,7 @@ func (p *Panel) lihatWifi() map[string]any {
 		"ssid": s.SSID, "ada_sandi": s.Kunci != "", "kanal": cmpNol(s.Kanal, 6), "internet": s.Internet,
 		"ssid_sambung": s.SSIDSambung, "ada_sandi_sambung": s.KunciSambung != "",
 		"alamat": alamat, "klien": klien, "alamat_hotspot": jaringanHotspot.Addr().String(), "port_panel": p.port,
-		"sambutan": s.Sambutan, "portal": s.portalWifi(), "gambar": p.gambarSambutan()}
+		"sambutan": s.Sambutan, "pilihan_sambutan": pilihanSambutan(), "portal": s.portalWifi(), "gambar": p.gambarSambutan()}
 }
 
 func cmpNol(n, lain int) int {

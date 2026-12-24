@@ -30,7 +30,60 @@ const (
 	maksGambarSambut = 3 << 20
 )
 
-var templatSambutan = []string{"terang", "gelap", "laut", "senja", "hutan"}
+// Tampilan halaman sambutan ditentukan tiga hal yang bisa dipadukan bebas: warna (templat), tata letak, dan urutan
+// bloknya. Satu warna hanya berupa tujuh variabel: dasar, teks, teks redup, kartu, garis, aksen, dan teks di atas aksen.
+var warnaSambutan = [][8]string{
+	{"terang", "#f4f6f8", "#16202a", "#5b6875", "#fff", "#dde3e9", "#0b6bcb", "#fff"},
+	{"gelap", "#0f141a", "#eef2f6", "#9aa7b4", "#19212b", "#2a3541", "#5cb0ff", "#06121f"},
+	{"laut", "#e6f4f7", "#0b2e3a", "#3f6672", "#fff", "#bfe0e8", "#087f9c", "#fff"},
+	{"senja", "#fff1e6", "#3a1d0e", "#7a513a", "#fffaf5", "#f3d3bb", "#c8501a", "#fff"},
+	{"hutan", "#edf5ee", "#12301c", "#476452", "#fff", "#cbe2d0", "#1d7a3e", "#fff"},
+	{"kopi", "#f5ede4", "#2e1d12", "#6f5644", "#fffaf4", "#e3d2c0", "#7a4a24", "#fff"},
+	{"anggur", "#f9eef1", "#3a0f1c", "#7a4a56", "#fff", "#ecc9d2", "#a11d45", "#fff"},
+	{"lavender", "#f2effa", "#231a3d", "#5f557d", "#fff", "#d9d1f0", "#6541c8", "#fff"},
+	{"permen", "#fff0f6", "#3d1027", "#80495f", "#fff", "#f6c9dc", "#d02670", "#fff"},
+	{"lemon", "#fffbe0", "#33290a", "#6b5e2b", "#fffef5", "#eadf9a", "#8a6a00", "#fff"},
+	{"batu", "#eef0f2", "#1d2227", "#5a636c", "#fff", "#d3d8dd", "#3a4651", "#fff"},
+	{"kertas", "#faf7f0", "#2b2a26", "#6b675d", "#fffdf8", "#e2dccd", "#2b2a26", "#faf7f0"},
+	{"malam", "#0b1026", "#e9ecff", "#9aa3d0", "#141a3a", "#27305c", "#8ea2ff", "#0a0f2a"},
+	{"bara", "#1a0f0d", "#fdeee9", "#c79d92", "#271714", "#4a2a22", "#ff7a4d", "#2a0d04"},
+	{"zamrud", "#071a17", "#e6f7f2", "#8fb8ad", "#0e2924", "#1c4038", "#3ddc97", "#032118"},
+	{"neon", "#0d0d12", "#f4f4ff", "#a0a0b8", "#17171f", "#2c2c3a", "#c8ff2e", "#121800"},
+}
+
+var (
+	templatSambutan = namaWarnaSambutan()
+	tataSambutan    = []string{"tumpuk", "kisi", "daftar", "spanduk", "pil", "kaca"}
+	blokSambutan    = []string{"kepala", "tombol", "kabar"} // kepala: logo, judul, dan keterangan
+)
+
+func namaWarnaSambutan() []string {
+	out := make([]string, len(warnaSambutan))
+	for i, w := range warnaSambutan {
+		out[i] = w[0]
+	}
+	return out
+}
+
+// susunanSambutan merapikan urutan blok: yang tidak dikenal dan yang kembar dibuang, yang belum disebut ditaruh di akhir.
+func susunanSambutan(l []string) []string {
+	out := make([]string, 0, len(blokSambutan))
+	for _, x := range append(append([]string{}, l...), blokSambutan...) {
+		if slices.Contains(blokSambutan, x) && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// pilihanSambutan memberi tahu web semua warna, tata letak, dan blok yang ada, supaya daftarnya hanya ditulis di sini.
+func pilihanSambutan() map[string]any {
+	warna := make([]map[string]string, len(warnaSambutan))
+	for i, w := range warnaSambutan {
+		warna[i] = map[string]string{"id": w[0], "dasar": w[1], "teks": w[2], "kartu": w[4], "garis": w[5], "aksen": w[6]}
+	}
+	return map[string]any{"warna": warna, "tata": tataSambutan, "blok": blokSambutan}
+}
 
 // TautanSambutan adalah satu tombol di halaman sambutan: aplikasi di STB (lewat port-nya) atau alamat web lain.
 type TautanSambutan struct {
@@ -48,7 +101,9 @@ type BeritaSambutan struct {
 
 type SetelanSambutan struct {
 	Aktif      bool             `json:"aktif"`
-	Templat    string           `json:"templat"`
+	Templat    string           `json:"templat"` // warna
+	Tata       string           `json:"tata"`    // tata letak
+	Susunan    []string         `json:"susunan"` // urutan blok dari atas ke bawah
 	Judul      string           `json:"judul"`
 	Keterangan string           `json:"keterangan,omitempty"`
 	Tautan     []TautanSambutan `json:"tautan"` // kosong berarti semua aplikasi yang punya port
@@ -56,7 +111,7 @@ type SetelanSambutan struct {
 }
 
 func sambutanBawaan() SetelanSambutan {
-	return SetelanSambutan{Aktif: true, Templat: templatSambutan[0], Judul: "Selamat datang", Tautan: []TautanSambutan{}, Berita: []BeritaSambutan{}}
+	return SetelanSambutan{Aktif: true, Templat: templatSambutan[0], Tata: tataSambutan[0], Susunan: susunanSambutan(nil), Judul: "Selamat datang", Tautan: []TautanSambutan{}, Berita: []BeritaSambutan{}}
 }
 
 func (s SetelanSambutan) salin() SetelanSambutan {
@@ -64,6 +119,10 @@ func (s SetelanSambutan) salin() SetelanSambutan {
 	if !slices.Contains(templatSambutan, s.Templat) {
 		s.Templat = templatSambutan[0]
 	}
+	if !slices.Contains(tataSambutan, s.Tata) {
+		s.Tata = tataSambutan[0]
+	}
+	s.Susunan = susunanSambutan(s.Susunan)
 	return s
 }
 
@@ -157,6 +216,8 @@ func (p *Panel) opSambutan() *Operasi {
 		Param: []Param{
 			{Nama: "aktif", Jenis: "boolean", Ket: "Tampilkan halaman sambutan ke perangkat di hotspot", Bawaan: true},
 			{Nama: "templat", Jenis: "string", Ket: "Warna halaman: " + strings.Join(templatSambutan, ", "), Pilihan: templatSambutan, Bawaan: templatSambutan[0]},
+			{Nama: "tata", Jenis: "string", Ket: "Tata letak halaman: " + strings.Join(tataSambutan, ", "), Pilihan: tataSambutan, Bawaan: tataSambutan[0]},
+			{Nama: "susunan", Jenis: "daftar", Ket: "Urutan blok dari atas ke bawah: " + strings.Join(blokSambutan, ", ") + ". Blok yang tidak disebut ditaruh di akhir", Bawaan: []string{}},
 			{Nama: "judul", Jenis: "string", Ket: "Judul besar, misalnya nama toko", Wajib: true, Maks: 60},
 			{Nama: "keterangan", Jenis: "teks", Ket: "Kalimat di bawah judul. Boleh beberapa baris", Maks: 600},
 			{Nama: "tautan", Jenis: "daftar", Ket: "Tombol di halaman, satu per baris: Judul | tujuan | keterangan. Tujuannya nomor port aplikasi di STB (misalnya 3000) atau alamat http(s). Kosong berarti semua aplikasi di STB yang punya port", Bawaan: []string{}},
@@ -175,8 +236,13 @@ func (p *Panel) opSambutan() *Operasi {
 			if err != nil {
 				return nil, err
 			}
+			for _, x := range a.L("susunan") {
+				if !slices.Contains(blokSambutan, x) {
+					return nil, galat(400, "blok %q tidak dikenal. Pilihannya: %s", potong(x, 30), strings.Join(blokSambutan, ", "))
+				}
+			}
 			portalLama := s.portalWifi()
-			s.Sambutan = SetelanSambutan{Aktif: a.B("aktif"), Templat: a.S("templat"), Judul: judul, Keterangan: strings.TrimSpace(a.S("keterangan")), Tautan: tautan, Berita: berita}
+			s.Sambutan = SetelanSambutan{Aktif: a.B("aktif"), Templat: a.S("templat"), Tata: a.S("tata"), Susunan: susunanSambutan(a.L("susunan")), Judul: judul, Keterangan: strings.TrimSpace(a.S("keterangan")), Tautan: tautan, Berita: berita}
 			if err := p.simpan.Ubah(func(d *Data) error { d.Wifi = s; return nil }); err != nil {
 				return nil, err
 			}
@@ -350,6 +416,18 @@ func (p *Panel) layaniSambutan(w http.ResponseWriter, r *http.Request) {
 	switch nama := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/sambutan"), "/"); nama {
 	case "":
 		s := p.setelanWifi().Sambutan
+		// Pratinjau: ?templat=, ?tata=, dan ?susunan=a,b,c mengganti tampilan untuk sekali buka ini saja, tanpa disimpan.
+		if q := r.URL.Query(); len(q) > 0 {
+			if slices.Contains(templatSambutan, q.Get("templat")) {
+				s.Templat = q.Get("templat")
+			}
+			if slices.Contains(tataSambutan, q.Get("tata")) {
+				s.Tata = q.Get("tata")
+			}
+			if q.Has("susunan") {
+				s.Susunan = susunanSambutan(strings.Split(q.Get("susunan"), ","))
+			}
+		}
 		if p.dariHotspot(r) {
 			p.tamuSambutan(r, true)
 		}
@@ -384,11 +462,8 @@ func (p *Panel) naskahSambutan(s *SetelanSambutan, host string) string {
 	}
 	e, gambar := html.EscapeString, p.gambarSambutan()
 	var b strings.Builder
-	templat := s.Templat
-	if !slices.Contains(templatSambutan, templat) {
-		templat = templatSambutan[0]
-	}
-	kelas := "t-" + templat
+	t := s.salin() // warna, tata letak, dan susunan yang tidak dikenal diganti bawaannya
+	kelas := "t-" + t.Templat + " b-" + t.Tata
 	if gambar["latar"] {
 		kelas += " berlatar"
 	}
@@ -398,59 +473,80 @@ func (p *Panel) naskahSambutan(s *SetelanSambutan, host string) string {
 		b.WriteString(`<img class="latar" src="/sambutan/latar" alt="">`)
 	}
 	b.WriteString(`<main>`)
-	if gambar["logo"] {
-		b.WriteString(`<img class="logo" src="/sambutan/logo" alt="">`)
+	blok := map[string]func(){
+		"kepala": func() {
+			b.WriteString(`<header>`)
+			if gambar["logo"] {
+				b.WriteString(`<img class="logo" src="/sambutan/logo" alt="">`)
+			}
+			b.WriteString(`<h1>` + e(s.Judul) + `</h1>`)
+			if s.Keterangan != "" {
+				b.WriteString(`<p class="ket">` + e(s.Keterangan) + `</p>`)
+			}
+			b.WriteString(`</header>`)
+		},
+		"tombol": func() {
+			l := p.tautanSambutan(s)
+			if len(l) == 0 {
+				b.WriteString(`<p class="ket">Belum ada aplikasi yang bisa dibuka.</p>`)
+				return
+			}
+			b.WriteString(`<nav aria-label="Aplikasi">`)
+			for _, t := range l {
+				alamat := t.Alamat
+				if t.Port > 0 {
+					alamat = "http://" + net.JoinHostPort(host, strconv.Itoa(t.Port)) + "/"
+				}
+				b.WriteString(`<a href="` + e(alamat) + `"><strong>` + e(t.Judul) + `</strong>`)
+				if t.Ket != "" {
+					b.WriteString(`<span>` + e(t.Ket) + `</span>`)
+				}
+				b.WriteString(`</a>`)
+			}
+			b.WriteString(`</nav>`)
+		},
+		"kabar": func() {
+			if len(s.Berita) == 0 {
+				return
+			}
+			b.WriteString(`<section><h2>Kabar</h2>`)
+			for _, x := range s.Berita {
+				b.WriteString(`<article><h3>` + e(x.Judul) + `</h3>`)
+				if t, err := time.Parse("2006-01-02", x.Tanggal); err == nil {
+					b.WriteString(`<time datetime="` + x.Tanggal + `">` + fmt.Sprintf("%d/%d/%d", t.Day(), int(t.Month()), t.Year()) + `</time>`)
+				}
+				if x.Isi != "" {
+					b.WriteString(`<p>` + e(x.Isi) + `</p>`)
+				}
+				b.WriteString(`</article>`)
+			}
+			b.WriteString(`</section>`)
+		},
 	}
-	b.WriteString(`<h1>` + e(s.Judul) + `</h1>`)
-	if s.Keterangan != "" {
-		b.WriteString(`<p class="ket">` + e(s.Keterangan) + `</p>`)
-	}
-	if l := p.tautanSambutan(s); len(l) > 0 {
-		b.WriteString(`<nav aria-label="Aplikasi">`)
-		for _, t := range l {
-			alamat := t.Alamat
-			if t.Port > 0 {
-				alamat = "http://" + net.JoinHostPort(host, strconv.Itoa(t.Port)) + "/"
-			}
-			b.WriteString(`<a href="` + e(alamat) + `"><strong>` + e(t.Judul) + `</strong>`)
-			if t.Ket != "" {
-				b.WriteString(`<span>` + e(t.Ket) + `</span>`)
-			}
-			b.WriteString(`</a>`)
-		}
-		b.WriteString(`</nav>`)
-	} else {
-		b.WriteString(`<p class="ket">Belum ada aplikasi yang bisa dibuka.</p>`)
-	}
-	if len(s.Berita) > 0 {
-		b.WriteString(`<section><h2>Kabar</h2>`)
-		for _, x := range s.Berita {
-			b.WriteString(`<article><h3>` + e(x.Judul) + `</h3>`)
-			if t, err := time.Parse("2006-01-02", x.Tanggal); err == nil {
-				b.WriteString(`<time datetime="` + x.Tanggal + `">` + fmt.Sprintf("%d/%d/%d", t.Day(), int(t.Month()), t.Year()) + `</time>`)
-			}
-			if x.Isi != "" {
-				b.WriteString(`<p>` + e(x.Isi) + `</p>`)
-			}
-			b.WriteString(`</article>`)
-		}
-		b.WriteString(`</section>`)
+	for _, x := range t.Susunan {
+		blok[x]()
 	}
 	b.WriteString(`<footer>` + e(p.host) + `</footer></main></body></html>`)
 	return b.String()
 }
 
-// gayaSambutan memuat semua templat. Warna tiap templat hanya beda di beberapa variabel.
-const gayaSambutan = `*{box-sizing:border-box}
-body{margin:0;min-height:100dvh;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--dasar);color:var(--teks);
---dasar:#f4f6f8;--teks:#16202a;--redup:#5b6875;--kartu:#fff;--garis:#dde3e9;--aksen:#0b6bcb;--aksen-teks:#fff}
-.t-gelap{--dasar:#0f141a;--teks:#eef2f6;--redup:#9aa7b4;--kartu:#19212b;--garis:#2a3541;--aksen:#5cb0ff;--aksen-teks:#06121f}
-.t-laut{--dasar:#e6f4f7;--teks:#0b2e3a;--redup:#3f6672;--kartu:#fff;--garis:#bfe0e8;--aksen:#087f9c;--aksen-teks:#fff}
-.t-senja{--dasar:#fff1e6;--teks:#3a1d0e;--redup:#7a513a;--kartu:#fffaf5;--garis:#f3d3bb;--aksen:#c8501a;--aksen-teks:#fff}
-.t-hutan{--dasar:#edf5ee;--teks:#12301c;--redup:#476452;--kartu:#fff;--garis:#cbe2d0;--aksen:#1d7a3e;--aksen-teks:#fff}
+// gayaSambutan memuat semua warna dan tata letak: satu baris variabel per warna, lalu aturan per tata letak (b-...).
+var gayaSambutan = susunGayaSambutan()
+
+func susunGayaSambutan() string {
+	var b strings.Builder
+	b.WriteString(gayaDasarSambutan)
+	for _, w := range warnaSambutan {
+		fmt.Fprintf(&b, ".t-%s{--dasar:%s;--teks:%s;--redup:%s;--kartu:%s;--garis:%s;--aksen:%s;--aksen-teks:%s}\n", w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7])
+	}
+	return b.String() + gayaTataSambutan
+}
+
+const gayaDasarSambutan = `*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--dasar);color:var(--teks)}
 .latar{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
 main{max-width:30rem;margin:0 auto;padding:2.5rem 1.25rem 2rem;text-align:center}
-.berlatar main{margin-top:1.5rem;margin-bottom:1.5rem;background:var(--dasar);border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.berlatar main{margin-top:1.5rem;margin-bottom:1.5rem;overflow:hidden;background:var(--dasar);border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
 .logo{width:96px;height:96px;object-fit:cover;border-radius:50%;border:3px solid var(--kartu);box-shadow:0 2px 10px rgba(0,0,0,.15)}
 h1{margin:.75rem 0 .25rem;font-size:1.6rem;line-height:1.25;overflow-wrap:anywhere}
 .ket{margin:0 0 1.25rem;color:var(--redup);white-space:pre-line;overflow-wrap:anywhere}
@@ -460,11 +556,32 @@ nav a:active{transform:scale(.98)}
 nav a:focus-visible{outline:3px solid var(--teks);outline-offset:2px}
 nav strong{display:block;font-size:1.05rem}
 nav span{display:block;font-size:.875rem;opacity:.9}
-section{margin-top:2rem;text-align:left}
+section{margin:2rem 0;text-align:left}
 h2{font-size:1rem;margin:0 0 .5rem;color:var(--redup);text-transform:uppercase;letter-spacing:.06em}
 article{padding:.9rem 1rem;margin-bottom:.75rem;border:1px solid var(--garis);border-radius:14px;background:var(--kartu)}
 h3{margin:0;font-size:1rem;overflow-wrap:anywhere}
 time{font-size:.8125rem;color:var(--redup)}
 article p{margin:.35rem 0 0;white-space:pre-line;overflow-wrap:anywhere}
 footer{margin-top:2rem;font-size:.8125rem;color:var(--redup)}
+`
+
+const gayaTataSambutan = `.b-kisi nav{grid-template-columns:1fr 1fr}
+.b-kisi nav a{display:flex;flex-direction:column;justify-content:center;min-height:96px;background:var(--kartu);color:var(--teks);border:1px solid var(--garis);border-top:4px solid var(--aksen)}
+.b-kisi nav a:last-child:nth-child(odd){grid-column:1/-1}
+.b-daftar main{text-align:left}
+.b-daftar header{display:flow-root}
+.b-daftar .logo{float:left;width:64px;height:64px;margin:0 1rem .5rem 0}
+.b-daftar nav a{position:relative;padding-right:2.75rem;background:var(--kartu);color:var(--teks);border:1px solid var(--garis);border-left:4px solid var(--aksen)}
+.b-daftar nav a::after{content:"\203A";position:absolute;right:1rem;top:50%;transform:translateY(-50%);font-size:1.5rem;line-height:1;color:var(--aksen)}
+.b-spanduk header{margin:0 -1.25rem 1.5rem;padding:1.75rem 1.25rem;background:var(--aksen);color:var(--aksen-teks);border-radius:28px}
+.b-spanduk header:first-child{margin-top:-2.5rem;padding-top:2.5rem;border-radius:0 0 28px 28px}
+.b-spanduk header .ket{margin:0;color:inherit;opacity:.9}
+.b-spanduk nav a{background:var(--kartu);color:var(--teks);border:1px solid var(--garis);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.b-spanduk nav strong{color:var(--aksen)}
+.b-pil nav{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem}
+.b-pil nav a{min-height:48px;padding:.7rem 1.4rem;border-radius:999px}
+.b-kaca{background:linear-gradient(160deg,var(--aksen),var(--dasar) 65%) fixed}
+.b-kaca main{width:calc(100% - 2rem);margin:1.5rem auto;background:var(--kartu);background:color-mix(in srgb,var(--kartu) 70%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--garis);border-radius:24px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+.b-kaca nav a{background:none;color:var(--teks);border:1.5px solid var(--aksen)}
+.b-kaca article{background:none}
 `

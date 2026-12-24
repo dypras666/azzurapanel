@@ -559,6 +559,43 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; margin: 0; 
 .centang { display: flex; gap: .75rem; align-items: center; min-height: 44px; cursor: pointer; }
 .baris-ganda { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: .375rem; align-items: center; margin-bottom: .375rem; }
 .baris-ganda > span { color: var(--redup); }
+.baris-ganda.urut { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+/* mengurutkan dengan menyeret pegangan */
+.pegang { cursor: grab; touch-action: none; }
+.diseret { position: relative; z-index: 2; border-radius: 8px; background: var(--bidang); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.diseret .pegang { cursor: grabbing; }
+.susun { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.susun li { display: flex; align-items: center; gap: .25rem; padding-right: .75rem; border: 1px solid var(--garis); border-radius: 8px; background: var(--bidang); }
+.jatuh.di-atas { outline: 2px dashed var(--aksen); outline-offset: 6px; border-radius: 8px; }
+/* pilihan tampilan halaman sambutan: gambar kecil tiap templat memakai warna aslinya */
+.templat-kisi { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .5rem; }
+.templat-kartu { display: grid; gap: .25rem; align-content: start; padding: .375rem; border: 1px solid var(--garis); border-radius: 10px; background: none; color: inherit; font: inherit; font-size: .75rem; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
+.templat-kartu[aria-pressed=true] { border-color: var(--aksen); background: var(--aksen-tipis); box-shadow: 0 0 0 1px var(--aksen); }
+.warna-kisi { display: flex; flex-wrap: wrap; gap: .5rem; }
+.warna-titik { width: 44px; height: 44px; padding: 0; border: 2px solid var(--garis); border-radius: 50%; background: linear-gradient(135deg, var(--m-dasar) 50%, var(--m-aksen) 50%); cursor: pointer; }
+.warna-titik[aria-pressed=true] { outline: 3px solid var(--aksen); outline-offset: 2px; }
+.mini { display: flex; flex-direction: column; align-items: center; gap: 4px; aspect-ratio: 4 / 5; padding: 8px 7px; border-radius: 6px; background: var(--m-dasar); overflow: hidden; }
+.mini i { display: block; border-radius: 3px; }
+.mini > span { width: 100%; }
+.m-kepala { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.mini .m-logo { width: 14px; height: 14px; border-radius: 50%; background: var(--m-aksen); flex: none; }
+.m-judul { width: 60%; height: 5px; background: var(--m-teks); }
+.m-tombol { display: grid; gap: 3px; }
+.m-tombol i { height: 9px; background: var(--m-aksen); }
+.m-kabar i { height: 12px; border: 1px solid var(--m-garis); background: var(--m-kartu); }
+.m-kisi .m-tombol { grid-template-columns: 1fr 1fr; }
+.m-kisi .m-tombol i { height: 14px; border: 1px solid var(--m-garis); border-top: 2px solid var(--m-aksen); background: var(--m-kartu); }
+.m-kisi .m-tombol i:last-child { grid-column: 1 / -1; }
+.m-daftar .m-kepala { flex-direction: row; }
+.m-daftar .m-tombol i { border: 1px solid var(--m-garis); border-left: 3px solid var(--m-aksen); background: var(--m-kartu); }
+.mini.m-spanduk > .m-kepala { width: calc(100% + 14px); padding: 6px 0; border-radius: 6px; background: var(--m-aksen); }
+.mini.m-spanduk > .m-kepala:first-child { margin-top: -8px; padding-top: 10px; border-radius: 0 0 6px 6px; }
+.m-spanduk .m-logo, .m-spanduk .m-judul { background: var(--m-kartu); }
+.m-spanduk .m-tombol i { border: 1px solid var(--m-garis); background: var(--m-kartu); }
+.m-pil .m-tombol { display: flex; flex-wrap: wrap; justify-content: center; }
+.m-pil .m-tombol i { width: 44%; border-radius: 9px; }
+.m-kaca { background: linear-gradient(160deg, var(--m-aksen), var(--m-dasar) 65%); }
+.m-kaca .m-tombol i { border: 1.5px solid var(--m-aksen); background: none; }
 .centang small { display: block; color: var(--redup); font-size: .8125rem; }
 .penyunting { display: flex; flex-direction: column; gap: .5rem; height: 100%; }
 .penyunting > code { color: var(--redup); overflow-wrap: anywhere; }

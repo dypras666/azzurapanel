@@ -62,16 +62,60 @@ export function tautanPort(p) {
   return m ? bukaPort(m[1]) : h('span', null, tj('port ') + p.split(':')[0] + '/udp');
 }
 
-// barisGanda membuat isian yang bisa ditambah, misalnya beberapa port atau variabel.
+// pegangan adalah tombol kecil untuk menyeret satu baris di dalam wadah yang sudah diberi urutSeret.
+export const pegangan = () => h('button.bulat.pegang', { type: 'button', title: tj('Seret untuk mengurutkan'), 'aria-label': tj('Seret untuk mengurutkan, atau tekan panah atas dan bawah') }, ikon('pegang'));
+
+// urutSeret membuat anak-anak wadah bisa diurutkan dengan menyeret pegangannya, dengan tetikus, jari, atau tombol
+// panah atas dan bawah. Semua pendengarnya ada di wadah itu sendiri, jadi ikut hilang bersama wadahnya.
+export function urutSeret(wadah, ubah = () => {}) {
+  let el = null, pegang = 0;
+  const baris = (t) => { const p = t.closest?.('.pegang'); return p && [...wadah.children].find((c) => c.contains(p)); };
+  const tengah = (x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; };
+  const lepas = () => {
+    if (!el) return;
+    el.classList.remove('diseret');
+    el.style.transform = '';
+    el = null;
+    ubah();
+  };
+  wadah.addEventListener('pointerdown', (e) => {
+    if (el || e.button > 0 || !(el = baris(e.target) || null)) return;
+    e.preventDefault();
+    pegang = e.clientY - el.getBoundingClientRect().top;
+    el.classList.add('diseret');
+    try { wadah.setPointerCapture(e.pointerId); } catch { /* penunjuknya sudah lepas */ }
+  });
+  wadah.addEventListener('pointermove', (e) => {
+    if (!el) return;
+    el.style.transform = '';
+    const pusat = e.clientY - pegang + el.getBoundingClientRect().height / 2, atas = el.previousElementSibling, bawah = el.nextElementSibling;
+    if (atas && pusat < tengah(atas)) atas.before(el);
+    else if (bawah && pusat > tengah(bawah)) bawah.after(el);
+    el.style.transform = `translateY(${e.clientY - pegang - el.getBoundingClientRect().top}px)`;
+  });
+  wadah.addEventListener('pointerup', lepas);
+  wadah.addEventListener('pointercancel', lepas);
+  wadah.addEventListener('keydown', (e) => {
+    const arah = { ArrowUp: -1, ArrowDown: 1 }[e.key], b = arah && baris(e.target);
+    if (!b) return;
+    e.preventDefault();
+    if (arah < 0) b.previousElementSibling?.before(b); else b.nextElementSibling?.after(b);
+    b.querySelector('.pegang').focus();
+    ubah();
+  });
+}
+
+// barisGanda membuat isian yang bisa ditambah, misalnya beberapa port atau variabel. Dengan opsi.urut barisnya bisa diseret.
 export function barisGanda(judul, bantu, [ketA, contohA], [ketB, contohB], pemisah, opsi = {}) {
   const isi = h('div');
   const baris = (a = '', b = '', ro = false) => {
-    const el = h('div.baris-ganda', null, kolom({ nilai: a, placeholder: contohA, 'aria-label': ketA, inputmode: opsi.angka && 'numeric' }), h('span', { 'aria-hidden': 'true' }, pemisah),
+    const el = h('div.baris-ganda' + (opsi.urut ? '.urut' : ''), null, opsi.urut && pegangan(), kolom({ nilai: a, placeholder: contohA, 'aria-label': ketA, inputmode: opsi.angka && 'numeric' }), h('span', { 'aria-hidden': 'true' }, pemisah),
       kolom({ nilai: b, placeholder: contohB, 'aria-label': ketB, inputmode: opsi.angka && 'numeric' }), h('button.bulat', { type: 'button', 'aria-label': tj('Hapus baris'), onclick: () => el.remove() }, ikon('tutup')));
     el.ro = ro;
     isi.append(el);
     return el;
   };
+  if (opsi.urut) urutSeret(isi);
   return {
     el: h('fieldset.ruang', null, h('legend', null, judul), isi, h('div', null, tombol(tj('Tambah'), () => baris().querySelector('input').focus(), { ikon: 'tambah', jenis: 'ringkas' })), h('p.bantu', null, bantu)),
     atur: (l = []) => { isi.replaceChildren(); l.forEach((x) => baris(...x)); },
