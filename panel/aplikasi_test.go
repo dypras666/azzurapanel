@@ -6,10 +6,12 @@ import (
 	"bytes"
 	"compress/gzip"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -34,6 +36,107 @@ func (u *uji) selesai(metode, jalur string, isi any) *Tugas {
 		u.Fatalf("%s %s: %d %s", metode, jalur, r.StatusCode, b)
 	}
 	return u.tungguTugas(b)
+}
+
+// elfUji membuat kepala berkas ELF 64 bit untuk nomor prosesor tertentu, cukup untuk dikenali cekELF.
+func elfUji(mesin uint16) string {
+	k := make([]byte, 64)
+	copy(k, "\x7fELF\x02\x01\x01")
+	k[16], k[18], k[19] = 2, byte(mesin), byte(mesin>>8)
+	return string(k)
+}
+
+func TestProgramBiner(t *testing.T) {
+	t.Parallel()
+	ini, lain := elfUji(mesinELF[runtime.GOARCH]), elfUji(mesinELF[runtime.GOARCH]+1)
+	berkas := func(isi string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(isi), Mode: 0o644} }
+	for _, x := range []struct {
+		isi             fstest.MapFS
+		jalankan, hasil string
+		galat           string
+	}{
+		{fstest.MapFS{"server": berkas(ini), "publik/index.html": berkas("<p>"), "soal.json": berkas("{}")}, "", "server", ""},
+		{fstest.MapFS{"bin/server": berkas(ini), "catatan.txt": berkas("x")}, "bin/server", "bin/server", ""},
+		{fstest.MapFS{"bin/server": berkas(ini)}, "", "", "tidak ketemu program"},
+		{fstest.MapFS{"a": berkas(ini), "b": berkas(ini)}, "", "", "ada 2 program"},
+		{fstest.MapFS{"a": berkas(ini), "b": berkas(ini)}, "b", "b", ""},
+		{fstest.MapFS{"server": berkas(lain)}, "", "", "tidak ketemu program"},
+		{fstest.MapFS{"server": berkas(lain)}, "server", "", "prosesor lain"},
+		{fstest.MapFS{"mulai.sh": berkas("#!/bin/sh\nexec ./server\n")}, "mulai.sh", "", "bukan program Linux"},
+		{fstest.MapFS{"server": berkas(ini)}, "tidak-ada", "", "tidak ada di folder"},
+		{fstest.MapFS{"server": berkas(ini)}, "../server", "", "bukan nama berkas"},
+		{fstest.MapFS{"asli": berkas(ini), "tautan": &fstest.MapFile{Data: []byte("asli"), Mode: fs.ModeSymlink | 0o777}}, "tautan", "", "tidak ada di folder"},
+		{fstest.MapFS{"asli": berkas(ini), "tautan": &fstest.MapFile{Data: []byte("asli"), Mode: fs.ModeSymlink | 0o777}}, "", "asli", ""},
+	} {
+		hasil, err := programBiner(x.isi, x.jalankan)
+		if x.galat == "" && (err != nil || hasil != x.hasil) {
+			t.Errorf("%q: dapat %q %v, harusnya %q", x.jalankan, hasil, err, x.hasil)
+		}
+		if x.galat != "" && (err == nil || !strings.Contains(err.Error(), x.galat)) {
+			t.Errorf("%q: galat %v, harusnya memuat %q", x.jalankan, err, x.galat)
+		}
+	}
+}
+
+// TestAplikasiBiner: program jadi dibuat kosong, diunggah sebagai arsip, lalu jalan tanpa Bun.
+func TestAplikasiBiner(t *testing.T) {
+	t.Parallel()
+	u := buatUji(t)
+	if r, isi := u.web("POST", "/api/v1/aplikasi", map[string]any{"nama": "ujian", "jenis": "biner", "sumber": "web"}); r.StatusCode != 400 || !strings.Contains(isi, "aplikasi Bun") {
+		t.Errorf("contoh Bun dengan jenis biner harus ditolak: %d %s", r.StatusCode, isi)
+	}
+	if r, isi := u.web("POST", "/api/v1/aplikasi", map[string]any{"nama": "ujian", "jenis": "rust", "sumber": "kosong"}); r.StatusCode != 400 {
+		t.Errorf("jenis sembarang harus ditolak: %d %s", r.StatusCode, isi)
+	}
+	if r, isi := u.web("POST", "/api/v1/aplikasi", map[string]any{"nama": "ujian", "jenis": "biner", "sumber": "kosong", "kompilasi": true, "bun": "1.4.5"}); r.StatusCode != 200 {
+		t.Fatalf("%d %s", r.StatusCode, isi)
+	}
+	s, err := u.p.spekApp("ujian")
+	if err != nil || s.Jenis != appBiner || s.Bun != "" || s.Kompilasi || s.Port == 0 {
+		t.Fatalf("%v %+v", err, s)
+	}
+	alamat := "/api/v1/aplikasi/ujian"
+	kirim := func(isi map[string]string) *Tugas {
+		r, b := u.web("POST", alamat+"/unggah", zipUji(isi), func(r *http.Request) { r.Header.Set("Content-Type", "application/octet-stream") })
+		if r.StatusCode != 202 {
+			t.Fatalf("unggah: %d %s", r.StatusCode, b)
+		}
+		return u.tungguTugas(b)
+	}
+	if x := kirim(map[string]string{"publik/index.html": "<p>ujian</p>"}); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "tidak ketemu program") {
+		t.Errorf("arsip tanpa program: %+v", x)
+	}
+	if r, _ := u.web("POST", alamat+"/aksi", map[string]any{"aksi": "mulai"}); r.StatusCode != 409 {
+		t.Errorf("program yang belum terpasang tidak bisa dinyalakan: %d", r.StatusCode)
+	}
+	if x := kirim(map[string]string{"paket/cbt-rust": elfUji(mesinELF[runtime.GOARCH]), "paket/soal.json": "{}"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	l, _ := u.p.daftarApp(contextUji)
+	var a *Aplikasi
+	for i := range l {
+		if l[i].Nama == "ujian" {
+			a = &l[i]
+		}
+	}
+	if a == nil || a.Keadaan != "jalan" || a.Hasil == nil || a.Hasil.Jenis != appBiner || a.Hasil.Berkas != "cbt-rust" || a.Hasil.Bun != "" {
+		t.Fatalf("%+v", a)
+	}
+	// Aplikasi biner tidak menahan versi Bun mana pun.
+	for _, b := range u.p.bunTerpasang() {
+		for _, n := range b.Dipakai {
+			if n == "ujian" {
+				t.Errorf("Bun %s tercatat dipakai aplikasi biner", b.Versi)
+			}
+		}
+	}
+	// Diubah menjadi aplikasi Bun: versi Bun diisi lagi, dan pemasangan ulang gagal karena tidak ada kode JavaScript.
+	if x := u.selesai("PUT", alamat, map[string]any{"jenis": "bun"}); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "tidak ketemu berkas") {
+		t.Errorf("%+v", x)
+	}
+	if s, _ := u.p.spekApp("ujian"); s.Jenis != "" || s.Bun == "" {
+		t.Errorf("%+v", s)
+	}
 }
 
 // TestContohAplikasi memastikan setiap contoh yang ditanam memang bisa dipilih lewat API, bukan hanya terdaftar.

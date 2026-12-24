@@ -33,7 +33,7 @@ const aplikasi = {
     kepala(tj('Aplikasi'), h('a.tombol.utama', { href: '#/aplikasi/baru' }, ikon('tambah'), tj('Buat aplikasi'))),
     pilahApp('aplikasi'),
     l.length ? h('ul.daftar.kotak', null, l.map((a) => h('li', { kunci: a.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/aplikasi/' + en(a.nama) }, a.nama),
-      h('div.ket', null, statusApp(a), h('span', null, tj('Bun ') + a.bun), a.keadaan === 'jalan' && a.port > 0 && bukaPort(a.port))),
+      h('div.ket', null, statusApp(a), h('span', null, a.jenis === 'biner' ? tj('Program jadi') : tj('Bun ') + a.bun), a.keadaan === 'jalan' && a.port > 0 && bukaPort(a.port))),
       h('div.kanan', null, a.keadaan === 'jalan' && h('div.ukur.boleh-hilang', null, h('div', null, ukuran(a.memori)), h('div', null, tj`CPU ${persen(a.cpu_persen)}`)), tombolApp(a)))))
       : kosong(tj('Belum ada aplikasi'), tj('Jalankan situs, API, atau bot JavaScript dan TypeScript langsung di STB. Tanpa container, jadi paling hemat RAM.'), h('a.tombol.utama', { href: '#/aplikasi/baru' }, tj('Buat aplikasi pertama'))),
   ],
@@ -63,7 +63,7 @@ function lembarApp(nama, tutup) {
       h('dl.rinci', null,
         h('dt', null, tj('Keadaan')), h('dd', null, statusApp(a)),
         a.keadaan === 'jalan' && [h('dt', null, tj('Menyala', 'sejak')), h('dd', null, waktu(a.mulai)), h('dt', null, tj('Pemakaian')), h('dd', null, ukuran(a.memori) + (a.memori_mb ? tj` dari batas ${angka(a.memori_mb)} MB` : tj(', tanpa batas')) + tj`, CPU ${persen(a.cpu_persen)}`)],
-        h('dt', null, tj('Versi Bun')), h('dd', null, a.bun, r.kompilasi && tj(', dikompilasi')),
+        a.jenis === 'biner' ? [h('dt', null, tj('Jenis')), h('dd', null, tj('Program jadi'))] : [h('dt', null, tj('Versi Bun')), h('dd', null, a.bun, r.kompilasi && tj(', dikompilasi'))],
         a.port > 0 && [h('dt', null, tj('Port')), h('dd', null, a.keadaan === 'jalan' ? bukaPort(a.port) : a.port), siap && barisInternet(d, 'aplikasi', nama)],
         r.berkas && [h('dt', null, tj('Berkas utama')), h('dd', null, h('code', null, r.berkas))],
         env.length > 0 && [h('dt', null, tj('Variabel')), h('dd', null, h('ul', null, env.map((k) => h('li', null, h('code', null, `${k}=${a.env[k]}`)))))],
@@ -119,18 +119,29 @@ export function pilihanBun({ terpasang, tersedia }, kini) {
 function isianApp(a, bun) {
   const memori = batasMemori.some(([v]) => v === a.memori_mb) ? batasMemori : [...batasMemori.slice(0, -1), [a.memori_mb, a.memori_mb + ' MB'], batasMemori.at(-1)].sort((x, y) => (x[0] || 1e9) - (y[0] || 1e9));
   const o = {
+    jenis: pilih({ name: 'jenis' }, [['bun', tj('Kode JavaScript atau TypeScript (Bun)')], ['biner', tj('Program jadi untuk Linux arm64')]], a.jenis || 'bun'),
     bun: pilih({ name: 'bun' }, pilihanBun(bun, a.bun), a.bun), memori: pilih({ name: 'memori' }, memori, a.memori_mb),
     port: kolom({ name: 'port', inputmode: 'numeric', maxlength: 5, nilai: a.port ?? '', placeholder: tj('dipilihkan otomatis') }), jalankan: kolom({ name: 'jalankan', nilai: a.jalankan || '', placeholder: tj('dicari sendiri') }),
     env: barisGanda(tj('Variabel'), tj('Dibaca kode lewat process.env. Sandi yang sudah tersimpan tampil sebagai (disembunyikan) dan tidak berubah kalau dibiarkan.'), [tj('Nama variabel'), 'KUNCI_API'], [tj('Nilai'), ''], '='),
   };
   o.env.atur(Object.entries(a.env || {}));
-  o.lanjut = [ruang(tj('Port'), o.port, tj('Diberikan ke kode sebagai process.env.PORT. Isi 0 untuk aplikasi tanpa halaman, misalnya bot.')), ruang(tj('Berkas atau skrip utama'), o.jalankan, tj('Misalnya src/index.ts, atau nama skrip di package.json.')), o.env.el,
-    h('label.centang', null, h('input', { type: 'checkbox', name: 'kompilasi', checked: a.kompilasi }), h('span', null, tj('Kompilasi supaya lebih cepat menyala'), h('small', null, tj('Fitur percobaan Bun 1.5. Kalau gagal, dijalankan dengan cara biasa.'))))];
+  o.lanjut = [ruang(tj('Port'), o.port, tj('Diberikan ke kode sebagai process.env.PORT. Isi 0 untuk aplikasi tanpa halaman, misalnya bot.')), ruang(tj('Berkas atau skrip utama'), o.jalankan, tj('Misalnya src/index.ts, atau nama skrip di package.json.')), o.env.el];
+  const kompilasi = h('label.centang', null, h('input', { type: 'checkbox', name: 'kompilasi', checked: a.kompilasi }), h('span', null, tj('Kompilasi supaya lebih cepat menyala'), h('small', null, tj('Fitur percobaan Bun 1.5. Kalau gagal, dijalankan dengan cara biasa.'))));
+  o.lanjut.push(kompilasi);
+  o.rJenis = ruang(tj('Jenis aplikasi'), o.jenis, tj('Program jadi dibangun di luar STB, misalnya dari Rust atau Go, lalu diunggah sebagai arsip. Bun tidak dipakai.'));
+  // Versi Bun dan kompilasi hanya berlaku untuk kode yang dijalankan Bun.
+  o.aturJenis = () => {
+    const biner = o.jenis.value === 'biner', r = o.bun.closest('.ruang');
+    if (r) r.hidden = biner;
+    kompilasi.hidden = biner;
+  };
+  o.jenis.addEventListener('change', o.aturJenis);
   o.otomatis = h('label.centang', null, h('input', { type: 'checkbox', name: 'otomatis', checked: a.otomatis }), tj('Ikut menyala saat STB menyala'));
   o.nilai = (f) => {
     const port = o.port.value.trim();
     if (port && !/^\d+$/.test(port)) throw new Error(tj('Port harus berupa angka.'));
-    return { bun: o.bun.value || undefined, memori_mb: Number(o.memori.value), port: port === '' ? undefined : Number(port), jalankan: o.jalankan.value.trim(), env: Object.fromEntries(o.env.nilai()), otomatis: f.has('otomatis'), kompilasi: f.has('kompilasi') };
+    const biner = o.jenis.value === 'biner';
+    return { jenis: o.jenis.value, bun: biner ? undefined : o.bun.value || undefined, memori_mb: Number(o.memori.value), port: port === '' ? undefined : Number(port), jalankan: o.jalankan.value.trim(), env: Object.fromEntries(o.env.nilai()), otomatis: f.has('otomatis'), kompilasi: !biner && f.has('kompilasi') };
   };
   return o;
 }
@@ -140,12 +151,13 @@ async function ubahApp(nama, induk) {
   L.isi(memuat());
   try {
     const [a, bun] = await Promise.all([minta('GET', 'aplikasi/' + en(nama)), ambil('bun', 60000)]), o = isianApp(a, bun), github = a.github && kolom({ name: 'github', nilai: a.github });
-    L.isi(formulir([ruang(tj('Versi Bun'), o.bun, tj('Versi yang belum ada diunduh sendiri. Aplikasi dengan versi yang sama berbagi RAM.')), ruang(tj('Batas memori'), o.memori, tj('Aplikasi dimulai ulang kalau melewati batas, supaya STB tidak ikut macet.')), github && ruang(tj('Alamat GitHub'), github), o.lanjut, o.otomatis], async (f) => {
+    L.isi(formulir([o.rJenis, ruang(tj('Versi Bun'), o.bun, tj('Versi yang belum ada diunduh sendiri. Aplikasi dengan versi yang sama berbagi RAM.')), ruang(tj('Batas memori'), o.memori, tj('Aplikasi dimulai ulang kalau melewati batas, supaya STB tidak ikut macet.')), github && ruang(tj('Alamat GitHub'), github), o.lanjut, o.otomatis], async (f) => {
       const isi = o.nilai(f);
       if (isi.port === undefined) delete isi.port;
       pantau(await minta('PUT', 'aplikasi/' + en(nama), github ? { ...isi, github: github.value.trim() } : isi), () => induk.hidup && induk.segarkan());
       L.tutup();
     }, tj('Simpan'), { kaki: L.kaki }));
+    o.aturJenis();
   } catch (e) { L.isi(kotakGalat(e.message)); }
 }
 
@@ -191,10 +203,14 @@ async function siapkanAppBaru(L) {
     rDB.hidden = sumber === 'web' || sumber === 'api-sqlite' || sumber === 'cbt-offline';
     db.options[0].hidden = db.options[0].disabled = sumber === 'api-mariadb';
     if (sumber === 'api-mariadb' && !db.value && server.length) db.value = server[0].nama;
+    // Contoh bawaan semuanya aplikasi Bun. Program jadi hanya masuk lewat unggahan, GitHub, atau folder kosong.
+    o.rJenis.hidden = !['github', 'unggah', 'kosong'].includes(sumber);
+    if (o.rJenis.hidden) o.jenis.value = 'bun';
+    o.aturJenis();
   };
   susun();
   L.isi(formulir([
-    h('div.ruang', null, h('span.label', null, tj('Mulai dari')), contoh), rGithub, rBerkas,
+    h('div.ruang', null, h('span.label', null, tj('Mulai dari')), contoh), rGithub, rBerkas, o.rJenis,
     ruang(tj('Nama'), nama, tj('Huruf kecil, angka, dan tanda hubung.')), rDB,
     h('div.dua.rapat', null, ruang(tj('Versi Bun'), o.bun), ruang(tj('Batas memori'), o.memori)), o.otomatis,
     h('details.lanjut', null, h('summary', null, tj('Pengaturan lanjutan')), h('div.isian', null, o.lanjut)),

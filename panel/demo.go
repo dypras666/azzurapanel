@@ -532,6 +532,15 @@ func (d mesinDemo) Siapkan(ctx context.Context, nama string) error {
 			return err
 		}
 	}
+	if s.Jenis == appBiner {
+		program, err := programBiner(os.DirFS(folder), s.Jalankan)
+		if err != nil {
+			return gagal(err)
+		}
+		fmt.Fprintln(f, "Program "+program+" siap dijalankan")
+		b, _ = json.Marshal(HasilSiap{Jenis: appBiner, Berkas: program})
+		return os.WriteFile(filepath.Join(folder, filepath.FromSlash(berkasHasil)), b, 0o644)
+	}
 	berkas, _, _, err := caraJalan(os.DirFS(folder), s.Jalankan)
 	if err != nil {
 		return gagal(err)

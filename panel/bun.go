@@ -146,7 +146,9 @@ func (p *Panel) adaBun(versi string) bool {
 func (p *Panel) bunTerpasang() []VersiBun {
 	pakai := map[string][]string{}
 	for _, s := range p.semuaSpek() {
-		pakai[s.Bun] = append(pakai[s.Bun], s.Nama)
+		if s.Bun != "" {
+			pakai[s.Bun] = append(pakai[s.Bun], s.Nama)
+		}
 	}
 	out := []VersiBun{}
 	l, _ := os.ReadDir(p.folderBun)

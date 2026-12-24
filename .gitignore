@@ -20,3 +20,8 @@ desktop.ini
 .vscode/
 *.code-workspace
 *.stackdump
+
+# Hasil bangun contoh Rust
+/contoh/cbt-rust/target/
+/contoh/cbt-rust/paket/
+/contoh/cbt-rust/*.tar.gz

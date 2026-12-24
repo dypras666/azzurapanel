@@ -41,7 +41,8 @@ func luncurkan(mode, nama string) error {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return err
 	}
-	if s.Nama != nama || !polaVersiBun.MatchString(s.Bun) {
+	biner := s.Jenis == appBiner
+	if s.Nama != nama || (!biner && !polaVersiBun.MatchString(s.Bun)) {
 		return fmt.Errorf("setelan aplikasi %q tidak cocok", nama)
 	}
 	folder := FolderAplikasi + "/" + nama
@@ -64,6 +65,13 @@ func luncurkan(mode, nama string) error {
 			return err
 		}
 		return nil
+	}
+	if biner {
+		program, err := programBiner(os.DirFS(folder), s.Jalankan)
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("menjalankan %s: %w", program, syscall.Exec(folder+"/"+program, []string{program}, env))
 	}
 	arg, err := argJalan(s, folder)
 	if err != nil {
@@ -103,6 +111,9 @@ func envAplikasi(s SpekAplikasi, folder string) []string {
 	if tz := os.Getenv("TZ"); tz != "" {
 		m["TZ"] = tz
 	}
+	if s.Jenis == appBiner {
+		m["PATH"] = "/usr/local/bin:/usr/bin:/bin"
+	}
 	for k, v := range s.Env {
 		m[k] = v
 	}
@@ -119,11 +130,15 @@ func envAplikasi(s SpekAplikasi, folder string) []string {
 
 // HasilSiap dicatat peluncur supaya panel tahu cara aplikasi dijalankan.
 type HasilSiap struct {
+	Jenis     string `json:"jenis,omitempty"`
 	Bun       string `json:"bun"`
 	Berkas    string `json:"berkas,omitempty"`
 	Kompilasi bool   `json:"kompilasi"`
 	Catatan   string `json:"catatan,omitempty"`
 }
+
+// terpasang: kodenya sudah pernah disiapkan, jadi boleh dinyalakan.
+func (h HasilSiap) terpasang() bool { return h.Bun != "" || h.Jenis == appBiner }
 
 func bacaHasil(folder string) (h HasilSiap) {
 	b, err := os.ReadFile(filepath.Join(folder, filepath.FromSlash(berkasHasil)))
@@ -171,6 +186,19 @@ func siapkanAplikasi(s SpekAplikasi, folder, bun string, env []string, catatan *
 		}
 		lapor("%d berkas dibuka", n)
 		_ = os.Remove(tandaAmbil)
+	}
+	if s.Jenis == appBiner {
+		program, err := programBiner(os.DirFS(folder), s.Jalankan)
+		if err != nil {
+			return err
+		}
+		if err := bolehJalan(program); err != nil {
+			return err
+		}
+		lapor("Program %s siap dijalankan", program)
+		_ = os.Remove(berkasAOT)
+		b, _ := json.Marshal(HasilSiap{Jenis: appBiner, Berkas: program})
+		return os.WriteFile(berkasHasil, b, 0o644)
 	}
 	jalan := func(ket string, arg ...string) error {
 		lapor("%s", ket)
@@ -237,6 +265,38 @@ func siapkanAplikasi(s SpekAplikasi, folder, bun string, env []string, catatan *
 	_ = os.RemoveAll(folderKerja + "/tmp")
 	_ = os.Mkdir(folderKerja+"/tmp", 0o755)
 	return os.WriteFile(berkasHasil, b, 0o644)
+}
+
+// bolehJalan memberi izin jalan pada program, karena arsip zip dari Windows tidak membawanya. Berkas yang ditulis
+// lewat panel dimiliki root, jadi izinnya tidak bisa diubah dari sini: berkas itu disalin menjadi berkas baru.
+func bolehJalan(program string) error {
+	st, err := os.Stat(program)
+	if err != nil || st.Mode().Perm()&0o111 == 0o111 {
+		return err
+	}
+	if os.Chmod(program, 0o755) == nil {
+		return nil
+	}
+	asal, err := os.Open(program)
+	if err != nil {
+		return err
+	}
+	defer asal.Close()
+	baru, err := os.OpenFile(program+".baru", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(baru, asal)
+	if e := baru.Close(); err == nil {
+		err = e
+	}
+	if err == nil {
+		err = os.Rename(program+".baru", program)
+	}
+	if err != nil {
+		_ = os.Remove(program + ".baru")
+	}
+	return err
 }
 
 // ---- mengambil kode ----
