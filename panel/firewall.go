@@ -166,9 +166,7 @@ func (p *Panel) tulisFirewall(ctx context.Context) (berubah bool, err error) {
 func (p *Panel) tulisFirewallTerkunci() (bool, error) {
 	s := p.setelanFirewall()
 	isi := isiFirewall{Sumber: s.Sumber, JagaSSH: s.JagaSSH, Terbuka: p.portTerbuka(s), Jaringan6: p.jaringan6()}
-	if w := p.simpan.Lihat().Wifi; w != nil && w.Mode == wifiHotspot {
-		isi.Hotspot = w.Antarmuka
-	}
+	isi.Hotspot = p.antarmukaHotspot()
 	for i := range isi.Terbuka {
 		isi.Terbuka[i].Ket = "" // mengganti nama aplikasi tidak perlu memuat ulang aturan
 	}

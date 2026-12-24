@@ -8,7 +8,9 @@
 #   AZZURA_MODUL=database,container sh pasang.sh
 #
 # Pilihannya: aplikasi, database, container, domain, optimasi, pembaruan. Tanpa AZZURA_MODUL, yang menyala sejak
-# awal adalah optimasi dan pembaruan (pembaruan keamanan Debian otomatis). AZZURA_MODUL= (kosong) berarti panel saja.
+# awal adalah optimasi dan pembaruan (pembaruan keamanan Debian otomatis), dan di pemasangan pertama juga hotspot
+# darurat: kalau STB yang punya WiFi tidak dapat jaringan, ia memancarkan WiFi sendiri supaya panel tetap bisa dibuka.
+# AZZURA_MODUL= (kosong) berarti panel saja.
 # AZZURA_PEMBARUAN=1 dipakai pembaruan otomatis: tidak ada paket yang dipasang dan kode awal tidak ditampilkan.
 set -eu
 cd "$(dirname "$0")"
@@ -36,6 +38,13 @@ done
 if [ -z "${AZZURA_MODUL+x}" ]; then
 	[ -e /etc/systemd/system/azzuraoptimasi.service ] || nyala="$nyala azzuraoptimasi.service"
 	[ -e /etc/systemd/system/azzurakeamanan.timer ] || nyala="$nyala azzurakeamanan.timer"
+fi
+# Hotspot darurat hanya disiapkan di pemasangan yang benar-benar baru, dan hanya kalau servernya punya WiFi.
+hotspot=tidak
+if [ -z "${AZZURA_MODUL+x}" ] && [ "$perbarui" != 1 ] && [ ! -e /var/lib/azzurapanel/panel.json ]; then
+	for w in /sys/class/net/wl*; do
+		if [ -e "$w/phy80211" ] || [ -e "$w/wireless" ]; then hotspot=ya; fi
+	done
 fi
 
 # Salin hanya kalau isinya berbeda. Hasilnya 0 kalau ada yang berubah.
@@ -88,6 +97,20 @@ getent passwd azzura-tunnel >/dev/null || useradd --system --user-group --no-cre
 
 # Mode desktop berjalan sebagai pengguna sendiri yang tidak punya hak apa pun selain memakai layar.
 getent passwd azzura-layar >/dev/null || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin azzura-layar
+
+# Disiapkan sebelum panel pertama kali jalan. Kalau gagal, panelnya tetap dipasang.
+hotspot_nama='' hotspot_sandi=''
+if [ $hotspot = ya ]; then
+	echo "Menyiapkan hotspot darurat"
+	export DEBIAN_FRONTEND=noninteractive
+	if { apt-get -qq -o DPkg::Lock::Timeout=300 update &&
+		apt-get -qq -y -o DPkg::Lock::Timeout=300 -o Dpkg::Use-Pty=0 --no-install-recommends install hostapd wpasupplicant iw nftables; } &&
+		hasil=$(/usr/local/bin/azzurapanel wifi siapkan); then
+		hotspot_nama=${hasil% *} hotspot_sandi=${hasil##* }
+	else
+		echo "Hotspot darurat belum bisa disiapkan. Nyalakan nanti dari halaman WiFi (plugin AzzWifi Manager)."
+	fi
+fi
 
 # Alamat panel ditampilkan di layar TV, di atas tulisan login.
 antarmuka=$(ip -o -4 route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
@@ -145,4 +168,14 @@ if [ "$perbarui" != 1 ] && kode=$(/usr/local/bin/azzurapanel kode 2>/dev/null); 
 	echo "Kode di belakang tanda pagar hanya untuk membuat sandi pertama. Kalau lupa, jalankan: azzurapanel kode"
 else
 	echo "AzzuraPanel $VERSI jalan di http://$ip:8088"
+fi
+if [ -n "$hotspot_nama" ]; then
+	echo
+	echo "Kalau STB tidak dapat jaringan selama beberapa menit, misalnya setelah dipindah, ia memancarkan WiFi sendiri:"
+	echo
+	echo "  Nama WiFi  $hotspot_nama"
+	echo "  Sandi      $hotspot_sandi"
+	echo "  Panel      http://10.77.0.1:8088"
+	echo
+	echo "Catat sandinya. Untuk melihatnya lagi: azzurapanel info. Bisa diganti atau dimatikan di halaman WiFi."
 fi

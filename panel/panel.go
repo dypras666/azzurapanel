@@ -129,6 +129,9 @@ func (p *Panel) Latar(ctx context.Context) {
 			go p.pemicuBerkala(ctx, t)
 			go p.segarkanFirewall(ctx)
 			p.aturDNSWifi()
+			if w := p.simpan.Lihat().Wifi; wifiOtomatis && w != nil && (w.Darurat || p.daruratMenyala()) {
+				go p.jagaWifi(ctx)
+			}
 			go p.cekPembaruan(ctx, t)
 		}
 	}

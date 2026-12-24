@@ -112,6 +112,12 @@ func sebagaiRoot(kata, arg, folder string) error {
 		return firewallRoot(folder, arg)
 	case kata == "keamanan" && arg == "":
 		return keamananRoot(folder)
+	case kata == "wifi" && arg == "siapkan": // dipakai pemasang, satu kali di pemasangan pertama
+		s, err := siapkanWifiAwal(folder, (&Panel{}).antarmukaWifi())
+		if err == nil {
+			fmt.Println(s.SSID, s.SandiAwal)
+		}
+		return err
 	case kata == "wifi":
 		return wifiRoot(folder, arg)
 	}

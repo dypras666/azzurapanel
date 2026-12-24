@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestKunciWifi(t *testing.T) {
@@ -338,5 +340,188 @@ func TestWifi(t *testing.T) {
 	}
 	if r, _ := u.web("GET", "/api/v1/wifi", nil); r.StatusCode != 409 {
 		t.Errorf("wifi masih terbuka setelah plugin dimatikan: %d", r.StatusCode)
+	}
+}
+
+// layananWifiUji mencatat apa yang diminta ke layanan WiFi, dan meniru bagian yang belum menyala.
+type layananWifiUji struct {
+	MesinPlugin
+	jejak []string
+}
+
+func (l *layananWifiUji) Segarkan(ctx context.Context, unit string, tunggu bool) error {
+	l.jejak = append(l.jejak, "muat "+unit)
+	return nil
+}
+
+func (l *layananWifiUji) Unit(ctx context.Context, unit []string, nyala bool) error {
+	if !nyala {
+		l.jejak = append(l.jejak, "henti "+strings.Join(unit, ","))
+	}
+	return l.MesinPlugin.Unit(ctx, unit, nyala)
+}
+
+func TestHotspotDarurat(t *testing.T) {
+	wifiOtomatis = false
+	t.Cleanup(func() { wifiOtomatis = true })
+	u := buatUji(t)
+	l := &layananWifiUji{MesinPlugin: u.p.mesinPlugin}
+	u.p.mesinPlugin = l
+	jaringan := true
+	u.p.wifi.antarmuka = func() []string { return []string{"wlan0"} }
+	u.p.wifi.jaringan = func() bool { return jaringan }
+	if x := u.selesai("POST", "/api/v1/plugin/azzwifimanager", nil); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if r, _ := u.web("PUT", "/api/v1/wifi/darurat", map[string]any{"nyala": true, "ssid": "STB"}); r.StatusCode != 400 {
+		t.Errorf("tanpa sandi: %d", r.StatusCode)
+	}
+	if x := u.selesai("PUT", "/api/v1/wifi/darurat", map[string]any{"nyala": true, "ssid": "STB", "sandi": "rahasia123"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	berlaku := func() *isiWifi {
+		t.Helper()
+		s, err := bacaWifi(filepath.Join(u.p.folder, berkasWifi))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	menit := func(n int) {
+		for range n {
+			u.p.jagaWifi(contextUji)
+		}
+	}
+	l.jejak = nil
+	menit(5)
+	jaringan = false
+	menit(menitTanpaJaringan - 1)
+	jaringan = true // jaringan yang hanya hilang sebentar tidak menyalakan apa pun
+	menit(1)
+	jaringan = false
+	menit(menitTanpaJaringan - 1)
+	if len(l.jejak) != 0 || u.p.daruratMenyala() {
+		t.Fatalf("menyala terlalu cepat: %v", l.jejak)
+	}
+	menit(1)
+	if s := berlaku(); s.Mode != wifiHotspot || !s.Darurat || s.Internet || s.Portal || s.SSID != "STB" || !u.p.daruratMenyala() || !slices.Equal(l.jejak, []string{"muat " + unitWifi}) {
+		t.Fatalf("hotspot darurat tidak menyala: %+v %v", s, l.jejak)
+	}
+	if s := u.p.setelanWifi(); s.Mode != wifiMati {
+		t.Errorf("setelan pemilik ikut berubah: %s", s.Mode)
+	}
+	if u.p.antarmukaHotspot() != "wlan0" {
+		t.Error("firewall tidak tahu ada hotspot, jadi perangkat tidak bisa meminta alamat")
+	}
+	_, isi := u.web("GET", "/api/v1/wifi", nil)
+	if d := urai(t, isi); d["mode"] != "mati" || d["darurat"] != true || d["darurat_menyala"] != true {
+		t.Errorf("wifi_lihat: %s", isi)
+	}
+	// Panel terbuka langsung dari hotspot darurat, tanpa halaman sambutan.
+	r := httptest.NewRequest("GET", "http://10.77.0.1/", nil)
+	r.RemoteAddr = "10.77.0.21:4000"
+	if w := httptest.NewRecorder(); u.p.belokSambutan(w, r) {
+		t.Error("dibelokkan ke halaman sambutan")
+	}
+
+	// Nama dan sandi yang diganti selama darurat langsung dipancarkan.
+	l.jejak = nil
+	if x := u.selesai("PUT", "/api/v1/wifi/darurat", map[string]any{"nyala": true, "ssid": "STB Baru", "sandi": "rahasia456"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if s := berlaku(); s.SSID != "STB Baru" || !s.Darurat || s.Kunci != kunciWifi("STB Baru", "rahasia456") || !slices.Equal(l.jejak, []string{"muat " + unitWifi}) {
+		t.Errorf("nama baru belum dipancarkan: %+v %v", s, l.jejak)
+	}
+
+	// Jaringan kembali: WiFi kembali mati seperti pilihan pemilik.
+	jaringan, l.jejak = true, nil
+	menit(1)
+	if s := berlaku(); s.Mode != wifiMati || s.Darurat || u.p.daruratMenyala() || u.p.antarmukaHotspot() != "" || !slices.Equal(l.jejak, []string{"henti " + unitWifi}) {
+		t.Fatalf("hotspot darurat tidak dimatikan: %+v %v", s, l.jejak)
+	}
+
+	// WiFi baru yang dipilih selama darurat harus langsung dipakai, walau layanannya sudah jalan sebagai hotspot.
+	jaringan = false
+	menit(menitTanpaJaringan)
+	l.jejak = nil
+	if x := u.selesai("PUT", "/api/v1/wifi", map[string]any{"mode": "sambung", "ssid": "Rumah Baru", "sandi": "sandirumah"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if s := berlaku(); s.Mode != wifiSambung || s.Darurat || s.SSIDSambung != "Rumah Baru" || !slices.Contains(l.jejak, "muat "+unitWifi) {
+		t.Fatalf("WiFi baru tidak dipakai: %+v %v", s, l.jejak)
+	}
+
+	// Tetap tidak tersambung: darurat lagi, lalu WiFi yang tersimpan dicoba lagi, kecuali panel sedang dibuka dari sana.
+	menit(menitTanpaJaringan)
+	if !berlaku().Darurat {
+		t.Fatal("hotspot darurat tidak menyala lagi setelah gagal menyambung")
+	}
+	u.p.dariHotspot(r)
+	menit(menitCobaSambung + 1)
+	if !berlaku().Darurat {
+		t.Fatal("hotspot dimatikan padahal panel sedang dibuka dari sana")
+	}
+	u.p.wifi.dipakai = time.Now().Add(-2 * jedaDipakai)
+	menit(1)
+	if s := berlaku(); s.Mode != wifiSambung || s.Darurat {
+		t.Fatalf("WiFi tersimpan tidak dicoba lagi: %+v", s)
+	}
+
+	// Panel atau STB dimulai ulang di tengah keadaan darurat: setelan pemilik dicoba dulu.
+	menit(menitTanpaJaringan)
+	k := &u.p.wifi
+	k.darurat, k.daruratDibaca, k.tanpa, k.lama, k.dipakai = false, false, 0, 0, time.Time{}
+	menit(1)
+	if berlaku().Darurat {
+		t.Fatal("sisa hotspot darurat tidak dibereskan setelah panel dimulai ulang")
+	}
+
+	menit(menitTanpaJaringan)
+	if x := u.selesai("PUT", "/api/v1/wifi/darurat", map[string]any{"nyala": false}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if s := berlaku(); s.Darurat || s.Mode != wifiSambung || u.p.setelanWifi().Darurat {
+		t.Errorf("pilihan dimatikan tetapi hotspotnya masih ada: %+v", s)
+	}
+	l.jejak = nil
+	menit(5)
+	if len(l.jejak) != 0 {
+		t.Errorf("masih dijaga setelah dimatikan: %v", l.jejak)
+	}
+}
+
+func TestSiapkanWifiAwal(t *testing.T) {
+	folder := t.TempDir()
+	if _, err := siapkanWifiAwal(folder, nil); err == nil {
+		t.Error("disiapkan padahal tidak ada WiFi")
+	}
+	s, err := siapkanWifiAwal(folder, []string{"wlan0", "wlan1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.Darurat || s.Mode != wifiMati || s.Antarmuka != "wlan0" || cekSSID(s.SSID) != nil || strings.Contains(s.SSID, " ") || cekSandiWifi(s.SandiAwal) != nil || s.Kunci != kunciWifi(s.SSID, s.SandiAwal) {
+		t.Errorf("setelan awal: %+v", s)
+	}
+	simpan, err := bukaSimpanan(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &Panel{folder: folder, simpan: simpan}
+	if d := simpan.Lihat(); d.Wifi == nil || d.Wifi.SandiAwal != s.SandiAwal || d.Sandi != nil || !d.Setelan.CadanganAktif {
+		t.Errorf("panel.json: %+v", d)
+	}
+	if !slices.Contains(p.halamanAktif(), "wifi") {
+		t.Error("halaman WiFi belum ada di panel")
+	}
+	if _, err := siapkanWifiAwal(folder, []string{"wlan0"}); err == nil || simpan.Lihat().Wifi.SandiAwal != s.SandiAwal {
+		t.Error("setelan yang sudah ada ditimpa")
+	}
+	// Sandi buatan pemasang dilupakan begitu diganti, dan tetap ada kalau tidak diganti.
+	x := *s
+	if err := x.aturHotspot(Arg{}); err != nil || x.SandiAwal == "" {
+		t.Errorf("tanpa sandi baru: %v %q", err, x.SandiAwal)
+	}
+	if err := x.aturHotspot(Arg{"sandi": "sandibaru123"}); err != nil || x.SandiAwal != "" {
+		t.Errorf("dengan sandi baru: %v %q", err, x.SandiAwal)
 	}
 }

@@ -227,6 +227,12 @@ func (c *alatCLI) info() {
 		nama = []string{"tidak ada"}
 	}
 	baris("Bagian menyala", "%s", strings.Join(nama, ", "))
+	if w := d.Wifi; w != nil && w.Darurat {
+		baris("Hotspot darurat", "siaga, nama WiFi %s", satuBaris(w.SSID))
+		if w.SandiAwal != "" {
+			baris("", "sandi awal %s", satuBaris(w.SandiAwal))
+		}
+	}
 	baris("Pembaruan otomatis", "%s", map[bool]string{true: "mati", false: "menyala"}[d.Setelan.TanpaPerbarui])
 	cek := bacaCatatanCek(c.folder)
 	switch {
