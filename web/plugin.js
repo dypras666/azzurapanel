@@ -19,6 +19,7 @@ const akibatMati = {
   database: tj('MariaDB berhenti, jadi program yang memakainya tidak bisa membuka datanya. Isi database tetap ada.'),
   container: tj('Halaman Container hilang dari menu dan Podman berhenti. Container dan datanya tetap ada.'),
   domain: tj('Halaman Domain hilang dari menu. Akun Cloudflare yang tersambung tetap diingat.'),
+  terminal: tj('Halaman Terminal hilang dari menu, dan terminal yang sedang terbuka langsung ditutup.'),
   optimasi: tj('CPU, penyimpanan, dan RAM kembali memakai setelan bawaan Debian.'),
   firewall: tj('Semua port yang dipakai program di STB bisa dimasuki lagi dari jaringan.'),
   waf: tj('Permintaan ke alamat publik langsung diteruskan ke aplikasi tanpa disaring.'),

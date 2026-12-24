@@ -70,7 +70,7 @@ const isiLangkah = {
     const d = await coba(minta('GET', 'modul'));
     if (d.gagal) return void (P.isi(judul, null, kotakGalat(d.gagal, () => P.ke('fitur'))), P.kaki(tombol(tj('Lanjut'), lanjut, { jenis: 'utama' })));
     // Saran hanya dicentang pada penyiapan pertama. Setelah itu yang tercentang adalah yang sedang menyala.
-    const l = d.modul, saran = info.panduan ? ['aplikasi', 'database', 'domain', 'optimasi', 'pembaruan', 'firewall'] : [], total = h('p.kecil', { role: 'status', gaya: { flex: '100 1 0' } });
+    const l = d.modul, saran = info.panduan ? ['aplikasi', 'database', 'domain', 'terminal', 'optimasi', 'pembaruan', 'firewall'] : [], total = h('p.kecil', { role: 'status', gaya: { flex: '100 1 0' } });
     const kotak = Object.fromEntries(l.map((m) => [m.id, h('input', { type: 'checkbox', name: m.id, checked: m.aktif || saran.includes(m.id) })]));
     const hitung = () => {
       const dipilih = l.filter((m) => kotak[m.id].checked), disk = dipilih.reduce((n, m) => n + (m.terpasang ? 0 : m.disk_mb), 0), ram = dipilih.reduce((n, m) => n + m.ram_mb, 0);

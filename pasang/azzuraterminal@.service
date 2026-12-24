@@ -1,0 +1,17 @@
+# Satu shell root untuk satu terminal yang terbuka di panel. Sengaja tanpa kotak pasir, sama seperti masuk lewat SSH.
+[Unit]
+Description=AzzuraPanel: terminal
+CollectMode=inactive-or-failed
+
+[Service]
+# Tanda hubung: shell yang berakhir dengan kode selain 0 bukan layanan yang rusak.
+ExecStart=-/usr/local/bin/azzurapanel terminal
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+IgnoreSIGPIPE=no
+# Yang sengaja ditinggal jalan (tmux, nohup) tetap hidup setelah terminalnya ditutup, seperti di SSH.
+KillMode=process
+SendSIGHUP=yes
+TimeoutStopSec=5
+OOMPolicy=continue

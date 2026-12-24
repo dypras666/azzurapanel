@@ -34,6 +34,7 @@ type alat struct {
 	folderApp, folderBun string
 	folderPlugin         string // data tiap plugin
 	folderSkrip          string // skrip plugin jenis alat
+	shell                func(ctx context.Context, kolom, baris int) (Shell, error)
 	folderSistem         string // akar seluruh isi STB untuk pengelola berkas. Kosong: tidak dibuka (mode demo)
 }
 
@@ -63,6 +64,7 @@ type Panel struct {
 	wifi         keadaanWifi
 	waf          keadaanWAF
 	pembaruan    keadaanPembaruan
+	terminal     keadaanTerminal
 
 	kunciCadangan sync.Mutex
 	kunciKode     sync.Mutex
@@ -488,6 +490,12 @@ func (p *Panel) khusus(metode string, ruas []string) func(http.ResponseWriter, *
 		return p.unduhFM
 	case kunci == "POST fm/unggah":
 		return p.unggahFM
+	case kunci == "GET terminal":
+		return p.lihatTerminal
+	case kunci == "POST terminal":
+		return p.izinkanTerminal
+	case kunci == "GET terminal/sambung":
+		return p.sambungTerminal
 	}
 	return nil
 }
@@ -659,6 +667,7 @@ func (p *Panel) keluar(w http.ResponseWriter, r *http.Request) error {
 	}); err != nil {
 		return err
 	}
+	p.tutupTerminal(func(sesi string) bool { return sesi == o.sesi })
 	http.SetCookie(w, &http.Cookie{Name: namaCookie(r), Path: "/", HttpOnly: true, Secure: terenkripsi(r), SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	tulisJSON(w, 200, beres("Sudah keluar"))
 	return nil
@@ -699,6 +708,7 @@ func (p *Panel) gantiSandi(w http.ResponseWriter, r *http.Request) error {
 		d.Sesi = sisaSesi(d.Sesi, func(s Sesi) bool { return s.Hash == o.sesi })
 		return nil
 	})
+	p.tutupTerminal(func(sesi string) bool { return sesi != o.sesi })
 	p.catat(Catatan{Pelaku: o.Nama, Lewat: "web", IP: o.IP, Aksi: "Ganti sandi panel"}, err)
 	if err != nil {
 		return err
