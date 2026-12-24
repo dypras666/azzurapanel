@@ -71,13 +71,13 @@ func luncurkan(mode, nama string) error {
 		if err != nil {
 			return err
 		}
-		return fmt.Errorf("menjalankan %s: %w", program, syscall.Exec(folder+"/"+program, []string{program}, env))
+		return fmt.Errorf("menjalankan %s: %w", program, gantiProses(folder+"/"+program, []string{program}, env))
 	}
 	arg, err := argJalan(s, folder)
 	if err != nil {
 		return err
 	}
-	return fmt.Errorf("menjalankan Bun %s: %w", s.Bun, syscall.Exec(bun, append([]string{"bun"}, arg...), env))
+	return fmt.Errorf("menjalankan Bun %s: %w", s.Bun, gantiProses(bun, append([]string{"bun"}, arg...), env))
 }
 
 // kodeTakJalan dipakai mode "uji" kalau versi Bun itu memakai perintah yang tidak dimiliki prosesor STB.
@@ -93,7 +93,7 @@ func ujiBun(versi string) error {
 	c.Dir, c.Stdout, c.Stderr = "/tmp", os.Stdout, os.Stderr
 	err := c.Run()
 	if x := (*exec.ExitError)(nil); errors.As(err, &x) {
-		if w, ok := x.Sys().(interface{ Signal() syscall.Signal }); ok && w.Signal() == syscall.SIGILL {
+		if w, ok := x.Sys().(interface{ Signal() syscall.Signal }); ok && w.Signal() == sinyalTakDikenal {
 			fmt.Println("prosesor ini tidak mengenal perintah yang dipakai Bun " + versi)
 			os.Exit(kodeTakJalan)
 		}

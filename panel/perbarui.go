@@ -523,9 +523,9 @@ func perbaruiRoot(folder string) error {
 		return errors.New("perintah ini harus dijalankan sebagai root di STB, misalnya: sudo azzurapanel perbarui")
 	}
 	// SSH yang terputus atau Ctrl+C tidak boleh meninggalkan panel setengah terpasang: pemasangannya dibatalkan dengan rapi.
-	ctx, batal := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	ctx, batal := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, sinyalPutus)
 	defer batal()
-	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
+	signal.Notify(make(chan os.Signal, 1), sinyalPipa)
 	m := &pembaru{folder: folder, program: "/usr/local/bin/azzurapanel", kunci: "/run/azzurapanel-perbarui.lock", sementara: "/var/tmp",
 		layanan: layananPanel(), arsitektur: runtime.GOARCH, versi: Versi, batasArsip: batasArsipRilis, tungguSehat: time.Minute, jeda: time.Second,
 		keluar: os.Stdout, kini: time.Now, pegang: kunciBerkas, jalan: jalankanDi, sehat: func() error { return cekSehat(":8088") }}

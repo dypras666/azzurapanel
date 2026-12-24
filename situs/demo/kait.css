@@ -1,0 +1,8 @@
+.situs-muat { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 1.5rem; text-align: center; font: 1rem/1.5 system-ui, sans-serif; color: #fff; background: #0a2b50; }
+.situs-muat p { margin: 0; max-width: 26rem; color: #c4d8ee; }
+.situs-muat strong { font-size: 1.25rem; }
+.situs-muat progress { width: min(16rem, 70vw); accent-color: #63acff; }
+.situs-muat button { min-height: 44px; padding: 0 1.25rem; border: 0; border-radius: 10px; font: inherit; font-weight: 600; color: #0a2b50; background: #fff; cursor: pointer; }
+.situs-kabar { position: fixed; z-index: 98; left: 50%; bottom: 7rem; translate: -50%; width: max-content; max-width: min(26rem, calc(100vw - 2rem)); padding: .75rem 1rem; border-radius: 10px; font-size: .9375rem; color: #fff; background: #1d2935; box-shadow: 0 12px 40px rgb(0 0 0 / .35); }
+.pita a { color: inherit; font-weight: 700; }
+.situs-sandi { margin: 1rem 0 0; text-align: center; }

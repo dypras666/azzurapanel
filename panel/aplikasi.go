@@ -15,7 +15,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 	"unicode/utf8"
 )
@@ -236,7 +235,7 @@ func (p *Panel) buatFolderApp(nama string) error {
 
 // bukaBiasa hanya membuka berkas biasa. Pipa bernama yang dipasang aplikasi tidak bisa menahan panel.
 func bukaBiasa(r *os.Root, nama string) (*os.File, os.FileInfo, error) {
-	f, err := r.OpenFile(nama, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	f, err := r.OpenFile(nama, os.O_RDONLY|tanpaTunggu, 0)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil, galat(404, "berkas %s tidak ada", nama)

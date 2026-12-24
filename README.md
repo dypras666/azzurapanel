@@ -4,6 +4,8 @@ Panel server yang ringan untuk STB dan server kecil berprosesor arm64. Satu prog
 
 ![Ringkasan](docs/layar-ringkasan.png)
 
+**[Coba demonya di browser](https://dypras666.github.io/azzurapanel/)** · [Live demo in English](https://dypras666.github.io/azzurapanel/en/)
+
 ## Perangkat yang cocok
 
 Syaratnya tiga: prosesor **arm64 (64-bit)**, sistem **Debian 13 (trixie)** atau turunannya seperti Armbian, dan **systemd**.

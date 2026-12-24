@@ -39,6 +39,19 @@ type demo struct {
 	zona  string
 }
 
+// alatDemo menyiapkan seluruh tiruan mode demo, termasuk npm, Cloudflare, dan Let's Encrypt tiruan.
+func alatDemo(folder string) (alat, error) {
+	var err error
+	if alamatRegistri, err = registriDemo(); err != nil {
+		return alat{}, err
+	}
+	if alamatCloudflare, alamatACME, err = cloudflareDemo(); err != nil {
+		return alat{}, err
+	}
+	alamatPlugin = "" // katalog bawaan saja
+	return buatDemo().alat(folder), nil
+}
+
 func (d *demo) alat(folder string) alat {
 	d.data = folder
 	return alat{sistem: d, wadah: wadahDemo{d}, maria: mariaDemo{d}, mesin: mesinDemo{d}, tunnel: &tunnelDemo{mulai: map[bool]time.Time{}, tanya: map[string]time.Time{}}, folderApp: filepath.Join(folder, "contoh-aplikasi"), folderBun: filepath.Join(folder, "contoh-bun"),

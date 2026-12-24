@@ -54,7 +54,7 @@ export function kotakLog(isi, nama) {
 }
 
 // Alamat STB yang dipakai perangkat lain di rumah. Lewat alamat publik hanya panelnya yang terbuka, jadi port lain memakai IP rumahnya.
-export const alamatDB = () => (info.dari_internet || ['localhost', '127.0.0.1'].includes(location.hostname) ? info.ip || info.host : location.hostname);
+export const alamatDB = () => (info.demo || info.dari_internet || ['localhost', '127.0.0.1'].includes(location.hostname) ? info.ip || info.host : location.hostname);
 
 export const bukaPort = (n) => h('a.port', { href: `http://${alamatDB()}:${n}`, target: '_blank', rel: 'noopener', title: tj`Buka port ${n} di tab baru` }, tj('port ') + n, ikon('luar'));
 export function tautanPort(p) {
