@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0a2b50">
+<title>Aplikasi ujian CBT di STB: AzzuraPanel</title>
+<meta name="description" content="Coba aplikasi ujian sekolah (CBT) yang berjalan langsung di STB bekas. Demo umum, isinya kembali ke awal setiap jam.">
+<link rel="canonical" href="https://dypras666.github.io/azzurapanel/aplikasi/">
+<link rel="alternate" hreflang="id" href="https://dypras666.github.io/azzurapanel/aplikasi/">
+<link rel="alternate" hreflang="en" href="https://dypras666.github.io/azzurapanel/en/apps/">
+<link rel="alternate" hreflang="x-default" href="https://dypras666.github.io/azzurapanel/en/apps/">
+<meta property="og:title" content="Aplikasi ujian CBT di STB: AzzuraPanel">
+<meta property="og:description" content="Coba aplikasi ujian sekolah (CBT) yang berjalan langsung di STB bekas. Demo umum, isinya kembali ke awal setiap jam.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dypras666.github.io/azzurapanel/aplikasi/">
+<meta property="og:image" content="https://dypras666.github.io/azzurapanel/gambar/cbt-pantau.webp">
+<link rel="icon" href="../ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../ikon-192.png">
+<link rel="stylesheet" href="../gaya.css">
+<script type="module" src="../aplikasi.js"></script>
+</head>
+<body>
+<header class="atas pita">
+  <a class="merek" href="../"><img src="../ikon.svg" alt="" width="32" height="32">AzzuraPanel</a>
+  <nav><a href="../">Beranda</a><a href="#coba">Coba demo</a><a href="#layar">Tampilan</a><a href="#uji">Uji beban</a></nav>
+  <a class="bahasa" href="../en/apps/" lang="en" hreflang="en">English</a>
+</header>
+<main>
+  <section class="muka pita">
+    <div class="kata">
+      <h1>Ujian sekolah dari satu STB bekas</h1>
+      <p>Aplikasi ujian (CBT) ini ditulis dengan Rust dan dijalankan AzzuraPanel di Fiberhome HG680P. Demo di bawah dibuka langsung dari STB itu lewat Cloudflare Tunnel, bukan tiruan di browser.</p>
+      <div class="deret"><a class="tombol" href="https://cbt.azzr.biz.id/">Kerjakan ujian</a><a class="tombol garis" href="https://cbt.azzr.biz.id/admin">Masuk ruang staf</a></div>
+      <p class="kecil" id="keadaan" role="status" data-alamat="https://cbt.azzr.biz.id/api/ujian" data-hidup="STB menyala. Isi demo kembali ke awal {menit} menit lagi." data-mati="Keadaan STB belum bisa dipastikan. Kalau demonya tidak terbuka, STB-nya sedang mati. Tangkapan layarnya ada di bawah.">Memeriksa keadaan STB…</p>
+    </div>
+    <a class="panggung" href="https://cbt.azzr.biz.id/admin"><img src="../gambar/cbt-pantau.webp" alt="Halaman Pantau peserta di ruang staf" width="1280" height="800"></a>
+  </section>
+
+  <section class="pita" id="coba">
+    <h2>Coba demonya</h2>
+    <p class="antar">Siswa langsung masuk tanpa akun. Untuk ruang staf, pilih salah satu akun ini. Di halaman masuknya, tiap akun punya tombol sekali klik.</p>
+    <div class="gulir"><table><thead><tr><th>Peran</th><th>Nama</th><th>Sandi</th><th>Yang bisa dilakukan</th></tr></thead><tbody>
+      <tr><td>Admin</td><td><code>admin</code></td><td><code>demo1234</code></td><td>Semuanya: akun, peran, setelan, dan hasil</td></tr>
+      <tr><td>Guru</td><td><code>guru</code></td><td><code>demo1234</code></td><td>Bank soal, menerbitkan ujian, mengoreksi esai, laporan</td></tr>
+      <tr><td>Wali kelas</td><td><code>wali</code></td><td><code>demo1234</code></td><td>Melihat siswa dan nilai kelas 9A saja</td></tr>
+      <tr><td>Pengawas</td><td><code>pengawas</code></td><td><code>demo1234</code></td><td>Memantau, mengunci, membuka, dan menutup ujian per kelas</td></tr>
+    </tbody></table></div>
+    <p class="antar">Semua isi demo, termasuk akun tambahan, kembali ke awal setiap satu jam. Pengunjung lain bisa melihat apa yang kamu ubah, jadi jangan isi data pribadi. Nama siswa diganti otomatis menjadi Tamu, dan gambar baru tidak disimpan.</p>
+  </section>
+
+  <section class="pita tua" id="layar">
+    <h2>Tampilannya</h2>
+    <ul class="galeri">
+      <li class=""><a href="https://cbt.azzr.biz.id/admin"><img src="../gambar/cbt-pantau.webp" alt="" loading="lazy" width="1280" height="800"><h3>Pantau peserta</h3><p>Siapa yang online, terputus, atau terkunci, dan buka tutup ujian per kelas.</p></a></li>
+      <li class=""><a href="https://cbt.azzr.biz.id/admin"><img src="../gambar/cbt-bank.webp" alt="" loading="lazy" width="1280" height="800"><h3>Bank soal</h3><p>Enam jenis soal, dengan impor dari dokumen Word.</p></a></li>
+      <li class="hp"><a href="https://cbt.azzr.biz.id/"><img src="../gambar/cbt-siswa.webp" alt="" loading="lazy" width="390" height="844"><h3>Halaman siswa</h3><p>Soal diunduh sekali, lalu dikerjakan walau WiFi putus.</p></a></li>
+    </ul>
+    <figure><img class="lebar" src="../gambar/cbt-laporan.webp" alt="" loading="lazy" width="1280" height="800"><figcaption><h3>Laporan</h3><p>Rekap per kelas, sebaran nilai, dan analisis tiap butir soal.</p></figcaption></figure>
+  </section>
+
+  <section class="pita" id="uji">
+    <h2>Uji beban: ujian sekolah di satu STB</h2>
+    <p class="antar"><a href="https://github.com/dypras666/azzurapanel/tree/main/contoh/cbt-rust">Contoh aplikasi ujian (CBT)</a> yang ditulis dengan Rust dijalankan di Fiberhome HG680P (S905X, RAM 2 GB). Semua siswa mengunduh soal pada saat yang sama, lalu semuanya mengirim jawaban pada saat yang sama.</p>
+    <div class="gulir"><table><thead><tr><th>Siswa</th><th>Gagal</th><th>Unduh semua (detik)</th><th>Kirim semua (detik)</th><th>RAM puncak (MB)</th></tr></thead><tbody>
+      <tr><td>100</td><td>0</td><td>3,0</td><td>2,7</td><td>2,8</td></tr>
+      <tr><td>150</td><td>0</td><td>4,3</td><td>4,2</td><td>3,1</td></tr>
+      <tr><td>200</td><td>0</td><td>5,9</td><td>6,0</td><td>4,0</td></tr>
+      <tr><td>300</td><td>0</td><td>10,0</td><td>9,3</td><td>5,1</td></tr>
+      <tr><td>500</td><td>0</td><td>14,9</td><td>14,7</td><td>7,3</td></tr>
+      <tr><td>750</td><td>0</td><td>21,9</td><td>21,7</td><td>10,2</td></tr>
+      <tr><td>1000</td><td>0</td><td>29,1</td><td>28,8</td><td>13,3</td></tr>
+      <tr><td>1500</td><td>0</td><td>45,3</td><td>43,5</td><td>19,0</td></tr>
+      <tr><td>2000</td><td>0</td><td>58,8</td><td>57,5</td><td>25,4</td></tr>
+    </tbody></table></div>
+    <p class="antar">Siswanya ditiru oleh satu PC, paling banyak 160 permintaan sekaligus, dan WiFi tidak ikut diuji. Di kelas sungguhan, ratusan HP tetap butuh beberapa titik akses.</p>
+    <p><a href="https://github.com/dypras666/azzurapanel/tree/main/contoh/cbt-rust">Kode sumber dan cara memasang</a></p>
+  </section>
+</main>
+<footer class="pita">
+  <p>AzzuraPanel {{versi}}. Semua nama, alamat, dan angka di demo hanya contoh.</p>
+  <p><a href="https://github.com/dypras666/azzurapanel">GitHub</a> <a href="https://github.com/dypras666/azzurapanel/releases">Rilis</a> <a href="https://github.com/dypras666/azzurapanel/issues">Laporkan masalah</a></p>
+</footer>
+</body>
+</html>

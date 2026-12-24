@@ -10,6 +10,7 @@ rm -rf paket
 mkdir -p paket
 cp "$hasil" paket/cbt-rust
 cp -r publik paket/publik
+cp -r awal paket/awal
 sed -i.asli "s/NAMA_APLIKASI/${NAMA:-Ujian}/g" paket/publik/*.html
 rm -f paket/publik/*.asli
 tar -czf cbt-rust.tar.gz -C paket .

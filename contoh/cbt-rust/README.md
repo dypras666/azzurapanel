@@ -51,6 +51,12 @@ Akun pertama bernama `admin`. Sandinya ada di log aplikasi, atau atur sendiri le
 
 Memperbarui: unggah arsip baru ke aplikasi yang sama. Data tidak ikut terhapus.
 
+## Mode demo
+
+`MODE_DEMO=1` membuat aplikasi ini aman dibuka untuk umum, seperti [demo di STB asli](https://dypras666.github.io/azzurapanel/aplikasi/). Pasang di aplikasi tersendiri: semua isinya, termasuk akun dan arsip, kembali ke folder `awal/` setiap satu jam (`DEMO_MENIT` mengubah jedanya, 1 sampai 1440 menit). Akun `admin`, `guru`, `wali`, dan `pengawas` memakai sandi `demo1234`, ditampilkan di halaman masuk, dan tidak bisa diubah. Nama siswa diganti menjadi Tamu, gambar baru dan pemulihan cadangan ditolak.
+
+Mode ini menolak menyala di folder yang sudah berisi data ujian. `uji-demo.mjs` mengujinya dari luar.
+
 ## Bentuk berkas impor
 
 ```json

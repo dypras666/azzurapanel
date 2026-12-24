@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0a2b50">
+<title>School exam app on a TV box: AzzuraPanel</title>
+<meta name="description" content="Try a school exam app (CBT) running on a used TV box. Public demo, its data resets every hour.">
+<link rel="canonical" href="https://dypras666.github.io/azzurapanel/en/apps/">
+<link rel="alternate" hreflang="id" href="https://dypras666.github.io/azzurapanel/aplikasi/">
+<link rel="alternate" hreflang="en" href="https://dypras666.github.io/azzurapanel/en/apps/">
+<link rel="alternate" hreflang="x-default" href="https://dypras666.github.io/azzurapanel/en/apps/">
+<meta property="og:title" content="School exam app on a TV box: AzzuraPanel">
+<meta property="og:description" content="Try a school exam app (CBT) running on a used TV box. Public demo, its data resets every hour.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dypras666.github.io/azzurapanel/en/apps/">
+<meta property="og:image" content="https://dypras666.github.io/azzurapanel/gambar/cbt-pantau.webp">
+<link rel="icon" href="../../ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../ikon-192.png">
+<link rel="stylesheet" href="../../gaya.css">
+<script type="module" src="../../aplikasi.js"></script>
+</head>
+<body>
+<header class="atas pita">
+  <a class="merek" href="../"><img src="../../ikon.svg" alt="" width="32" height="32">AzzuraPanel</a>
+  <nav><a href="../">Home</a><a href="#coba">Try it</a><a href="#layar">Screens</a><a href="#uji">Load test</a></nav>
+  <a class="bahasa" href="../../aplikasi/" lang="id" hreflang="id">Indonesia</a>
+</header>
+<main>
+  <section class="muka pita">
+    <div class="kata">
+      <h1>School exams from one used TV box</h1>
+      <p>This exam app (CBT) is written in Rust and run by AzzuraPanel on a Fiberhome HG680P. The demo below opens straight from that box through a Cloudflare Tunnel. It is not simulated in your browser. The app itself is in Indonesian.</p>
+      <div class="deret"><a class="tombol" href="https://cbt.azzr.biz.id/">Take the exam</a><a class="tombol garis" href="https://cbt.azzr.biz.id/admin">Open the staff room</a></div>
+      <p class="kecil" id="keadaan" role="status" data-alamat="https://cbt.azzr.biz.id/api/ujian" data-hidup="The box is up. The demo resets in {menit} minutes." data-mati="The state of the box could not be confirmed. If the demo does not open, the box is off. Screenshots are below.">Checking the box…</p>
+    </div>
+    <a class="panggung" href="https://cbt.azzr.biz.id/admin"><img src="../../gambar/cbt-pantau.webp" alt="The participant monitor in the staff room" width="1280" height="800"></a>
+  </section>
+
+  <section class="pita" id="coba">
+    <h2>Try the demo</h2>
+    <p class="antar">Students enter without an account. For the staff room, pick one of these accounts. The sign-in page has a one-click button for each.</p>
+    <div class="gulir"><table><thead><tr><th>Role</th><th>Name</th><th>Password</th><th>What it can do</th></tr></thead><tbody>
+      <tr><td>Admin</td><td><code>admin</code></td><td><code>demo1234</code></td><td>Everything: accounts, roles, settings, and results</td></tr>
+      <tr><td>Teacher</td><td><code>guru</code></td><td><code>demo1234</code></td><td>Question bank, publishing exams, grading essays, reports</td></tr>
+      <tr><td>Homeroom teacher</td><td><code>wali</code></td><td><code>demo1234</code></td><td>Sees students and scores of class 9A only</td></tr>
+      <tr><td>Proctor</td><td><code>pengawas</code></td><td><code>demo1234</code></td><td>Monitors, locks, opens, and closes the exam per class</td></tr>
+    </tbody></table></div>
+    <p class="antar">Everything in the demo, including added accounts, resets every hour. Other visitors can see what you change, so do not enter personal data. Student names are replaced automatically with Tamu (guest), and new images are not saved.</p>
+  </section>
+
+  <section class="pita tua" id="layar">
+    <h2>What it looks like</h2>
+    <ul class="galeri">
+      <li class=""><a href="https://cbt.azzr.biz.id/admin"><img src="../../gambar/cbt-pantau.webp" alt="" loading="lazy" width="1280" height="800"><h3>Participant monitor</h3><p>Who is online, disconnected, or locked, and opening or closing the exam per class.</p></a></li>
+      <li class=""><a href="https://cbt.azzr.biz.id/admin"><img src="../../gambar/cbt-bank.webp" alt="" loading="lazy" width="1280" height="800"><h3>Question bank</h3><p>Six question types, with import from Word documents.</p></a></li>
+      <li class="hp"><a href="https://cbt.azzr.biz.id/"><img src="../../gambar/cbt-siswa.webp" alt="" loading="lazy" width="390" height="844"><h3>Student page</h3><p>Questions are downloaded once and answered even when WiFi drops.</p></a></li>
+    </ul>
+    <figure><img class="lebar" src="../../gambar/cbt-laporan.webp" alt="" loading="lazy" width="1280" height="800"><figcaption><h3>Reports</h3><p>Class summary, score distribution, and analysis of every question.</p></figcaption></figure>
+  </section>
+
+  <section class="pita" id="uji">
+    <h2>Load test: a school exam on one TV box</h2>
+    <p class="antar">The <a href="https://github.com/dypras666/azzurapanel/tree/main/contoh/cbt-rust">sample exam app (CBT)</a>, written in Rust, running on a Fiberhome HG680P (S905X, 2 GB RAM). Every student downloads the questions at the same moment, then everyone submits at the same moment.</p>
+    <div class="gulir"><table><thead><tr><th>Students</th><th>Failed</th><th>All downloaded (seconds)</th><th>All submitted (seconds)</th><th>Peak RAM (MB)</th></tr></thead><tbody>
+      <tr><td>100</td><td>0</td><td>3.0</td><td>2.7</td><td>2.8</td></tr>
+      <tr><td>150</td><td>0</td><td>4.3</td><td>4.2</td><td>3.1</td></tr>
+      <tr><td>200</td><td>0</td><td>5.9</td><td>6.0</td><td>4.0</td></tr>
+      <tr><td>300</td><td>0</td><td>10.0</td><td>9.3</td><td>5.1</td></tr>
+      <tr><td>500</td><td>0</td><td>14.9</td><td>14.7</td><td>7.3</td></tr>
+      <tr><td>750</td><td>0</td><td>21.9</td><td>21.7</td><td>10.2</td></tr>
+      <tr><td>1000</td><td>0</td><td>29.1</td><td>28.8</td><td>13.3</td></tr>
+      <tr><td>1500</td><td>0</td><td>45.3</td><td>43.5</td><td>19.0</td></tr>
+      <tr><td>2000</td><td>0</td><td>58.8</td><td>57.5</td><td>25.4</td></tr>
+    </tbody></table></div>
+    <p class="antar">The students were simulated by one PC with at most 160 requests at a time, and WiFi was not part of the test. In a real classroom, hundreds of phones still need several access points.</p>
+    <p><a href="https://github.com/dypras666/azzurapanel/tree/main/contoh/cbt-rust">Source code and installation (Indonesian)</a></p>
+  </section>
+</main>
+<footer class="pita">
+  <p>AzzuraPanel {{versi}}. All names, addresses and numbers in the demo are samples.</p>
+  <p><a href="https://github.com/dypras666/azzurapanel">GitHub</a> <a href="https://github.com/dypras666/azzurapanel/releases">Releases</a> <a href="https://github.com/dypras666/azzurapanel/issues">Report a problem</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,26 @@
+[
+ {
+  "garam": "1d507b7bac99c58cff0f977c142b0b12",
+  "kelas": "",
+  "nama": "guru",
+  "peran": "guru",
+  "sandi": "b787dfe5b4e5d21e67ab788f1982a7eabc74e3aae5bc1122d0cd60b16f5873bd",
+  "tampil": "Rina Wulandari"
+ },
+ {
+  "garam": "21c0f0594daa79800caf1826208e527d",
+  "kelas": "9A",
+  "nama": "wali",
+  "peran": "wali",
+  "sandi": "fb940093316b0728bdc4f56d0aa164e01e526d708a605a65c147f40aebc94a95",
+  "tampil": "Dedi Kurnia"
+ },
+ {
+  "garam": "3fa5e4ac957d161de77e405533e7210d",
+  "kelas": "",
+  "nama": "pengawas",
+  "peran": "pengawas",
+  "sandi": "d9142ccf0c8987a9c3bc5a90d71ac8408593c25823a118c9172c77cfdc56374f",
+  "tampil": "Pengawas Ruang 1"
+ }
+]

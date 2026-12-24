@@ -46,7 +46,7 @@ Setelah itu panel memperbarui diri sendiri dari rilis di repo ini.
 
 ## Contoh: ujian sekolah (CBT)
 
-[contoh/cbt-rust](contoh/cbt-rust) adalah aplikasi ujian yang ditulis dengan Rust: ada ruang admin, guru, wali kelas, dan pengawas, bank soal, serta laporan. Di STB Fiberhome HG680P (RAM 2 GB), uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal. [Hasil lengkap dan cara mengujinya](contoh/cbt-rust#hasil-uji-beban).
+[contoh/cbt-rust](contoh/cbt-rust) adalah aplikasi ujian yang ditulis dengan Rust: ada ruang admin, guru, wali kelas, dan pengawas, bank soal, serta laporan. Di STB Fiberhome HG680P (RAM 2 GB), uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal. [Coba demonya di STB asli](https://dypras666.github.io/azzurapanel/aplikasi/). [Hasil lengkap dan cara mengujinya](contoh/cbt-rust#hasil-uji-beban).
 
 ## Dokumentasi
 

@@ -1,0 +1,125 @@
+{
+ "judul": "Simulasi Ujian Kelas 9",
+ "menit": 90,
+ "soal": [
+  {
+   "id": 1,
+   "jenis": "pgk",
+   "kunci": [
+    0,
+    2
+   ],
+   "pilihan": [
+    "Indonesia",
+    "Jepang",
+    "Vietnam",
+    "India"
+   ],
+   "tanya": "Manakah yang termasuk negara anggota ASEAN?"
+  },
+  {
+   "id": 2,
+   "jenis": "bs",
+   "kunci": 0,
+   "pilihan": [
+    "Benar",
+    "Salah"
+   ],
+   "tanya": "Proklamasi kemerdekaan Indonesia dibacakan pada 17 Agustus 1945."
+  },
+  {
+   "id": 3,
+   "jenis": "jodoh",
+   "kanan": [
+    "Denpasar",
+    "Bandung",
+    "Jambi",
+    "Medan"
+   ],
+   "kiri": [
+    "Jawa Barat",
+    "Jambi",
+    "Bali"
+   ],
+   "kunci": [
+    1,
+    2,
+    0
+   ],
+   "tanya": "Jodohkan provinsi dengan ibu kotanya."
+  },
+  {
+   "id": 4,
+   "jenis": "isian",
+   "kunci": [
+    "Bangkok"
+   ],
+   "tanya": "Ibu kota negara Thailand adalah ..."
+  },
+  {
+   "id": 5,
+   "jenis": "esai",
+   "tanya": "Jelaskan dengan kalimatmu sendiri mengapa kerja sama antarnegara di Asia Tenggara penting bagi Indonesia."
+  },
+  {
+   "gambar": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20172%22%20font-family%3D%22sans-serif%22%3E%3Crect%20width%3D%22300%22%20height%3D%22172%22%20fill%3D%22%23fff%22%2F%3E%3Cline%20x1%3D%2212%22%20y1%3D%22150%22%20x2%3D%22292%22%20y2%3D%22150%22%20stroke%3D%22%23888%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%22135%22%20width%3D%2234%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2025%25)%22%2F%3E%3Ctext%20x%3D%2237%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EA%3C%2Ftext%3E%3Ctext%20x%3D%2237%22%20y%3D%22129%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E10%3C%2Ftext%3E%3Crect%20x%3D%2266%22%20y%3D%2255.5%22%20width%3D%2234%22%20height%3D%2294.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2065%25)%22%2F%3E%3Ctext%20x%3D%2283%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EB%3C%2Ftext%3E%3Ctext%20x%3D%2283%22%20y%3D%2249.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E63%3C%2Ftext%3E%3Crect%20x%3D%22112%22%20y%3D%2296%22%20width%3D%2234%22%20height%3D%2254%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2060%25)%22%2F%3E%3Ctext%20x%3D%22129%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EC%3C%2Ftext%3E%3Ctext%20x%3D%22129%22%20y%3D%2290%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E36%3C%2Ftext%3E%3Crect%20x%3D%22158%22%20y%3D%2216.5%22%20width%3D%2234%22%20height%3D%22133.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2055%25)%22%2F%3E%3Ctext%20x%3D%22175%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3ED%3C%2Ftext%3E%3Ctext%20x%3D%22175%22%20y%3D%2210.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E89%3C%2Ftext%3E%3Crect%20x%3D%22204%22%20y%3D%2257%22%20width%3D%2234%22%20height%3D%2293%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2050%25)%22%2F%3E%3Ctext%20x%3D%22221%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EE%3C%2Ftext%3E%3Ctext%20x%3D%22221%22%20y%3D%2251%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E62%3C%2Ftext%3E%3Crect%20x%3D%22250%22%20y%3D%2297.5%22%20width%3D%2234%22%20height%3D%2252.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2045%25)%22%2F%3E%3Ctext%20x%3D%22267%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EF%3C%2Ftext%3E%3Ctext%20x%3D%22267%22%20y%3D%2291.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E35%3C%2Ftext%3E%3C%2Fsvg%3E",
+   "id": 6,
+   "kunci": 0,
+   "pilihan": [
+    "45",
+    "48",
+    "51",
+    "54"
+   ],
+   "tanya": "Berapa jumlah nilai batang A dan F pada diagram?"
+  },
+  {
+   "gambar": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20172%22%20font-family%3D%22sans-serif%22%3E%3Crect%20width%3D%22300%22%20height%3D%22172%22%20fill%3D%22%23fff%22%2F%3E%3Cline%20x1%3D%2212%22%20y1%3D%22150%22%20x2%3D%22292%22%20y2%3D%22150%22%20stroke%3D%22%23888%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2279.5%22%20width%3D%2234%22%20height%3D%2270.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2054%25)%22%2F%3E%3Ctext%20x%3D%2237%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EA%3C%2Ftext%3E%3Ctext%20x%3D%2237%22%20y%3D%2273.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E47%3C%2Ftext%3E%3Crect%20x%3D%2266%22%20y%3D%22120%22%20width%3D%2234%22%20height%3D%2230%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2049%25)%22%2F%3E%3Ctext%20x%3D%2283%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EB%3C%2Ftext%3E%3Ctext%20x%3D%2283%22%20y%3D%22114%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E20%3C%2Ftext%3E%3Crect%20x%3D%22112%22%20y%3D%2240.5%22%20width%3D%2234%22%20height%3D%22109.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2044%25)%22%2F%3E%3Ctext%20x%3D%22129%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EC%3C%2Ftext%3E%3Ctext%20x%3D%22129%22%20y%3D%2234.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E73%3C%2Ftext%3E%3Crect%20x%3D%22158%22%20y%3D%2281%22%20width%3D%2234%22%20height%3D%2269%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2039%25)%22%2F%3E%3Ctext%20x%3D%22175%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3ED%3C%2Ftext%3E%3Ctext%20x%3D%22175%22%20y%3D%2275%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E46%3C%2Ftext%3E%3Crect%20x%3D%22204%22%20y%3D%22121.5%22%20width%3D%2234%22%20height%3D%2228.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2034%25)%22%2F%3E%3Ctext%20x%3D%22221%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EE%3C%2Ftext%3E%3Ctext%20x%3D%22221%22%20y%3D%22115.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E19%3C%2Ftext%3E%3Crect%20x%3D%22250%22%20y%3D%2242%22%20width%3D%2234%22%20height%3D%22108%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2029%25)%22%2F%3E%3Ctext%20x%3D%22267%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EF%3C%2Ftext%3E%3Ctext%20x%3D%22267%22%20y%3D%2236%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E72%3C%2Ftext%3E%3C%2Fsvg%3E",
+   "id": 7,
+   "kunci": 3,
+   "pilihan": [
+    "42",
+    "46",
+    "50",
+    "54"
+   ],
+   "tanya": "Berapa selisih nilai tertinggi dan terendah pada diagram?"
+  },
+  {
+   "gambar": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20172%22%20font-family%3D%22sans-serif%22%3E%3Crect%20width%3D%22300%22%20height%3D%22172%22%20fill%3D%22%23fff%22%2F%3E%3Cline%20x1%3D%2212%22%20y1%3D%22150%22%20x2%3D%22292%22%20y2%3D%22150%22%20stroke%3D%22%23888%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2224%22%20width%3D%2234%22%20height%3D%22126%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2038%25)%22%2F%3E%3Ctext%20x%3D%2237%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EA%3C%2Ftext%3E%3Ctext%20x%3D%2237%22%20y%3D%2218%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E84%3C%2Ftext%3E%3Crect%20x%3D%2266%22%20y%3D%2264.5%22%20width%3D%2234%22%20height%3D%2285.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2033%25)%22%2F%3E%3Ctext%20x%3D%2283%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EB%3C%2Ftext%3E%3Ctext%20x%3D%2283%22%20y%3D%2258.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E57%3C%2Ftext%3E%3Crect%20x%3D%22112%22%20y%3D%22105%22%20width%3D%2234%22%20height%3D%2245%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2028%25)%22%2F%3E%3Ctext%20x%3D%22129%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EC%3C%2Ftext%3E%3Ctext%20x%3D%22129%22%20y%3D%2299%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E30%3C%2Ftext%3E%3Crect%20x%3D%22158%22%20y%3D%2225.5%22%20width%3D%2234%22%20height%3D%22124.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2068%25)%22%2F%3E%3Ctext%20x%3D%22175%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3ED%3C%2Ftext%3E%3Ctext%20x%3D%22175%22%20y%3D%2219.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E83%3C%2Ftext%3E%3Crect%20x%3D%22204%22%20y%3D%2266%22%20width%3D%2234%22%20height%3D%2284%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2063%25)%22%2F%3E%3Ctext%20x%3D%22221%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EE%3C%2Ftext%3E%3Ctext%20x%3D%22221%22%20y%3D%2260%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E56%3C%2Ftext%3E%3Crect%20x%3D%22250%22%20y%3D%22106.5%22%20width%3D%2234%22%20height%3D%2243.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2058%25)%22%2F%3E%3Ctext%20x%3D%22267%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EF%3C%2Ftext%3E%3Ctext%20x%3D%22267%22%20y%3D%22100.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E29%3C%2Ftext%3E%3C%2Fsvg%3E",
+   "id": 8,
+   "kunci": 2,
+   "pilihan": [
+    "329",
+    "334",
+    "339",
+    "344"
+   ],
+   "tanya": "Berapa jumlah seluruh nilai pada diagram?"
+  },
+  {
+   "gambar": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20172%22%20font-family%3D%22sans-serif%22%3E%3Crect%20width%3D%22300%22%20height%3D%22172%22%20fill%3D%22%23fff%22%2F%3E%3Cline%20x1%3D%2212%22%20y1%3D%22150%22%20x2%3D%22292%22%20y2%3D%22150%22%20stroke%3D%22%23888%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2288.5%22%20width%3D%2234%22%20height%3D%2261.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2067%25)%22%2F%3E%3Ctext%20x%3D%2237%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EA%3C%2Ftext%3E%3Ctext%20x%3D%2237%22%20y%3D%2282.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E41%3C%2Ftext%3E%3Crect%20x%3D%2266%22%20y%3D%22129%22%20width%3D%2234%22%20height%3D%2221%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2062%25)%22%2F%3E%3Ctext%20x%3D%2283%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EB%3C%2Ftext%3E%3Ctext%20x%3D%2283%22%20y%3D%22123%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E14%3C%2Ftext%3E%3Crect%20x%3D%22112%22%20y%3D%2249.5%22%20width%3D%2234%22%20height%3D%22100.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2057%25)%22%2F%3E%3Ctext%20x%3D%22129%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EC%3C%2Ftext%3E%3Ctext%20x%3D%22129%22%20y%3D%2243.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E67%3C%2Ftext%3E%3Crect%20x%3D%22158%22%20y%3D%2290%22%20width%3D%2234%22%20height%3D%2260%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2052%25)%22%2F%3E%3Ctext%20x%3D%22175%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3ED%3C%2Ftext%3E%3Ctext%20x%3D%22175%22%20y%3D%2284%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E40%3C%2Ftext%3E%3Crect%20x%3D%22204%22%20y%3D%22130.5%22%20width%3D%2234%22%20height%3D%2219.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2047%25)%22%2F%3E%3Ctext%20x%3D%22221%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EE%3C%2Ftext%3E%3Ctext%20x%3D%22221%22%20y%3D%22124.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E13%3C%2Ftext%3E%3Crect%20x%3D%22250%22%20y%3D%2251%22%20width%3D%2234%22%20height%3D%2299%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2042%25)%22%2F%3E%3Ctext%20x%3D%22267%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EF%3C%2Ftext%3E%3Ctext%20x%3D%22267%22%20y%3D%2245%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E66%3C%2Ftext%3E%3C%2Fsvg%3E",
+   "id": 9,
+   "kunci": 1,
+   "pilihan": [
+    "-31",
+    "-25",
+    "-19",
+    "-13"
+   ],
+   "tanya": "Berapa hasil kali nilai batang B dan 3, dikurangi nilai batang C?"
+  },
+  {
+   "gambar": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20172%22%20font-family%3D%22sans-serif%22%3E%3Crect%20width%3D%22300%22%20height%3D%22172%22%20fill%3D%22%23fff%22%2F%3E%3Cline%20x1%3D%2212%22%20y1%3D%22150%22%20x2%3D%22292%22%20y2%3D%22150%22%20stroke%3D%22%23888%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2233%22%20width%3D%2234%22%20height%3D%22117%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2051%25)%22%2F%3E%3Ctext%20x%3D%2237%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EA%3C%2Ftext%3E%3Ctext%20x%3D%2237%22%20y%3D%2227%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E78%3C%2Ftext%3E%3Crect%20x%3D%2266%22%20y%3D%2273.5%22%20width%3D%2234%22%20height%3D%2276.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2046%25)%22%2F%3E%3Ctext%20x%3D%2283%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EB%3C%2Ftext%3E%3Ctext%20x%3D%2283%22%20y%3D%2267.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E51%3C%2Ftext%3E%3Crect%20x%3D%22112%22%20y%3D%22114%22%20width%3D%2234%22%20height%3D%2236%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2041%25)%22%2F%3E%3Ctext%20x%3D%22129%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EC%3C%2Ftext%3E%3Ctext%20x%3D%22129%22%20y%3D%22108%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E24%3C%2Ftext%3E%3Crect%20x%3D%22158%22%20y%3D%2234.5%22%20width%3D%2234%22%20height%3D%22115.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2036%25)%22%2F%3E%3Ctext%20x%3D%22175%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3ED%3C%2Ftext%3E%3Ctext%20x%3D%22175%22%20y%3D%2228.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E77%3C%2Ftext%3E%3Crect%20x%3D%22204%22%20y%3D%2275%22%20width%3D%2234%22%20height%3D%2275%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2031%25)%22%2F%3E%3Ctext%20x%3D%22221%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EE%3C%2Ftext%3E%3Ctext%20x%3D%22221%22%20y%3D%2269%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E50%3C%2Ftext%3E%3Crect%20x%3D%22250%22%20y%3D%22115.5%22%20width%3D%2234%22%20height%3D%2234.5%22%20rx%3D%223%22%20fill%3D%22hsl(40%2012%25%2026%25)%22%2F%3E%3Ctext%20x%3D%22267%22%20y%3D%22166%22%20font-size%3D%2212%22%20text-anchor%3D%22middle%22%3EF%3C%2Ftext%3E%3Ctext%20x%3D%22267%22%20y%3D%22109.5%22%20font-size%3D%2211%22%20text-anchor%3D%22middle%22%3E23%3C%2Ftext%3E%3C%2Fsvg%3E",
+   "id": 10,
+   "kunci": 0,
+   "pilihan": [
+    "101",
+    "108",
+    "115",
+    "122"
+   ],
+   "tanya": "Berapa jumlah nilai batang A dan F pada diagram?"
+  }
+ ]
+}

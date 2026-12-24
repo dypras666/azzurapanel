@@ -24,7 +24,7 @@
 <body>
 <header class="atas pita">
   <a class="merek" href="./"><img src="../ikon.svg" alt="" width="32" height="32">AzzuraPanel</a>
-  <nav><a href="#tampilan">Screens</a><a href="#isi">Features</a><a href="#pasang">Install</a><a href="#lisensi">License</a></nav>
+  <nav><a href="#tampilan">Screens</a><a href="#isi">Features</a><a href="apps/">Apps</a><a href="#pasang">Install</a><a href="#lisensi">License</a></nav>
   <a class="bahasa" href="../" lang="id" hreflang="id">Bahasa Indonesia</a>
 </header>
 <main>
@@ -78,21 +78,11 @@
     </dl>
   </section>
 
-  <section class="pita" id="uji">
-    <h2>Load test: a school exam on one TV box</h2>
-    <p class="antar">The <a href="https://github.com/dypras666/azzurapanel/tree/main/contoh/cbt-rust">sample exam app (CBT)</a>, written in Rust, running on a Fiberhome HG680P (S905X, 2 GB RAM). Every student downloads the questions at the same moment, then everyone submits at the same moment.</p>
-    <div class="gulir"><table><thead><tr><th>Students</th><th>Failed</th><th>All downloaded (seconds)</th><th>All submitted (seconds)</th><th>Peak RAM (MB)</th></tr></thead><tbody>
-      <tr><td>100</td><td>0</td><td>3.0</td><td>2.7</td><td>2.8</td></tr>
-      <tr><td>150</td><td>0</td><td>4.3</td><td>4.2</td><td>3.1</td></tr>
-      <tr><td>200</td><td>0</td><td>5.9</td><td>6.0</td><td>4.0</td></tr>
-      <tr><td>300</td><td>0</td><td>10.0</td><td>9.3</td><td>5.1</td></tr>
-      <tr><td>500</td><td>0</td><td>14.9</td><td>14.7</td><td>7.3</td></tr>
-      <tr><td>750</td><td>0</td><td>21.9</td><td>21.7</td><td>10.2</td></tr>
-      <tr><td>1000</td><td>0</td><td>29.1</td><td>28.8</td><td>13.3</td></tr>
-      <tr><td>1500</td><td>0</td><td>45.3</td><td>43.5</td><td>19.0</td></tr>
-      <tr><td>2000</td><td>0</td><td>58.8</td><td>57.5</td><td>25.4</td></tr>
-    </tbody></table></div>
-    <p class="antar">The students were simulated by one PC with at most 160 requests at a time, and WiFi was not part of the test. In a real classroom, hundreds of phones still need several access points.</p>
+  <section class="pita" id="contoh">
+    <h2>Sample app: school exams (CBT)</h2>
+    <p class="antar">An exam app with rooms for admins, teachers, homeroom teachers, and proctors, run by this panel on a Fiberhome HG680P. A load test with 2000 simulated students finished with no failed submissions, at a peak of 25.4 MB of RAM.</p>
+    <p class="antar"><a href="apps/">Try the demo on the real box and see the test results</a></p>
+    <a href="apps/"><img class="lebar" src="../gambar/cbt-pantau.webp" alt="" loading="lazy" width="1280" height="800"></a>
   </section>
 
   <section class="pita" id="pasang">

@@ -1,0 +1,13 @@
+{
+ "acak": false,
+ "batas": 3,
+ "buka": "",
+ "kelas": [
+  "9A",
+  "9B"
+ ],
+ "kkm": 70,
+ "penuh": false,
+ "tertutup": [],
+ "tutup": ""
+}

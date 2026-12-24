@@ -67,9 +67,19 @@ async function ambil(cara, alamat, isi) {
   return data;
 }
 
+// Di demo, data server kembali ke awal setiap jam. Yang sedang mengerjakan didaftarkan lagi supaya bisa lanjut.
+const daftarUlang = async (e) => e.status === 401 && peserta?.demo && !!(await ambil('POST', '/api/masuk', peserta).catch(() => null));
+const ulangDemo = () => peserta?.demo && h('button', { onclick: async () => {
+  for (const k of ['kerja', 'paket', 'peserta']) await tulis(k, null);
+  location.reload();
+} }, 'Coba lagi dari awal');
+
 // lewatAntrean mengambil nomor antrean, menunggu sampai gilirannya, lalu menjalankan kerja(tiket).
 async function lewatAntrean(jenis, kerja, kabar) {
-  const baru = () => ambil('POST', '/api/antre', { peserta: peserta.id, jenis });
+  const baru = () => ambil('POST', '/api/antre', { peserta: peserta.id, jenis }).catch(async (e) => {
+    if (!(await daftarUlang(e))) throw e;
+    return ambil('POST', '/api/antre', { peserta: peserta.id, jenis });
+  });
   let t = await baru();
   for (;;) {
     kabar(t);
@@ -192,7 +202,8 @@ async function kabari() {
       simpanKerja();
       if (mengerjakan) gambarKerja?.();
     }
-  } catch {
+  } catch (e) {
+    await daftarUlang(e);
     putusSejak ||= Date.now(); // tanpa jaringan: dicoba lagi di kabar berikutnya
   }
   mengabari = false;
@@ -220,10 +231,10 @@ async function layarMasuk(pesan) {
       onsubmit: async (e) => {
         e.preventDefault();
         tombol.disabled = true;
-        const p = { id: peserta?.id || idBaru(), nama: nama.value.trim(), nomor: no.value.trim(), kelas: kelas.value.trim(), kode: kode.value.trim(), sandi: sandi.value.trim() };
+        const p = { id: peserta?.id || idBaru(), nama: info?.demo ? 'Tamu' : nama.value.trim(), nomor: info?.demo && !info.daftar ? '0' : no.value.trim(), kelas: kelas.value.trim(), kode: kode.value.trim(), sandi: sandi.value.trim() };
         try {
           const j = await ambil('POST', '/api/masuk', p);
-          peserta = { ...p, nama: j.nama || p.nama, kelas: j.kelas ?? p.kelas, batas: j.batas, acak: !!info?.acak, penuh: !!info?.penuh };
+          peserta = { ...p, nama: j.nama || p.nama, kelas: j.kelas ?? p.kelas, batas: j.batas, acak: !!info?.acak, penuh: !!info?.penuh, demo: !!info?.demo };
           await tulis('peserta', peserta);
           if (j.terkirim) return layarHasil(j);
           layarUnduh();
@@ -234,8 +245,9 @@ async function layarMasuk(pesan) {
       },
     },
     jadwal && h('p.redup', {}, jadwal + '.'),
-    !info?.daftar && h('label', {}, 'Nama lengkap', nama),
-    h('label', {}, 'Nomor peserta', no),
+    info?.demo && h('p.redup', {}, `Demo umum: namamu dibuat otomatis, dan semua isinya kembali ke awal ${Math.max(1, Math.round(info.demo.sisa / 60))} menit lagi.`),
+    !info?.daftar && !info?.demo && h('label', {}, 'Nama lengkap', nama),
+    (info?.daftar || !info?.demo) && h('label', {}, 'Nomor peserta', no),
     info?.daftar ? h('label', {}, 'Sandi peserta (lihat kartu pesertamu)', sandi) : h('label', {}, 'Kelas', kelas),
     (!info || info.kode) && h('label', {}, 'Kode ujian', kode),
     galat, tombol),
@@ -445,7 +457,7 @@ async function layarKirim() {
     judul.textContent = 'Jawaban belum terkirim';
     angka.textContent = '!';
     ket.textContent = `${e.message}. Jawabanmu masih tersimpan di perangkat ini. Panggil guru.`;
-    catatan.replaceChildren(h('button.utama', { onclick: layarKirim }, 'Coba kirim lagi'));
+    catatan.replaceChildren(h('button.utama', { onclick: layarKirim }, 'Coba kirim lagi'), ulangDemo() || '');
     return;
   }
   kerja.terkirim = true;
@@ -460,7 +472,7 @@ function layarHasil(j) {
     h('div.angka.nilai', {}, j.nilai == null ? '✓' : String(j.nilai)),
     h('p', {}, j.esai ? `${peserta.nama}, nilaimu keluar setelah ${j.esai} jawaban esai dikoreksi guru.`
       : j.jumlah ? `${peserta.nama}, kamu benar ${j.benar} dari ${j.jumlah} soal.` : 'Terima kasih.'),
-    h('p.redup', {}, 'Halaman ini boleh ditutup.'),
+    peserta.demo ? ulangDemo() : h('p.redup', {}, 'Halaman ini boleh ditutup.'),
   ));
 }
 

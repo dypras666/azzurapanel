@@ -1,0 +1,46 @@
+{"id": "0a22292b570e53acc0f3b8e87148c015", "kelas": "9A", "nama": "Adi Saputra", "nomor": "901", "t": "masuk", "w": "@-2700"}
+{"id": "0a22292b570e53acc0f3b8e87148c015", "t": "unduh", "w": "@-2680"}
+{"id": "ce59165c1b29102185bbe9c78cc4b2ef", "kelas": "9B", "nama": "Bunga Lestari", "nomor": "902", "t": "masuk", "w": "@-2665"}
+{"id": "0a22292b570e53acc0f3b8e87148c015", "ms": "@-2655", "t": "mulai", "w": "@-2655", "jawab": 6}
+{"id": "ce59165c1b29102185bbe9c78cc4b2ef", "t": "unduh", "w": "@-2645"}
+{"id": "857f426cb4d342c2b40e8aa7b0b3c0f8", "kelas": "9A", "nama": "Cahya Ramadhan", "nomor": "903", "t": "masuk", "w": "@-2630"}
+{"id": "ce59165c1b29102185bbe9c78cc4b2ef", "ms": "@-2620", "t": "mulai", "w": "@-2620", "jawab": 3}
+{"id": "857f426cb4d342c2b40e8aa7b0b3c0f8", "t": "unduh", "w": "@-2610"}
+{"id": "0582271121c100de7345a7e679691c89", "kelas": "9B", "nama": "Dewi Anggraini", "nomor": "904", "t": "masuk", "w": "@-2595"}
+{"id": "857f426cb4d342c2b40e8aa7b0b3c0f8", "ms": "@-2585", "t": "mulai", "w": "@-2585", "jawab": 9}
+{"id": "0582271121c100de7345a7e679691c89", "t": "unduh", "w": "@-2575"}
+{"id": "da059a144a65fd698aa04e8e49380004", "kelas": "9A", "nama": "Eko Prasetyo", "nomor": "905", "t": "masuk", "w": "@-2560"}
+{"id": "0582271121c100de7345a7e679691c89", "ms": "@-2550", "t": "mulai", "w": "@-2550", "jawab": 10}
+{"id": "da059a144a65fd698aa04e8e49380004", "t": "unduh", "w": "@-2540"}
+{"id": "fe18329093928640412d70f52b470a3d", "kelas": "9B", "nama": "Fitri Handayani", "nomor": "906", "t": "masuk", "w": "@-2525"}
+{"id": "da059a144a65fd698aa04e8e49380004", "ms": "@-2515", "t": "mulai", "w": "@-2515", "jawab": 5}
+{"id": "fe18329093928640412d70f52b470a3d", "t": "unduh", "w": "@-2505"}
+{"id": "c718e7be8b51ce1cc313789100e68a18", "kelas": "9A", "nama": "Galih Pratama", "nomor": "907", "t": "masuk", "w": "@-2490"}
+{"id": "fe18329093928640412d70f52b470a3d", "ms": "@-2480", "t": "mulai", "w": "@-2480", "jawab": 8}
+{"id": "c718e7be8b51ce1cc313789100e68a18", "t": "unduh", "w": "@-2470"}
+{"id": "c8bda439b35c506daba51bcd37e000cd", "kelas": "9B", "nama": "Hana Safitri", "nomor": "908", "t": "masuk", "w": "@-2455"}
+{"id": "c718e7be8b51ce1cc313789100e68a18", "ms": "@-2445", "t": "mulai", "w": "@-2445", "jawab": 10}
+{"id": "c8bda439b35c506daba51bcd37e000cd", "t": "unduh", "w": "@-2435"}
+{"id": "a06239213c36e96d01c8b81e5ae8d656", "kelas": "9A", "nama": "Indra Kusuma", "nomor": "909", "t": "masuk", "w": "@-2420"}
+{"id": "c8bda439b35c506daba51bcd37e000cd", "ms": "@-2410", "t": "mulai", "w": "@-2410", "jawab": 4}
+{"id": "a06239213c36e96d01c8b81e5ae8d656", "t": "unduh", "w": "@-2400"}
+{"id": "bc106ba0023aee92d652131d0e6179fd", "kelas": "9B", "nama": "Jihan Maharani", "nomor": "910", "t": "masuk", "w": "@-2385"}
+{"id": "a06239213c36e96d01c8b81e5ae8d656", "ms": "@-2375", "t": "mulai", "w": "@-2375", "jawab": 10}
+{"id": "bc106ba0023aee92d652131d0e6179fd", "t": "unduh", "w": "@-2365"}
+{"id": "de936ad8aee7fd8f451719114b352c32", "kelas": "9A", "nama": "Kevin Pranata", "nomor": "911", "t": "masuk", "w": "@-2350"}
+{"id": "bc106ba0023aee92d652131d0e6179fd", "ms": "@-2340", "t": "mulai", "w": "@-2340", "jawab": 10}
+{"id": "de936ad8aee7fd8f451719114b352c32", "t": "unduh", "w": "@-2330"}
+{"id": "b4b133a3c1dc041ed0ff2fd1c10255f8", "kelas": "9B", "nama": "Laras Ayuningtyas", "nomor": "912", "t": "masuk", "w": "@-2315"}
+{"id": "de936ad8aee7fd8f451719114b352c32", "ms": "@-2305", "t": "mulai", "w": "@-2305", "jawab": 7}
+{"id": "b4b133a3c1dc041ed0ff2fd1c10255f8", "t": "unduh", "w": "@-2295"}
+{"id": "b4b133a3c1dc041ed0ff2fd1c10255f8", "ms": "@-2270", "t": "mulai", "w": "@-2270", "jawab": 10}
+{"id": "ce59165c1b29102185bbe9c78cc4b2ef", "jenis": "pindah tab atau aplikasi", "jumlah": 3, "kunci": true, "t": "langgar", "w": "@-2045"}
+{"id": "857f426cb4d342c2b40e8aa7b0b3c0f8", "jenis": "pindah tab atau aplikasi", "jumlah": 1, "kunci": false, "t": "langgar", "w": "@-1990"}
+{"id": "fe18329093928640412d70f52b470a3d", "jenis": "pindah tab atau aplikasi", "jumlah": 2, "kunci": false, "t": "langgar", "w": "@-1825"}
+{"id": "c8bda439b35c506daba51bcd37e000cd", "jenis": "pindah tab atau aplikasi", "jumlah": 4, "kunci": true, "t": "langgar", "w": "@-1715"}
+{"id": "bc106ba0023aee92d652131d0e6179fd", "jenis": "pindah tab atau aplikasi", "jumlah": 1, "kunci": false, "t": "langgar", "w": "@-1605"}
+{"benar": 5, "esai": {"5": "Supaya tidak perang dan bisa saling bantu kalau ada bencana."}, "id": "0582271121c100de7345a7e679691c89", "jawaban": {"1": [0, 2], "10": 1, "2": 0, "3": [0, 1, 2], "4": "bangkok", "6": 0, "7": 0, "8": 2, "9": 3}, "jumlah": 10, "mulai": "@-2550", "oleh": null, "selesai": "@-1005", "t": "kirim", "w": "@-1005"}
+{"benar": 5, "esai": {"5": "Karena negara tetangga saling membutuhkan, misalnya untuk berdagang beras dan menjaga keamanan laut bersama."}, "id": "c718e7be8b51ce1cc313789100e68a18", "jawaban": {"1": [0, 2], "10": 1, "2": 0, "3": [0, 1, 2], "4": "bangkok", "6": 0, "7": 0, "8": 2, "9": 2}, "jumlah": 10, "mulai": "@-2445", "oleh": null, "selesai": "@-810", "t": "kirim", "w": "@-810"}
+{"benar": 5, "esai": {"5": "Karena negara tetangga saling membutuhkan, misalnya untuk berdagang beras dan menjaga keamanan laut bersama."}, "id": "a06239213c36e96d01c8b81e5ae8d656", "jawaban": {"1": [0, 2], "10": 1, "2": 0, "3": [0, 1, 2], "4": "bangkok", "6": 0, "7": 2, "8": 2, "9": 0}, "jumlah": 10, "mulai": "@-2375", "oleh": null, "selesai": "@-680", "t": "kirim", "w": "@-680"}
+{"benar": 6, "esai": {"5": "Supaya tidak perang dan bisa saling bantu kalau ada bencana."}, "id": "bc106ba0023aee92d652131d0e6179fd", "jawaban": {"1": [0, 2], "10": 1, "2": 0, "3": [0, 1, 2], "4": "bangkok", "6": 0, "7": 0, "8": 2, "9": 1}, "jumlah": 10, "mulai": "@-2340", "oleh": null, "selesai": "@-615", "t": "kirim", "w": "@-615"}
+{"benar": 5, "esai": {"5": "Supaya tidak perang dan bisa saling bantu kalau ada bencana."}, "id": "b4b133a3c1dc041ed0ff2fd1c10255f8", "jawaban": {"1": [0, 2], "10": 1, "2": 0, "3": [0, 1, 2], "4": "bangkok", "6": 0, "7": 2, "8": 2, "9": 3}, "jumlah": 10, "mulai": "@-2270", "oleh": null, "selesai": "@-485", "t": "kirim", "w": "@-485"}

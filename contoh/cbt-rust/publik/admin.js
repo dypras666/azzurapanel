@@ -275,6 +275,24 @@ function layarMasuk(pesan) {
   h('label', {}, 'Nama pengguna', nama), h('label', {}, 'Sandi', sandi), galat, tombol)),
   h('p.redup', {}, 'Akun pertama bernama admin. Sandinya ada di variabel SANDI_GURU, atau di log aplikasi ini di panel kalau belum diatur.')));
   (nama.value ? sandi : nama).focus();
+  // Di demo, akun dan sandinya ditampilkan. Satu klik langsung masuk.
+  fetch('/api/ujian', { cache: 'no-store' }).then((r) => r.json()).then(({ demo }) => {
+    if (!demo || !tombol.isConnected) return;
+    const f = tombol.closest('form');
+    layar.querySelector('.sempit > .redup').replaceWith(kotak('Akun demo', h('div.isi', {},
+      h('table', {}, h('tbody', {}, demo.akun.map((a) => h('tr', {}, h('td', {}, a.sebutan), h('td', {}, a.nama), h('td', {}, demo.sandi),
+        h('td', {}, h('button.mini', { onclick: () => { nama.value = a.nama; sandi.value = demo.sandi; f.requestSubmit(); } }, 'Masuk')))))),
+      h('p.redup', {}, `Semua isi demo kembali ke awal ${Math.max(1, Math.round(demo.sisa / 60))} menit lagi. Jangan isi data pribadi.`))));
+  }).catch(() => {});
+}
+
+// Pita demo di atas ruang staf: kapan isinya kembali ke awal, dan tombol untuk mengembalikannya sekarang.
+async function pitaDemo() {
+  const { demo } = await fetch('/api/ujian', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({}));
+  const pita = document.getElementById('demo');
+  pita.hidden = !demo;
+  if (demo) pita.replaceChildren(h('span', {}, `Demo umum. Semua isinya kembali ke awal ${Math.max(1, Math.round(demo.sisa / 60))} menit lagi.`),
+    h('button.mini', { onclick: () => ambil('POST', 'ulang').then(() => location.reload(), (e) => alert(e.message)) }, 'Kembalikan sekarang'));
 }
 
 // ---- kerangka ----
@@ -305,6 +323,7 @@ function susun() {
   document.getElementById('peran').textContent = (saya.sebutan || saya.peran) + (saya.kelas ? ' ' + saya.kelas : '');
   document.getElementById('keluar').onclick = () => ambil('POST', 'keluar').catch(() => {}).finally(() => layarMasuk());
   buka(sessionStorage.getItem('cbt-staf-menu'));
+  pitaDemo();
 }
 
 // ---- pantau ----
@@ -363,11 +382,11 @@ function layarPantau(wadah) {
     const semuaTutup = d.tertutup.includes('*');
     const tutupKah = (k) => semuaTutup || d.tertutup.some((x) => x.toLowerCase() === k.toLowerCase());
     const yangTampak = saya.izin.includes('kelas') && !kelola() ? semuaKelas.filter((k) => k.toLowerCase() === (saya.kelas || '').toLowerCase()) : semuaKelas;
-    pintu.replaceChildren(h('span.redup', {}, 'Buka tutup ujian:'),
+    pintu.replaceChildren(...[h('span.redup', {}, 'Buka tutup ujian:'),
       ...yangTampak.map((k) => h('button.mini' + (tutupKah(k) ? '.utama' : ''), { title: tutupKah(k) ? 'Klik untuk membuka' : 'Klik untuk menutup', onclick: () => setPintu(k, !tutupKah(k)) }, `${k}: ${tutupKah(k) ? 'tutup' : 'buka'}`)),
       yangTampak.length === semuaKelas.length && h('button.mini', { onclick: () => confirm('Tutup ujian untuk semua kelas? Yang sedang mengerjakan tertahan sampai dibuka lagi.') && setPintu('*', true) }, 'Tutup semua'),
       yangTampak.length === semuaKelas.length && h('button.mini', { onclick: () => setPintu('*', false) }, 'Buka semua'),
-      d.tertutup.length > 0 && h('span.cap', {}, semuaTutup ? 'Semua kelas ditutup' : 'Ditutup: ' + d.tertutup.join(', ')));
+      d.tertutup.length > 0 && h('span.cap', {}, semuaTutup ? 'Semua kelas ditutup' : 'Ditutup: ' + d.tertutup.join(', '))].filter(Boolean));
     pintu.hidden = !bolehKunci;
     judul.textContent = d.judul;
     rincian.textContent = `${d.soal} soal · ${d.menit} menit · paket ${kb(d.ukuran)}` + (d.batas ? ` · terkunci setelah ${d.batas} pelanggaran` : '');

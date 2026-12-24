@@ -43,7 +43,7 @@ jobs:
 
       - name: Bangun situs
         run: |
-          for f in situs/situs.js situs/demo/*.js; do node --check --input-type=module <"$f"; done
+          for f in situs/*.js situs/demo/*.js; do node --check --input-type=module <"$f"; done
           bash situs/bangun.sh dist/situs
 
       - name: Siapkan Pages

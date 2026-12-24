@@ -9,7 +9,8 @@
 // Semua data ada di folder aplikasi: data.jsonl (satu baris per kejadian peserta), soal.json (ujian yang sedang
 // dipakai), bank.json, staf.json, dan setelan.json. Setelan lewat variabel lingkungan: PORT, KODE_UJIAN,
 // SANDI_GURU (sandi akun "admin"; kalau kosong dibuatkan, disimpan di sandi-guru.txt, dan ditulis ke log),
-// SELISIH_JAM (bawaan 7, WIB).
+// SELISIH_JAM (bawaan 7, WIB), MODE_DEMO (1: demo umum, lihat src/demo.rs).
+mod demo;
 mod sandi;
 
 use serde_json::{json, Map, Value};
@@ -134,6 +135,7 @@ struct Negara {
     catatan: fs::File,
     sandi: String,
     kode: String,
+    demo: demo::Demo,
 }
 
 struct Jawab {
@@ -152,11 +154,15 @@ fn kini() -> u64 {
 
 // waktu_lokal memberi "2026-12-24 14:03:05" dalam WIB (atau selisih jam dari variabel SELISIH_JAM).
 fn waktu_lokal() -> String {
+    waktu(kini())
+}
+
+fn waktu(ms: u64) -> String {
     let selisih: i64 = std::env::var("SELISIH_JAM")
         .ok()
         .and_then(|x| x.parse().ok())
         .unwrap_or(7);
-    let d = (kini() / 1000) as i64 + selisih * 3600;
+    let d = (ms / 1000) as i64 + selisih * 3600;
     let (hari, sisa) = (d.div_euclid(86400), d.rem_euclid(86400));
     let z = hari + 719468;
     let era = z.div_euclid(146097);
@@ -477,6 +483,10 @@ fn muat_ujian() -> Result<Ujian, String> {
 
 impl Negara {
     fn catat(&mut self, baris: Value, pastikan: bool) {
+        let baris = baris.to_string();
+        if !self.demo.boleh_catat(baris.len()) {
+            return;
+        }
         let _ = writeln!(self.catatan, "{baris}");
         if pastikan {
             let _ = self.catatan.sync_data(); // hanya kiriman jawaban yang dipastikan sampai ke microSD
@@ -559,6 +569,7 @@ fn putar_ulang(peserta: &mut HashMap<String, Peserta>, urut: &mut u64) {
             Some("mulai") => {
                 if let Some(p) = peserta.get_mut(&id) {
                     (p.bekerja, p.mulai_ms) = (true, v["ms"].as_u64().unwrap_or(0));
+                    p.jawab = v["jawab"].as_i64().unwrap_or(0); // hanya ada di data awal mode demo
                 }
             }
             Some("pindah") => {
@@ -599,6 +610,7 @@ fn putar_ulang(peserta: &mut HashMap<String, Peserta>, urut: &mut u64) {
                         v["benar"].as_i64(),
                         v["jumlah"].as_i64(),
                     );
+                    p.jawab = p.jawab.max(p.jumlah.unwrap_or(0));
                     p.esai = v["esai"]
                         .as_object()
                         .into_iter()
@@ -772,15 +784,24 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
     }
     let mut n = n.lock().unwrap_or_else(|e| e.into_inner());
     let n = &mut *n;
+    demo::periksa(n);
     match (cara, jalur) {
-        ("GET", "/api/ujian") => js(
-            json!({ "judul": n.ujian.judul, "menit": n.ujian.menit, "soal": n.ujian.soal.len(), "versi": n.ujian.versi, "ukuran": n.ujian.paket.len(), "kode": !n.kode.is_empty(), "kelas": n.kelas, "batas": n.batas,
-                "daftar": !n.daftar.is_empty(), "buka": n.lain["buka"], "tutup": n.lain["tutup"], "acak": n.lain["acak"], "penuh": n.lain["penuh"] }),
-            200,
-        ),
+        ("GET", "/api/ujian") => Jawab {
+            // Di demo, halaman lain boleh menanyakan apakah server ini sedang hidup.
+            tajuk: if demo::nyala() {
+                "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n"
+            } else {
+                "Cache-Control: no-store\r\n"
+            },
+            ..js(
+                json!({ "judul": n.ujian.judul, "menit": n.ujian.menit, "soal": n.ujian.soal.len(), "versi": n.ujian.versi, "ukuran": n.ujian.paket.len(), "kode": !n.kode.is_empty(), "kelas": n.kelas, "batas": n.batas,
+                "daftar": !n.daftar.is_empty(), "buka": n.lain["buka"], "tutup": n.lain["tutup"], "acak": n.lain["acak"], "penuh": n.lain["penuh"], "demo": demo::kabar(n) }),
+                200,
+            )
+        },
         ("POST", "/api/masuk") => {
             let b = urai(badan);
-            let (id, mut nama, nomor, mut kelas) = (
+            let (id, mut nama, mut nomor, mut kelas) = (
                 teks(&b, "id", 64),
                 teks(&b, "nama", 60),
                 teks(&b, "nomor", 20),
@@ -789,6 +810,12 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
             let resmi = !n.daftar.is_empty();
             if !hex(&id, 32) || nomor.is_empty() || (nama.is_empty() && !resmi) {
                 return galat(400, "nama dan nomor peserta wajib diisi");
+            }
+            if demo::nyala() && !resmi {
+                (nama, nomor) = match demo::tamu(n, &id) {
+                    Ok(x) => x,
+                    Err(j) => return j,
+                };
             }
             if !n.kode.is_empty() && !sama(&teks(&b, "kode", 64), &n.kode) {
                 return galat(403, "kode ujian salah");
@@ -1051,8 +1078,11 @@ fn api(n: &Mutex<Negara>, cara: &str, jalur: &str, tanya: &str, izin: &str, bada
                 .sesi
                 .get(izin.strip_prefix("Bearer ").unwrap_or(""))
                 .map(|s| s.nama.clone());
-            let j = staf(n, cara, jalur, izin, badan);
             let bagian: Vec<&str> = jalur["/api/staf/".len()..].split('/').collect();
+            let j = match demo::staf(n, cara, &bagian, izin, badan) {
+                Some(j) => j,
+                None => staf(n, cara, jalur, izin, badan),
+            };
             if let (true, Some(siapa), Some(apa)) = (
                 cara != "GET" && j.status == 200,
                 siapa,
@@ -1147,6 +1177,7 @@ fn masuk_staf(m: &Mutex<Negara>, badan: &[u8]) -> Jawab {
         if n.gagal
             .get(&nama)
             .is_some_and(|(k, sampai)| *k >= 5 && kini() < *sampai)
+            && !demo::nyala()
         {
             return galat(429, "terlalu banyak percobaan, tunggu satu menit");
         }
@@ -2518,7 +2549,13 @@ fn layani(n: &Mutex<Negara>, s: TcpStream) -> Option<()> {
             isi: b"Alamat tidak sah".to_vec(),
         },
         Some(jalur) => {
-            let batas = if jalur.starts_with("/api/staf/bank") || jalur == "/api/staf/cadangan" {
+            let batas = if demo::nyala() {
+                if jalur.starts_with("/api/staf/bank") {
+                    512 << 10
+                } else {
+                    32 << 10
+                }
+            } else if jalur.starts_with("/api/staf/bank") || jalur == "/api/staf/cadangan" {
                 MAKS_SOAL
             } else if jalur == "/api/kirim" || jalur == "/api/kabar" {
                 256 << 10
@@ -2557,26 +2594,9 @@ fn layani(n: &Mutex<Negara>, s: TcpStream) -> Option<()> {
     w.flush().ok()
 }
 
-fn main() {
-    let ujian = muat_ujian().unwrap_or_else(|e| {
-        eprintln!("gagal: {e}");
-        std::process::exit(1)
-    });
-    let mut sandi = std::env::var("SANDI_GURU")
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-    if sandi.is_empty() {
-        sandi = fs::read_to_string("sandi-guru.txt")
-            .unwrap_or_default()
-            .trim()
-            .to_string();
-        if sandi.is_empty() {
-            sandi = acak(5);
-            let _ = fs::write("sandi-guru.txt", &sandi);
-        }
-        println!("Halaman staf ada di /admin. Nama pengguna: admin, sandi: {sandi} (ganti lewat variabel SANDI_GURU)");
-    }
+// muat_negara membaca semua data dari folder aplikasi.
+fn muat_negara(sandi: String, kode: String) -> Result<Negara, String> {
+    let ujian = muat_ujian()?;
     let _ = fs::remove_file("data.jsonl.baru"); // sisa penghapusan log yang terputus di tengah jalan
     let (mut peserta, mut urut) = (HashMap::new(), 0);
     putar_ulang(&mut peserta, &mut urut);
@@ -2584,7 +2604,7 @@ fn main() {
         .create(true)
         .append(true)
         .open("data.jsonl")
-        .expect("data.jsonl tidak bisa dibuka");
+        .map_err(|e| format!("data.jsonl tidak bisa dibuka: {e}"))?;
     let daftar = |nama: &str| -> Option<Vec<Value>> { muat(nama)?.as_array().cloned() };
     let akun = daftar("staf.json").unwrap_or_default();
     // Bank soal yang belum ada diisi dengan soal ujian yang sedang dipakai, supaya ada yang bisa langsung dilihat.
@@ -2609,20 +2629,7 @@ fn main() {
         .max()
         .unwrap_or(0);
     let setelan = muat("setelan.json").unwrap_or(Value::Null);
-    let port: u16 = std::env::var("PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(3000);
-    let dengar = Arc::new(TcpListener::bind(("0.0.0.0", port)).expect("port tidak bisa dipakai"));
-    println!(
-        "Jalan di port {port}: {} soal, paket {} KB, {} peserta dipulihkan, {} soal di bank, {} akun staf",
-        ujian.soal.len(),
-        ujian.paket.len().div_ceil(1024),
-        peserta.len(),
-        bank.len(),
-        akun.len() + 1
-    );
-    let negara = Arc::new(Mutex::new(Negara {
+    Ok(Negara {
         ujian,
         peserta,
         urut,
@@ -2640,11 +2647,62 @@ fn main() {
         antre: Vec::new(),
         catatan,
         sandi,
-        kode: std::env::var("KODE_UJIAN")
+        kode,
+        demo: demo::Demo::default(),
+    })
+}
+
+fn main() {
+    let gagal = |e: String| -> ! {
+        eprintln!("gagal: {e}");
+        std::process::exit(1)
+    };
+    if std::env::var("MODE_DEMO").is_ok_and(|x| x.trim() == "1") {
+        if let Err(e) = demo::mulai() {
+            gagal(e);
+        }
+    }
+    let mut sandi = std::env::var("SANDI_GURU")
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    if demo::nyala() {
+        sandi = demo::SANDI.into();
+    }
+    if sandi.is_empty() {
+        sandi = fs::read_to_string("sandi-guru.txt")
             .unwrap_or_default()
             .trim()
-            .to_string(),
-    }));
+            .to_string();
+        if sandi.is_empty() {
+            sandi = acak(5);
+            let _ = fs::write("sandi-guru.txt", &sandi);
+        }
+        println!("Halaman staf ada di /admin. Nama pengguna: admin, sandi: {sandi} (ganti lewat variabel SANDI_GURU)");
+    }
+    let kode = std::env::var("KODE_UJIAN")
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let mut n = match muat_negara(sandi, kode) {
+        Ok(n) => n,
+        Err(e) => gagal(e),
+    };
+    demo::tandai(&mut n);
+    let port: u16 = std::env::var("PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(3000);
+    let dengar = Arc::new(TcpListener::bind(("0.0.0.0", port)).expect("port tidak bisa dipakai"));
+    println!(
+        "Jalan di port {port}: {} soal, paket {} KB, {} peserta dipulihkan, {} soal di bank, {} akun staf",
+        n.ujian.soal.len(),
+        n.ujian.paket.len().div_ceil(1024),
+        n.peserta.len(),
+        n.bank.len(),
+        n.akun.len() + 1
+    );
+    let negara = Arc::new(Mutex::new(n));
     let pekerja: Vec<_> = (0..PEKERJA)
         .map(|_| {
             let (dengar, negara) = (dengar.clone(), negara.clone());

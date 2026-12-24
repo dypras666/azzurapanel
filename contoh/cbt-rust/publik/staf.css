@@ -35,6 +35,9 @@ body.masuk #sisi { display: none; }
 
 /* Isi */
 main { padding: 12px 16px 32px; min-width: 0; }
+#kanan { min-width: 0; }
+#demo:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 16px; background: var(--stabilo); font-size: .85rem; }
+body.masuk #demo { display: none; }
 .judul { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 3px double var(--tinta); }
 h1 { margin: 0; font: 700 1.3rem/1.25 var(--serif); }
 .judul span { color: var(--redup); font-size: .85rem; }

@@ -4,16 +4,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 keluar=${1:-dist/situs}
 rm -rf "$keluar"
-mkdir -p "$keluar/demo" "$keluar/gambar" "$keluar/en"
+mkdir -p "$keluar/demo" "$keluar/gambar" "$keluar/aplikasi" "$keluar/en/apps"
 
-cp situs/index.html situs/gaya.css situs/situs.js LICENSE "$keluar/"
+cp situs/index.html situs/gaya.css situs/situs.js situs/aplikasi.js LICENSE "$keluar/"
+cp situs/aplikasi/index.html "$keluar/aplikasi/"
 cp situs/en/index.html "$keluar/en/"
+cp situs/en/apps/index.html "$keluar/en/apps/"
 cp web/ikon.svg web/ikon-192.png "$keluar/"
 cp situs/gambar/*.webp "$keluar/gambar/"
 touch "$keluar/.nojekyll"
 versi=$(sed -n 's/^const Versi = "\(.*\)"$/\1/p' panel/inti.go)
 [ -n "$versi" ] || { echo "Versi tidak ditemukan di panel/inti.go" >&2; exit 1; }
-sed -i "s/{{versi}}/$versi/g" "$keluar/index.html" "$keluar/en/index.html"
+sed -i "s/{{versi}}/$versi/g" "$keluar/index.html" "$keluar/en/index.html" "$keluar/aplikasi/index.html" "$keluar/en/apps/index.html"
 
 # Panel di STB ada di akar alamat (/), sedangkan demo ada di dalam folder. Jadi alamat berkasnya dibuat relatif.
 cp -r web/. situs/demo/. "$keluar/demo/"

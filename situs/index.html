@@ -24,7 +24,7 @@
 <body>
 <header class="atas pita">
   <a class="merek" href="./"><img src="ikon.svg" alt="" width="32" height="32">AzzuraPanel</a>
-  <nav><a href="#tampilan">Tampilan</a><a href="#isi">Isi panel</a><a href="#pasang">Pasang</a><a href="#lisensi">Lisensi</a></nav>
+  <nav><a href="#tampilan">Tampilan</a><a href="#isi">Isi panel</a><a href="aplikasi/">Aplikasi</a><a href="#pasang">Pasang</a><a href="#lisensi">Lisensi</a></nav>
   <a class="bahasa" href="en/" lang="en" hreflang="en">English</a>
 </header>
 <main>
@@ -78,21 +78,11 @@
     </dl>
   </section>
 
-  <section class="pita" id="uji">
-    <h2>Uji beban: ujian sekolah di satu STB</h2>
-    <p class="antar"><a href="https://github.com/dypras666/azzurapanel/tree/main/contoh/cbt-rust">Contoh aplikasi ujian (CBT)</a> yang ditulis dengan Rust dijalankan di Fiberhome HG680P (S905X, RAM 2 GB). Semua siswa mengunduh soal pada saat yang sama, lalu semuanya mengirim jawaban pada saat yang sama.</p>
-    <div class="gulir"><table><thead><tr><th>Siswa</th><th>Gagal</th><th>Unduh semua (detik)</th><th>Kirim semua (detik)</th><th>RAM puncak (MB)</th></tr></thead><tbody>
-      <tr><td>100</td><td>0</td><td>3,0</td><td>2,7</td><td>2,8</td></tr>
-      <tr><td>150</td><td>0</td><td>4,3</td><td>4,2</td><td>3,1</td></tr>
-      <tr><td>200</td><td>0</td><td>5,9</td><td>6,0</td><td>4,0</td></tr>
-      <tr><td>300</td><td>0</td><td>10,0</td><td>9,3</td><td>5,1</td></tr>
-      <tr><td>500</td><td>0</td><td>14,9</td><td>14,7</td><td>7,3</td></tr>
-      <tr><td>750</td><td>0</td><td>21,9</td><td>21,7</td><td>10,2</td></tr>
-      <tr><td>1000</td><td>0</td><td>29,1</td><td>28,8</td><td>13,3</td></tr>
-      <tr><td>1500</td><td>0</td><td>45,3</td><td>43,5</td><td>19,0</td></tr>
-      <tr><td>2000</td><td>0</td><td>58,8</td><td>57,5</td><td>25,4</td></tr>
-    </tbody></table></div>
-    <p class="antar">Siswanya ditiru oleh satu PC, paling banyak 160 permintaan sekaligus, dan WiFi tidak ikut diuji. Di kelas sungguhan, ratusan HP tetap butuh beberapa titik akses.</p>
+  <section class="pita" id="contoh">
+    <h2>Contoh aplikasi: ujian sekolah (CBT)</h2>
+    <p class="antar">Aplikasi ujian dengan ruang admin, guru, wali kelas, dan pengawas, dijalankan panel ini di Fiberhome HG680P. Uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal, dengan RAM puncak 25,4 MB.</p>
+    <p class="antar"><a href="aplikasi/">Coba demo di STB asli dan lihat hasil ujinya</a></p>
+    <a href="aplikasi/"><img class="lebar" src="gambar/cbt-pantau.webp" alt="" loading="lazy" width="1280" height="800"></a>
   </section>
 
   <section class="pita" id="pasang">
