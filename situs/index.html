@@ -78,6 +78,23 @@
     </dl>
   </section>
 
+  <section class="pita" id="uji">
+    <h2>Uji beban: ujian sekolah di satu STB</h2>
+    <p class="antar"><a href="https://github.com/dypras666/azzurapanel/tree/main/contoh/cbt-rust">Contoh aplikasi ujian (CBT)</a> yang ditulis dengan Rust dijalankan di Fiberhome HG680P (S905X, RAM 2 GB). Semua siswa mengunduh soal pada saat yang sama, lalu semuanya mengirim jawaban pada saat yang sama.</p>
+    <div class="gulir"><table><thead><tr><th>Siswa</th><th>Gagal</th><th>Unduh semua (detik)</th><th>Kirim semua (detik)</th><th>RAM puncak (MB)</th></tr></thead><tbody>
+      <tr><td>100</td><td>0</td><td>3,0</td><td>2,7</td><td>2,8</td></tr>
+      <tr><td>150</td><td>0</td><td>4,3</td><td>4,2</td><td>3,1</td></tr>
+      <tr><td>200</td><td>0</td><td>5,9</td><td>6,0</td><td>4,0</td></tr>
+      <tr><td>300</td><td>0</td><td>10,0</td><td>9,3</td><td>5,1</td></tr>
+      <tr><td>500</td><td>0</td><td>14,9</td><td>14,7</td><td>7,3</td></tr>
+      <tr><td>750</td><td>0</td><td>21,9</td><td>21,7</td><td>10,2</td></tr>
+      <tr><td>1000</td><td>0</td><td>29,1</td><td>28,8</td><td>13,3</td></tr>
+      <tr><td>1500</td><td>0</td><td>45,3</td><td>43,5</td><td>19,0</td></tr>
+      <tr><td>2000</td><td>0</td><td>58,8</td><td>57,5</td><td>25,4</td></tr>
+    </tbody></table></div>
+    <p class="antar">Siswanya ditiru oleh satu PC, paling banyak 160 permintaan sekaligus, dan WiFi tidak ikut diuji. Di kelas sungguhan, ratusan HP tetap butuh beberapa titik akses.</p>
+  </section>
+
   <section class="pita" id="pasang">
     <h2>Pasang di perangkatmu</h2>
     <p class="antar">Butuh perangkat arm64 dengan Debian 13 atau Armbian berbasis Debian 13. Jalankan ini di terminalnya, lalu buka alamat yang ditampilkan:</p>

@@ -44,6 +44,10 @@ Panel ini dibuat untuk perangkat dengan RAM 1 sampai 2 GB.
 
 Setelah itu panel memperbarui diri sendiri dari rilis di repo ini.
 
+## Contoh: ujian sekolah (CBT)
+
+[contoh/cbt-rust](contoh/cbt-rust) adalah aplikasi ujian yang ditulis dengan Rust: ada ruang admin, guru, wali kelas, dan pengawas, bank soal, serta laporan. Di STB Fiberhome HG680P (RAM 2 GB), uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal. [Hasil lengkap dan cara mengujinya](contoh/cbt-rust#hasil-uji-beban).
+
 ## Dokumentasi
 
 Rinciannya ada di [wiki](https://github.com/dypras666/azzurapanel/wiki): [Memasang](https://github.com/dypras666/azzurapanel/wiki/Memasang) · [Bagian panel](https://github.com/dypras666/azzurapanel/wiki/Bagian-panel) · [Plugin](https://github.com/dypras666/azzurapanel/wiki/Plugin) · [Keamanan](https://github.com/dypras666/azzurapanel/wiki/Keamanan) · [Perintah di server](https://github.com/dypras666/azzurapanel/wiki/Perintah-di-server) · [API dan MCP](https://github.com/dypras666/azzurapanel/wiki/API-dan-MCP) · [Mengembangkan](https://github.com/dypras666/azzurapanel/wiki/Mengembangkan)

@@ -84,7 +84,25 @@ SANDI_GURU=... N=50 node uji.mjs http://127.0.0.1:3000
 SANDI_GURU=... node beban.mjs http://127.0.0.1:3000 100 500 1000
 ```
 
-HASIL_UJI
+### Hasil uji beban
+
+Perangkat: STB Fiberhome HG680P (Amlogic S905X, 4 inti Cortex-A53, RAM 2 GB), Armbian berbasis Debian 13, berjalan dari microSD bersama AzzuraPanel dan layanan lain yang sedang hidup. Aplikasinya dibatasi 128 MB.
+
+| Siswa | Selesai | Gagal | Semua selesai unduh | Semua selesai kirim | Permintaan per detik | Balasan tengah (median) | Balasan 95% | RAM puncak aplikasi |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 100 | 0 | 3,0 dtk | 2,7 dtk | 155 | 39 md | 84 md | 2,8 MB |
+| 150 | 150 | 0 | 4,3 dtk | 4,2 dtk | 155 | 48 md | 141 md | 3,1 MB |
+| 200 | 200 | 0 | 5,9 dtk | 6,0 dtk | 149 | 50 md | 207 md | 4,0 MB |
+| 300 | 300 | 0 | 10,0 dtk | 9,3 dtk | 139 | 70 md | 372 md | 5,1 MB |
+| 500 | 500 | 0 | 14,9 dtk | 14,7 dtk | 165 | 50 md | 110 md | 7,3 MB |
+| 750 | 750 | 0 | 21,9 dtk | 21,7 dtk | 183 | 48 md | 108 md | 10,2 MB |
+| 1000 | 1000 | 0 | 29,1 dtk | 28,8 dtk | 198 | 42 md | 117 md | 13,3 MB |
+| 1500 | 1500 | 0 | 45,3 dtk | 43,5 dtk | 226 | 48 md | 201 md | 19,0 MB |
+| 2000 | 2000 | 0 | 58,8 dtk | 57,5 dtk | 258 | 41 md | 142 md | 25,4 MB |
+
+Ujiannya 40 soal bergambar dengan paket 6 KB. Semua siswa masuk dan menekan unduh pada saat yang sama, lalu semuanya mengirim pada saat yang sama. RAM puncak dihitung sejak aplikasi dinyalakan, jadi angkanya tidak pernah turun antar tahap.
+
+Yang perlu diingat saat membaca angka ini: siswanya ditiru oleh satu PC lewat terowongan SSH, paling banyak 160 permintaan sekaligus. Beberapa tahap diulang karena program peniru di PC itu berhenti sendiri; aplikasi di STB tetap jalan sepanjang uji. WiFi tidak ikut diuji. Di kelas sungguhan, titik akses WiFi biasanya kewalahan lebih dulu daripada STB, jadi ratusan HP butuh beberapa titik akses.
 
 ## Batasnya
 

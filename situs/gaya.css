@@ -55,6 +55,9 @@ dt { font-size: 1.125rem; font-weight: 700; }
 table { width: 100%; margin-bottom: 1.5rem; border-collapse: collapse; }
 th, td { padding: .75rem 1rem .75rem 0; border-bottom: 1px solid var(--garis); text-align: left; vertical-align: top; }
 th { font-size: .9375rem; color: var(--redup); }
+.gulir { overflow-x: auto; }
+#uji table { margin-top: 1.5rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 40rem) { #uji :is(th, td) { padding-right: .6rem; font-size: .875rem; } }
 
 .biru { display: grid; gap: 1.25rem; color: #fff; background: #0a4c9e; }
 .biru .antar { margin: 0; }
