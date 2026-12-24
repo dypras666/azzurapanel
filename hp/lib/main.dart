@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'buka.dart';
 import 'jaringan.dart';
 import 'pindai.dart';
+import 'tautan.dart';
 import 'tema.dart';
 
 const _kunciTerakhir = 'terakhir';
@@ -218,6 +219,11 @@ class _LayarCariState extends State<LayarCari> {
                           FilledButton(onPressed: _mencari ? null : _mulai, child: const Text('Cari lagi')),
                           const SizedBox(height: 4),
                           TextButton(onPressed: _ketikAlamat, child: const Text('Ketik alamat')),
+                          TextButton(
+                            onPressed: _bukaPrivasi,
+                            style: TextButton.styleFrom(foregroundColor: w.redup, textStyle: const TextStyle(fontSize: 13)),
+                            child: const Text('Kebijakan privasi'),
+                          ),
                         ],
                       ),
                     ),
@@ -229,6 +235,12 @@ class _LayarCariState extends State<LayarCari> {
         ),
       ),
     );
+  }
+
+  Future<void> _bukaPrivasi() async {
+    if (await bukaDiPeramban(alamatPrivasi)) return;
+    await Clipboard.setData(const ClipboardData(text: alamatPrivasi));
+    if (mounted) _pesan('Peramban tidak bisa dibuka. Alamat kebijakan privasi disalin.');
   }
 
   void _salin(Panel p) {
