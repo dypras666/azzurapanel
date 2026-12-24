@@ -4,8 +4,8 @@
 // folder dengan centang di kanan. Tidak ada pengatur waktu: daftar hanya diambil lagi setelah ada yang diubah.
 import { h, ikon, lalu, persen, tanggal, jam, tombol, ukuran } from './dom.js';
 import { en, kepala, kirimBerkas } from './bagian.js';
-import { formulir, kabar, kerjakan, kolom, kotakGalat, lembar, memuat, minta, ruang, segarkan, tanya } from './inti.js';
-import { editor } from './editor.js';
+import { formulir, kabar, kerjakan, kolom, lembar, minta, ruang, segarkan, tanya } from './inti.js';
+import { bukaKode } from './fmkode.js';
 
 let di = ''; // folder yang sedang dibuka: kosong (daftar akar), lalu aplikasi/..., plugin/..., atau sistem/...
 let isiKini = [], terpotong = false, saring = '', urut = { k: 'nama', naik: true };
@@ -26,7 +26,7 @@ const butir = (nama) => isiKini.find((b) => b.nama === nama);
 const terpilih = () => [...pilihan].map(butir).filter(Boolean);
 
 const BAHASA = { json: 'json', sql: 'sql' };
-for (const x of 'js mjs cjs ts tsx jsx css scss html htm xml svg go php java c h cpp rs vue'.split(' ')) BAHASA[x] = 'kode';
+for (const x of 'js mjs cjs ts tsx jsx css scss html htm xml svg go php java c h cpp rs vue md'.split(' ')) BAHASA[x] = 'kode';
 for (const x of 'sh bash py rb yml yaml toml ini conf cfg env service dockerfile makefile gitignore'.split(' ')) BAHASA[x] = 'skrip';
 const JENIS = { js: 'JavaScript', mjs: 'JavaScript', ts: 'TypeScript', tsx: 'TypeScript', json: 'JSON', html: 'HTML', htm: 'HTML', css: 'CSS', md: 'Markdown', txt: 'Teks', log: 'Catatan', sql: 'SQL', csv: 'Tabel CSV',
   zip: 'Arsip ZIP', gz: 'Arsip', tar: 'Arsip', png: 'Gambar', jpg: 'Gambar', jpeg: 'Gambar', webp: 'Gambar', gif: 'Gambar', svg: 'Gambar SVG', pdf: 'PDF', sh: 'Skrip', py: 'Python', yml: 'YAML', yaml: 'YAML', db: 'Database', sqlite: 'Database', env: 'Setelan' };
@@ -75,38 +75,8 @@ function unduh(jalur) {
   a.remove();
 }
 
-async function sunting(jalur) {
-  let kotor = false, ed;
-  const nama = jalur.split('/').pop(), L = lembar(nama, { keras: true, jaga: () => kotor && 'Perubahan di berkas ini belum disimpan.' });
-  L.badan.parentElement.classList.add('lebar');
-  L.isi(memuat());
-  let d;
-  try {
-    d = await minta('GET', 'fm/isi?jalur=' + en(jalur));
-  } catch (e) {
-    L.kaki(tombol('Unduh', () => unduh(jalur), { ikon: 'unduh' }));
-    return L.isi(kotakGalat([413, 415].includes(e.status) ? e.message + '. Berkas seperti ini tidak bisa disunting di sini, tetapi bisa diunduh.' : e.message));
-  }
-  const bahasa = BAHASA[akhiran(nama)] || 'polos', tanda = h('span.redup', null, '');
-  const simpan = (t) => kerjakan(t, async () => {
-    const r = await minta('PUT', 'fm/isi', { jalur, isi: ed.nilai });
-    kotor = false;
-    tanda.textContent = '';
-    kabar('selesai', r.pesan);
-    segarkan();
-  });
-  const tSimpan = tombol('Simpan', (e) => simpan(e.currentTarget), { jenis: 'utama', title: 'Ctrl+S' });
-  ed = editor({ nilai: d.isi, bahasa, baris: 24, label: 'Isi ' + jalur, bisaRapikan: bahasa === 'json' });
-  ed.area.addEventListener('input', () => { kotor = true; tanda.textContent = ' · belum disimpan'; });
-  ed.area.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); simpan(tSimpan); }
-  });
-  L.isi(h('p.kecil.redup', { gaya: { 'overflow-wrap': 'anywhere', 'margin-bottom': '.5rem' } }, jalur, ' · ', ukuran(d.ukuran), tanda), ed.el);
-  ed.area.readOnly = !bolehUbah(jalur);
-  L.kaki(tombol('Unduh', () => unduh(jalur), { ikon: 'unduh' }), bolehUbah(jalur) && tSimpan);
-  ed.area.setSelectionRange(0, 0); // mulai dari baris pertama, bukan dari ujung berkas
-  ed.fokus();
-}
+// sunting membuka berkas di ruang sunting (web/fmkode.js). Di akar sistem berkasnya hanya bisa dilihat.
+const sunting = (jalur) => bukaKode(jalur, { bahasa: BAHASA[akhiran(jalur.split('/').pop())] || 'polos', ubah: bolehUbah(jalur), unduh, buka: sunting });
 
 function unggah() {
   const tujuan = di, kotak = h('input', { type: 'file', multiple: true, hidden: true });

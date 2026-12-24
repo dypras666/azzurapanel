@@ -475,7 +475,7 @@
 			"id": "azzrfilemanager",
 			"nama": "AzzrFileManager",
 			"versi": "1.2.0",
-			"ket": "Pengelola berkas di panel: menjelajah kode aplikasi, data plugin, dan seluruh isi STB, menyunting berkas teks, mengunggah, mengunduh, mengganti nama, menyalin, memindah, menghapus, serta mengompres dan mengekstrak ZIP. Tanpa proses tambahan dan tidak memakai RAM selama tidak dibuka.",
+			"ket": "Pengelola berkas di panel: menjelajah kode aplikasi, data plugin, dan seluruh isi STB, menyunting berkas teks di penyunting bertab dengan cari dan ganti, mengunggah, mengunduh, mengganti nama, menyalin, memindah, menghapus, serta mengompres dan mengekstrak ZIP. Tanpa proses tambahan dan tidak memakai RAM selama tidak dibuka.",
 			"kelompok": "alat",
 			"jenis": "halaman",
 			"ukuran_mb": 0,
@@ -489,6 +489,10 @@
 				{
 					"judul": "Yang ditutup",
 					"isi": "Berkas sandi akun, kunci SSH, folder data panel, folder pengguna, dan berkas buatan kernel (/proc, /sys, /dev, /run) tidak ditampilkan."
+				},
+				{
+					"judul": "Penyunting",
+					"isi": "Beberapa berkas terbuka sebagai tab, dengan penjelajah folder di samping, nomor baris, pewarnaan, cari dan ganti (Ctrl+F), dan simpan dengan Ctrl+S. Paling banyak 12 tab."
 				},
 				{
 					"judul": "Batas",

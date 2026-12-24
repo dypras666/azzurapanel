@@ -2,7 +2,7 @@
 	"id": "azzrfilemanager",
 	"nama": "AzzrFileManager",
 	"versi": "1.2.0",
-	"ket": "Pengelola berkas di panel: menjelajah kode aplikasi, data plugin, dan seluruh isi STB, menyunting berkas teks, mengunggah, mengunduh, mengganti nama, menyalin, memindah, menghapus, serta mengompres dan mengekstrak ZIP. Tanpa proses tambahan dan tidak memakai RAM selama tidak dibuka.",
+	"ket": "Pengelola berkas di panel: menjelajah kode aplikasi, data plugin, dan seluruh isi STB, menyunting berkas teks di penyunting bertab dengan cari dan ganti, mengunggah, mengunduh, mengganti nama, menyalin, memindah, menghapus, serta mengompres dan mengekstrak ZIP. Tanpa proses tambahan dan tidak memakai RAM selama tidak dibuka.",
 	"kelompok": "alat",
 	"jenis": "halaman",
 	"halaman": "fm",
@@ -11,6 +11,7 @@
 	"info": [
 		{"judul": "Yang bisa dibuka", "isi": "Kode aplikasi (/srv/aplikasi) dan data plugin (/srv/plugin) bisa diubah. Seluruh isi STB lainnya bisa dilihat dan diunduh lewat akar sistem, tetapi tidak bisa diubah dari sini."},
 		{"judul": "Yang ditutup", "isi": "Berkas sandi akun, kunci SSH, folder data panel, folder pengguna, dan berkas buatan kernel (/proc, /sys, /dev, /run) tidak ditampilkan."},
+		{"judul": "Penyunting", "isi": "Beberapa berkas terbuka sebagai tab, dengan penjelajah folder di samping, nomor baris, pewarnaan, cari dan ganti (Ctrl+F), dan simpan dengan Ctrl+S. Paling banyak 12 tab."},
 		{"judul": "Batas", "isi": "Berkas teks sampai 512 KB bisa disunting langsung. Unggahan sampai 512 MB per berkas, salinan sampai 64 MB."},
 		{"judul": "Hati-hati", "isi": "Aplikasi tidak dimulai ulang setelah berkasnya diubah. Jangan mengubah data plugin yang sedang berjalan, misalnya berkas database."}
 	]

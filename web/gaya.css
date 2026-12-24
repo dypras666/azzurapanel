@@ -473,6 +473,9 @@ textarea.editor { flex: 1 1 auto; min-height: 46dvh; font-family: var(--mono); f
 .sunting-cari input { flex: 1 1 8rem; min-height: 34px; padding: .25rem .5rem; }
 .sunting-cari .bulat { width: 34px; height: 34px; }
 .sunting-aksi { display: flex; }
+.sunting-cari { flex-wrap: wrap; }
+.sunting-ganti { display: flex; align-items: center; gap: .5rem; flex: 1 0 100%; padding-bottom: .125rem; }
+.sunting-ganti[hidden] { display: none; }
 .w-kata { color: var(--aksen); font-weight: 600; }
 .w-teks { color: var(--baik); }
 .w-angka { color: var(--awas); }
@@ -558,6 +561,43 @@ textarea.editor { flex: 1 1 auto; min-height: 46dvh; font-family: var(--mono); f
   .fm-pohon { display: block; }
   .lembar.lebar { width: min(1080px, 100vw); }
   .lembar.lebar .sunting-gulir { height: calc(100dvh - 15rem); max-height: none; }
+  .lembar.kode { width: min(1400px, 100vw); }
+}
+/* Ruang sunting (web/fmkode.js): penjelajah di kiri, tab di atas, editor mengisi sisanya. */
+.lembar.kode > .badan { padding: 0; display: flex; overflow: hidden; }
+@media (max-width: 719px) { .lembar.kode { height: 92dvh; } }
+.kode { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
+.kode-samping { display: none; overflow: auto; border-right: 1px solid var(--garis); background: var(--bidang); padding: .5rem .25rem; }
+.kode-samping ul { list-style: none; margin: 0; padding: 0; }
+.kode-folder { padding: .25rem .5rem .5rem; font-weight: 600; overflow-wrap: anywhere; }
+.kode-butir { display: flex; align-items: center; gap: .375rem; width: 100%; min-height: 30px; padding: .125rem .5rem; border: 0; border-radius: 6px; background: none; color: var(--teks); font: inherit; font-size: .875rem; text-align: left; cursor: pointer; }
+.kode-butir span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kode-butir svg { flex: none; width: 16px; height: 16px; color: var(--redup); }
+.kode-butir:hover { background: color-mix(in srgb, var(--teks) 7%, transparent); }
+.kode-butir.terbuka { font-weight: 600; }
+.kode-butir.kini { background: color-mix(in srgb, var(--aksen) 14%, transparent); }
+.kode-utama { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.kode-tab { display: flex; overflow-x: auto; border-bottom: 1px solid var(--garis); background: var(--bidang); flex: none; }
+.kode-tab-butir { display: flex; align-items: center; flex: none; border-right: 1px solid var(--garis); border-top: 2px solid transparent; }
+.kode-tab-butir.kini { background: var(--cekung); border-top-color: var(--aksen); }
+.kode-tab-nama, .kode-tab-tutup { border: 0; background: none; color: var(--redup); font: inherit; font-size: .875rem; cursor: pointer; min-height: 36px; }
+.kode-tab-nama { padding: 0 .25rem 0 .75rem; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kode-tab-butir.kini .kode-tab-nama { color: var(--teks); }
+.kode-tab-tutup { display: grid; place-items: center; width: 28px; border-radius: 6px; }
+.kode-tab-tutup svg { width: 14px; height: 14px; }
+.kode-tab-tutup:hover { background: color-mix(in srgb, var(--teks) 10%, transparent); color: var(--teks); }
+.kode-kotor { color: var(--awas); margin-right: .375rem; font-size: .7rem; }
+.kode-wadah { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.kode-wadah .sunting { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; }
+.kode-wadah .sunting:focus-within { outline: none; }
+.kode-wadah .sunting-gulir, .lembar.kode .kode-wadah .sunting-gulir { flex: 1; height: auto; max-height: none; min-height: 0; resize: none; }
+.kosong-kode { margin: auto; padding: 2rem; }
+.kode-kaki { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .375rem .75rem calc(.375rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--garis); background: var(--bidang); flex: none; }
+.kode-letak { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.kode-aksi { display: flex; gap: .5rem; flex: none; }
+@media (min-width: 900px) {
+  .kode { grid-template-columns: 220px minmax(0, 1fr); }
+  .kode-samping { display: block; }
 }
 @media (pointer: coarse) { .fm-tabel td, .fm-kolom-nama button { height: 46px; min-height: 46px; } .fm-tabel .fm-centang input { width: 20px; height: 20px; } }
 

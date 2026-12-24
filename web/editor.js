@@ -1,4 +1,4 @@
-// Editor teks kecil buatan sendiri: nomor baris, warna sintaks, indentasi, pasangan kurung, cari, dan merapikan.
+// Editor teks kecil buatan sendiri: nomor baris, warna sintaks, indentasi, pasangan kurung, cari dan ganti, dan merapikan.
 // Tanpa pustaka luar. Yang diketik tetap sebuah <textarea> biasa, jadi undo, tempel, papan ketik HP, dan pembaca layar
 // bekerja seperti biasanya; warnanya digambar di lapisan <pre> tepat di bawahnya.
 import { h, ikon, tombol } from './dom.js';
@@ -65,14 +65,16 @@ export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label
   const area = h('textarea', { 'aria-label': label, spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', wrap: lipat ? 'soft' : 'off' });
   const lapis = h('pre.sunting-warna', { 'aria-hidden': 'true' }), nomor = h('pre.sunting-nomor', { 'aria-hidden': 'true' });
   const letak = h('span'), temu = h('span.redup'), kolomCari = h('input', { type: 'search', placeholder: 'Cari', 'aria-label': 'Cari di editor', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const kolomGanti = h('input', { type: 'text', placeholder: 'Ganti dengan', 'aria-label': 'Ganti dengan', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
   const pitaCari = h('div.sunting-cari', { hidden: true }, kolomCari, temu,
     h('button.bulat', { type: 'button', 'aria-label': 'Sebelumnya', title: 'Sebelumnya (Shift+Enter)', onclick: () => cari(-1) }, ikon('kiri')),
     h('button.bulat', { type: 'button', 'aria-label': 'Berikutnya', title: 'Berikutnya (Enter)', onclick: () => cari(1) }, ikon('kanan')),
-    h('button.bulat', { type: 'button', 'aria-label': 'Tutup pencarian', onclick: () => bukaCari(false) }, ikon('tutup')));
+    h('button.bulat', { type: 'button', 'aria-label': 'Tutup pencarian', onclick: () => bukaCari(false) }, ikon('tutup')),
+    h('div.sunting-ganti', null, kolomGanti, tombol('Ganti', () => ganti(false), { jenis: 'polos ringkas', title: 'Mengganti yang sedang terpilih, lalu ke temuan berikutnya' }), tombol('Semua', () => ganti(true), { jenis: 'polos ringkas', title: 'Mengganti semua temuan' })));
   const gulir = h('div.sunting-gulir', null, !lipat && nomor, h('div.sunting-lapis', null, lapis, area));
   const el = h(lipat ? 'div.sunting.lipat' : 'div.sunting', { gaya: { '--baris': String(baris) } }, pitaCari, gulir,
     h('div.sunting-kaki', null, letak, h('span.sunting-aksi', null,
-      tombol('Cari', () => bukaCari(true), { jenis: 'polos ringkas', title: 'Ctrl+F' }),
+      tombol('Cari', () => bukaCari(true), { jenis: 'polos ringkas', title: 'Cari dan ganti (Ctrl+F)' }),
       bisaRapikan && tombol('Rapikan', () => rapikan(), { jenis: 'polos ringkas', title: 'Ctrl+Shift+F' }))));
   let jumlahBaris = 0, lepasTab = false;
 
@@ -135,8 +137,28 @@ export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label
     gulir.scrollTop = Math.max(0, y - gulir.clientHeight / 2);
     posisi();
   }
+  // ganti menukar temuan dengan isi kolom "Ganti dengan". Huruf besar dan kecil dianggap sama, seperti saat mencari.
+  function ganti(semua) {
+    const k = kolomCari.value, baru = kolomGanti.value, v = area.value, kecil = v.toLowerCase(), kk = k.toLowerCase();
+    if (!k || area.readOnly) return;
+    if (!semua) {
+      if (kecil.slice(area.selectionStart, area.selectionEnd) === kk) tulis(baru);
+      kolomGanti.focus();
+      return cari(1);
+    }
+    let hasil = '', n = 0, dari = 0;
+    for (let i = kecil.indexOf(kk); i >= 0; i = kecil.indexOf(kk, dari)) {
+      hasil += v.slice(dari, i) + baru;
+      dari = i + k.length;
+      n++;
+    }
+    if (n) tulis(hasil + v.slice(dari), 0, v.length);
+    temu.textContent = n ? `${n} diganti` : 'tidak ada';
+    kolomGanti.focus();
+  }
   function bukaCari(ya) {
     pitaCari.hidden = !ya;
+    pitaCari.querySelector('.sunting-ganti').hidden = area.readOnly;
     if (!ya) return area.focus();
     const pilih = area.value.slice(area.selectionStart, area.selectionEnd);
     if (pilih && !pilih.includes('\n')) kolomCari.value = pilih;
@@ -148,11 +170,15 @@ export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); bukaCari(false); }
   });
   kolomCari.addEventListener('input', () => { area.setSelectionRange(0, 0); cari(1); });
+  kolomGanti.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); ganti(false); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); bukaCari(false); }
+  });
 
   area.addEventListener('keydown', (e) => {
     const ctrl = e.ctrlKey || e.metaKey, k = e.key;
     if (ctrl && k === 'Enter' && jalankan) { e.preventDefault(); return jalankan(); }
-    if (ctrl && !e.shiftKey && k.toLowerCase() === 'f') { e.preventDefault(); return bukaCari(true); }
+    if (ctrl && !e.shiftKey && (k.toLowerCase() === 'f' || k.toLowerCase() === 'h')) { e.preventDefault(); return bukaCari(true); }
     if (ctrl && e.shiftKey && k.toLowerCase() === 'f' && bisaRapikan) { e.preventDefault(); return rapikan(); }
     if (ctrl && k === '/' && bahasa === 'sql') {
       e.preventDefault();
