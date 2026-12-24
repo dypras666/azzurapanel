@@ -13,7 +13,7 @@ import (
 )
 
 // Versi ditampilkan di panel, API, dan MCP.
-const Versi = "1.0.14"
+const Versi = "1.0.15"
 
 // Izin menentukan seberapa jauh sebuah sesi atau token boleh bertindak.
 type Izin int
