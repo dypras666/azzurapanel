@@ -16,6 +16,7 @@ export class GalatAPI extends Error {
     const s = tjs(pesan).replace(/^[a-z_]+/, (n) => namaIsian[n] || n);
     super(/^\S+\.\S/.test(s) ? s : s[0].toUpperCase() + s.slice(1)); // nama domain di awal kalimat dibiarkan
     this.status = status;
+    this.asli = pesan; // sebelum diterjemahkan, untuk mengenali jenis galatnya
   }
 }
 

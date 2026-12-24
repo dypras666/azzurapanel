@@ -64,7 +64,7 @@ function isianHost(label, l, awal, bantu) {
 // centangTimpa baru muncul setelah server bilang namanya sudah dipakai.
 function centangTimpa() {
   const c = h('input', { type: 'checkbox', name: 'timpa' }), el = h('label.centang', { hidden: true }, c, h('span', null, tj('Ganti rekaman DNS yang lama'), h('small', null, tj('Alamat itu tidak lagi menuju ke tempat yang lama.'))));
-  return { el, nilai: () => (!el.hidden && c.checked) || undefined, coba: async (f) => { try { return await f(); } catch (e) { if (/ganti rekaman lama/.test(e.message)) el.hidden = false; throw e; } } };
+  return { el, nilai: () => (!el.hidden && c.checked) || undefined, coba: async (f) => { try { return await f(); } catch (e) { if (/ganti rekaman lama/.test(e.asli)) el.hidden = false; throw e; } } };
 }
 
 // siapkanBuka menyusun isian yang sama untuk lembar dan wizard. kirim mengembalikan tugasnya. Di wizard belum ada halaman yang bisa dituju.
