@@ -28,7 +28,8 @@ flutter build apk --release      # hasilnya di build/app/outputs/flutter-apk/
 flutter build ios --release      # hanya di Mac dengan Xcode
 ```
 
-APK rilis masih ditandatangani dengan kunci uji. Sebelum dibagikan, pasang kunci sendiri di
-`android/app/build.gradle.kts`, karena pembaruan aplikasi hanya bisa dipasang kalau kuncinya sama.
+APK yang dibagikan harus ditandatangani dengan kunci rilis, karena pembaruan aplikasi hanya bisa dipasang kalau
+kuncinya sama. Kuncinya tidak ada di repo: isi `storeFile`, `storePassword`, `keyAlias`, dan `keyPassword` di
+`android/key.properties`, atau tunjuk berkasnya dengan variabel `AZZURA_KUNCI_HP`. Tanpa itu APK memakai kunci uji.
 
 Ikon aplikasi memakai bentuk yang sama dengan `web/ikon.svg` dan ukuran gambar seperti `web/ikon-512.png`.

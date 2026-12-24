@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import 'berkas.dart';
 import 'tema.dart';
 
 /// Menampilkan panel satu STB di dalam aplikasi.
@@ -25,6 +27,7 @@ class _LayarPanelState extends State<LayarPanel> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: _arahkan,
           onPageFinished: (_) {
             if (mounted) setState(() => _memuat = false);
           },
@@ -34,6 +37,42 @@ class _LayarPanelState extends State<LayarPanel> {
         ),
       )
       ..loadRequest(Uri.parse(widget.alamat));
+    final android = _web.platform;
+    if (android is AndroidWebViewController) {
+      android.setOnShowFileSelector((p) async {
+        try {
+          return await pilihBerkas(accept: p.acceptTypes, banyak: p.mode == FileSelectorMode.openMultiple);
+        } on PlatformException catch (e) {
+          _pesan(e.message ?? 'Pemilih berkas tidak bisa dibuka');
+          return const [];
+        }
+      });
+    }
+  }
+
+  // Unduhan dari panel disimpan ke HP. Yang lain dibuka seperti biasa.
+  NavigationDecision _arahkan(NavigationRequest r) {
+    final nama = _web.platform is AndroidWebViewController ? namaUnduhan(widget.alamat, r.url) : null;
+    if (nama == null) return NavigationDecision.navigate;
+    _unduh(r.url, nama);
+    return NavigationDecision.prevent;
+  }
+
+  Future<void> _unduh(String alamat, String nama) async {
+    _pesan('Mengunduh $nama…');
+    try {
+      final jadi = await unduhBerkas(alamat, nama);
+      _pesan(jadi ? '$nama tersimpan di HP' : 'Unduhan $nama dibatalkan');
+    } on PlatformException catch (e) {
+      _pesan('$nama gagal diunduh. ${e.message ?? ''}'.trim());
+    }
+  }
+
+  void _pesan(String teks) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(teks)));
   }
 
   Future<void> _kembali() async {
