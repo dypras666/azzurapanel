@@ -177,7 +177,7 @@ func (p *Panel) opsNext() []*Operasi {
 			Ket: "Memasang atau memperbarui azzuranext dan Node. Biasanya tidak perlu, karena dipasang sendiri saat situs Next.js pertama diunggah. Situs yang sedang jalan memakai yang baru setelah dimulai ulang. Berjalan sebagai tugas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				return p.tugas.Mulai("Memasang mesin Next.js", 20*time.Minute, func(ctx context.Context, lapor func(string)) (any, error) {
-					return beres("Mesin Next.js siap dipakai"), p.pasangNext(ctx, lapor)
+					return beres("Mesin Next.js siap dipakai. Situs yang sedang jalan memakainya setelah dimulai ulang"), p.pasangNext(ctx, lapor)
 				})
 			}},
 		{ID: "next_hapus", Judul: "Hapus mesin Next.js", Metode: "DELETE", Jalur: "/next", Izin: IzinPenuh,

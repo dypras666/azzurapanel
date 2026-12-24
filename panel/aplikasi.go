@@ -594,7 +594,10 @@ func (p *Panel) opsAplikasi() []*Operasi {
 	// isiSpek menerapkan isian ke setelan. Yang tidak dikirim tidak diubah.
 	isiSpek := func(ctx context.Context, s *SpekAplikasi, a Arg) error {
 		if _, ada := a["jenis"]; ada {
-			s.Jenis = strings.TrimPrefix(a.S("jenis"), "bun") // jenis bun disimpan kosong
+			// Jenis bun disimpan kosong. Arti kolom jalankan berbeda di tiap jenis, jadi isian lamanya tidak dibawa.
+			if jenis := strings.TrimPrefix(a.S("jenis"), "bun"); jenis != s.Jenis {
+				s.Jenis, s.Jalankan = jenis, ""
+			}
 		}
 		if s.Jenis != "" {
 			s.Bun = ""

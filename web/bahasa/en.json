@@ -2192,7 +2192,7 @@
 		"Menyimpan setelan plugin. Plugin container yang sedang aktif dibuat ulang supaya memakai setelan baru; datanya tidak hilang. Plugin layar yang aktif langsung menampilkan halaman barunya. Berjalan sebagai tugas.": "Saves plugin settings. An active container plugin is recreated so that it uses the new settings; its data is not lost. An active screen plugin shows its new page right away. Runs as a task.",
 		"Mesin Next.js": "Next.js engine",
 		"Mesin Next.js dihapus": "Next.js engine deleted",
-		"Mesin Next.js siap dipakai": "The Next.js engine is ready to use",
+		"Mesin Next.js siap dipakai. Situs yang sedang jalan memakainya setelah dimulai ulang": "The Next.js engine is ready to use. Running sites use it after a restart",
 		"Mode Desktop": "Desktop Mode",
 		"Mode Desktop belum dipasang atau sedang mati. Pasang dari halaman Plugin di panel": "Desktop Mode is not installed or is off. Install it from the Plugin page in the panel",
 		"Mode WiFi STB (mati, hotspot, atau sambung), setelannya, alamatnya, perangkat yang sedang memakai hotspot, dan isi halaman sambutan. Sandi yang dibuat pemilik tidak pernah ditampilkan. Yang tampil hanya sandi awal hotspot buatan pemasang (sandi_awal), selama belum diganti, dan hanya untuk yang berizin kelola. Butuh plugin AzzWifi Manager yang aktif.": "The STB's WiFi mode (mati, hotspot, or sambung), its settings, its address, the devices using the hotspot, and the welcome page content. A password set by the owner is never shown. Only the initial hotspot password made by the installer (sandi_awal) is shown, until it is changed, and only to callers with the kelola permission. Requires the AzzWifi Manager plugin to be active.",

@@ -361,13 +361,13 @@ func TestAplikasiNext(t *testing.T) {
 		t.Errorf("%d %s", r.StatusCode, isi)
 	}
 	// Aplikasi Bun dari GitHub diubah menjadi situs Next.js: tinggal menunggu unggahannya.
-	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "lama", "sumber": "github", "github": "https://github.com/contoh/situs"}); x.Keadaan != "selesai" {
+	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "lama", "sumber": "github", "github": "https://github.com/contoh/situs", "jalankan": "index.ts"}); x.Keadaan != "selesai" {
 		t.Fatalf("%+v", x)
 	}
 	if x := u.selesai("PUT", "/api/v1/aplikasi/lama", map[string]any{"jenis": "next"}); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "tidak ketemu hasil build") {
 		t.Errorf("%+v", x)
 	}
-	if s, err := u.p.spekApp("lama"); err != nil || s.GitHub != "" || s.Bun != "" || s.Jenis != appNext {
+	if s, err := u.p.spekApp("lama"); err != nil || s.GitHub != "" || s.Bun != "" || s.Jalankan != "" || s.Jenis != appNext {
 		t.Errorf("%v %+v", err, s)
 	}
 }
