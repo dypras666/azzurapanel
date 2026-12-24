@@ -157,6 +157,8 @@ type sistemAsli struct {
 	cpu  sampelCPU
 	pct  float64
 	net  map[string]sampelNet
+
+	proses cuplikProses // lihat statistik.go
 }
 
 type sampelCPU struct {

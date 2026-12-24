@@ -515,6 +515,15 @@ textarea.editor { flex: 1 1 auto; min-height: 46dvh; font-family: var(--mono); f
 .dbm-label label:first-child { font-family: var(--mono); font-size: .875rem; }
 .dbm-nol { display: inline-flex; align-items: center; gap: .375rem; margin-left: auto; font-size: .8125rem; color: var(--redup); cursor: pointer; }
 .salin-panjang code { white-space: pre-wrap; max-height: 40dvh; overflow: auto; }
+.stat .tabel { width: 100%; }
+.stat .stat-angka, .stat .stat-angka button { text-align: right; }
+.stat .stat-nama { font-weight: 550; max-width: 18rem; }
+.stat-ukur { min-width: 5.5rem; text-align: right; }
+.stat-ukur span { display: block; }
+.stat-ukur i { display: block; height: 3px; min-width: 2px; margin: .1875rem 0 0 auto; border-radius: 2px; background: var(--seri-1); transition: width .4s ease-out; }
+.stat-ukur.ram i { background: var(--seri-2); }
+@media (max-width: 560px) { .stat .sempit-hilang { display: none; } .stat .tabel th:not(:has(button)), .stat .tabel th button, .stat .tabel td { padding-left: .5rem; padding-right: .5rem; } .stat .tabel td { max-width: 7.5rem; } .stat-ukur { min-width: 4.25rem; } }
+.stat-kaki { margin-top: .75rem; color: var(--redup); font-size: .8125rem; max-width: 68ch; }
 @media (pointer: coarse) { .tabel th button { min-height: 44px; } .tabel td { padding: .625rem .75rem; } }
 
 /* AzzrFileManager: bilah alat, pohon folder, dan tabel isi folder. */
@@ -604,4 +613,4 @@ textarea.editor { flex: 1 1 auto; min-height: 46dvh; font-family: var(--mono); f
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-@media (forced-colors: active) { .saklar, .saklar::before, .status::before, .meter .batang i, .kunci-seri { forced-color-adjust: none; } }
+@media (forced-colors: active) { .saklar, .saklar::before, .status::before, .meter .batang i, .stat-ukur i, .kunci-seri { forced-color-adjust: none; } }

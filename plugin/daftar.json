@@ -415,6 +415,35 @@
 			]
 		},
 		{
+			"id": "statistik",
+			"nama": "Statistik",
+			"versi": "1.0.0",
+			"ket": "Melihat apa saja yang sedang berjalan di STB dan siapa pemakai CPU dan RAM terbesar saat ini: dijumlahkan per aplikasi, container, plugin, dan layanan, atau dirinci per proses. Angkanya diperbarui tiap beberapa detik selama halamannya terbuka. Tidak ada proses tambahan: panel hanya membaca /proc saat halaman ini dipakai.",
+			"kelompok": "pemantauan",
+			"jenis": "halaman",
+			"ukuran_mb": 0,
+			"ram_mb": 0,
+			"halaman": "statistik",
+			"info": [
+				{
+					"judul": "Cara membuka",
+					"isi": "Setelah dipasang, menu Statistik muncul di panel. Pilih tampilan per pemilik atau per proses, lalu urutkan menurut CPU atau RAM."
+				},
+				{
+					"judul": "Cara membaca angkanya",
+					"isi": "CPU dihitung dari seluruh inti: 100% berarti semua inti penuh, jadi di STB empat inti satu program yang memenuhi satu inti tertulis 25%. RAM adalah memori yang sedang ditempati proses itu. Bagian yang dipakai bersama beberapa proses terhitung di tiap proses, jadi jumlahnya bisa melebihi RAM yang terpakai."
+				},
+				{
+					"judul": "Hemat RAM dan CPU",
+					"isi": "Selama halamannya tertutup tidak ada yang dibaca. Saat terbuka, panel membaca satu berkas kecil per proses tiap pembaruan, dan berhenti sendiri kalau tab browsernya disembunyikan."
+				},
+				{
+					"judul": "Lewat API dan MCP",
+					"isi": "Operasi statistik_proses memberi data yang sama dengan izin baca. Isian perintah hanya memuat nama program dan berkas yang dijalankannya, bukan seluruh isiannya, supaya sandi di baris perintah tidak ikut terbaca."
+				}
+			]
+		},
+		{
 			"id": "notifikasi-telegram",
 			"nama": "Notifikasi Telegram",
 			"versi": "1.0.0",

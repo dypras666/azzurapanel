@@ -71,6 +71,7 @@ Plugin adalah kemampuan tambahan yang dipasang dari halaman **Plugin** dengan sa
 | AzzrDbManager | halaman | pengelola isi database di dalam panel: tabel, baris, struktur, konsol SQL dengan editor berwarna, dan pengguna database beserta izinnya, tanpa proses tambahan |
 | AzzrFileManager | halaman | pengelola berkas di dalam panel: pohon folder, unggah dan unduh, salin, pindah, ganti nama, kompres dan ekstrak ZIP, serta penyunting teks berwarna |
 | AzzWifi Manager | halaman | WiFi bawaan STB sebagai hotspot atau penyambung ke jaringan lain, dengan halaman sambutan berisi tautan aplikasi, berita, logo, dan latar pilihan sendiri |
+| Statistik | halaman | apa saja yang sedang berjalan di server dan siapa pemakai CPU dan RAM terbesar saat ini, per aplikasi, container, plugin, dan layanan atau per proses, tanpa proses tambahan |
 | PostgreSQL | container | PostgreSQL dengan setelan untuk RAM kecil; versinya dipilih saat memasang: 18 (bawaan), 19, 17, atau 16 |
 | Valkey | container | Valkey 9, pengganti Redis untuk cache dan antrean |
 | Mosquitto | container | server MQTT untuk rumah pintar dan IoT (sensor, ESP32, Home Assistant), hemat RAM dan CPU |

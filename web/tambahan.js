@@ -2,10 +2,12 @@
 // selama plugin itu terpasang dan aktif. Satu baris impor dan satu baris di daftar untuk tiap berkas halaman.
 import { halamanDbm } from './dbm.js';
 import { halamanFm } from './fm.js';
+import { halamanStatistik } from './statistik.js';
 import { halamanWifi } from './wifi.js';
 
 export const halamanTambahan = {
   ...halamanDbm,
   ...halamanFm,
+  ...halamanStatistik,
   ...halamanWifi,
 };
