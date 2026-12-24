@@ -241,6 +241,9 @@ func TestSistem(t *testing.T) {
 		"CPU implementer\t: 0x51\nCPU part\t: 0xd03\n":                                                                  "", // bukan buatan Arm: nomornya berarti lain
 		"CPU implementer\t: 0x41\nCPU part\t: 0xfff\n":                                                                  "",
 		"": "",
+		// Kernel STB menulis nama umum di "model name", jadi nomor intinya yang dipakai.
+		"model name\t: ARMv8 Processor rev 4 (v8l)\nCPU implementer\t: 0x41\nCPU part\t: 0xd03\n": "Cortex-A53",
+		"model name\t: ARMv8 Processor rev 4 (v8l)\nCPU implementer\t: 0x41\nCPU part\t: 0xfff\n": "ARMv8 Processor rev 4 (v8l)",
 	} {
 		if n := namaProsesor(isi); n != mau {
 			t.Errorf("namaProsesor(%q) = %q, mau %q", isi, n, mau)

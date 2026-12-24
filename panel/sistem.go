@@ -379,17 +379,18 @@ func (s *sistemAsli) Ringkasan(ctx context.Context) (*Ringkasan, error) {
 var intiARM = map[string]string{"0xc07": "Cortex-A7", "0xc09": "Cortex-A9", "0xc0f": "Cortex-A15", "0xd03": "Cortex-A53", "0xd04": "Cortex-A35", "0xd05": "Cortex-A55",
 	"0xd07": "Cortex-A57", "0xd08": "Cortex-A72", "0xd09": "Cortex-A73", "0xd0a": "Cortex-A75", "0xd0b": "Cortex-A76", "0xd0d": "Cortex-A77", "0xd41": "Cortex-A78"}
 
-// namaProsesor mencari nama prosesor di isi /proc/cpuinfo. PC menulisnya di "model name". Papan ARM biasanya hanya
-// menulis nomor intinya, dan kalau intinya campuran (big.LITTLE) semuanya disebut.
+// namaProsesor mencari nama prosesor di isi /proc/cpuinfo. Di papan ARM nomor intinya yang dipakai, karena "model name"
+// di sana hanya tulisan umum seperti "ARMv8 Processor rev 4 (v8l)"; kalau intinya campuran (big.LITTLE) semuanya disebut.
+// PC, dan papan ARM yang intinya tidak dikenal, memakai "model name".
 func namaProsesor(cpuinfo string) string {
-	arm, inti := false, []string{}
+	arm, inti, model := false, []string{}, ""
 	for _, l := range strings.Split(cpuinfo, "\n") {
 		k, v, ok := strings.Cut(l, ":")
 		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
 		switch {
 		case !ok || v == "":
-		case k == "model name":
-			return potong(strings.ToValidUTF8(v, "?"), 80)
+		case k == "model name" && model == "":
+			model = potong(strings.ToValidUTF8(v, "?"), 80)
 		case k == "CPU implementer":
 			arm = v == "0x41"
 		case k == "CPU part":
@@ -398,7 +399,10 @@ func namaProsesor(cpuinfo string) string {
 			}
 		}
 	}
-	return strings.Join(inti, " + ")
+	if len(inti) > 0 {
+		return strings.Join(inti, " + ")
+	}
+	return model
 }
 
 func cutAwalan(s, awal string) (string, bool) {
