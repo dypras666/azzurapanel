@@ -1,0 +1,14 @@
+# Halaman Terminal di panel. Selama tidak dibuka, yang ada hanya soket ini: tidak ada proses dan tidak memakai RAM.
+# Hanya root yang bisa memakai soketnya, dan panel memeriksa siapa yang meminta sebelum menyambung ke sini.
+[Unit]
+Description=AzzuraPanel: jalan masuk halaman Terminal
+
+[Socket]
+ListenStream=/run/azzurapanel/terminal.sock
+SocketMode=0600
+Accept=yes
+MaxConnections=8
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

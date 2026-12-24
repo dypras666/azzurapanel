@@ -15,7 +15,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 	"unicode/utf8"
 )
@@ -236,7 +235,7 @@ func (p *Panel) buatFolderApp(nama string) error {
 
 // bukaBiasa hanya membuka berkas biasa. Pipa bernama yang dipasang aplikasi tidak bisa menahan panel.
 func bukaBiasa(r *os.Root, nama string) (*os.File, os.FileInfo, error) {
-	f, err := r.OpenFile(nama, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	f, err := r.OpenFile(nama, os.O_RDONLY|tanpaTunggu, 0)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil, galat(404, "berkas %s tidak ada", nama)
@@ -622,7 +621,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 
 	return []*Operasi{
 		{ID: "aplikasi_daftar", Judul: "Daftar aplikasi", Metode: "GET", Jalur: "/aplikasi", Izin: IzinBaca,
-			Ket: "Aplikasi JavaScript dan TypeScript yang berjalan langsung di STB dengan Bun, beserta keadaan, port, versi Bun, dan pemakaian memorinya.",
+			Ket: "Aplikasi JavaScript dan TypeScript yang berjalan langsung di STB dengan Bun, beserta keadaan, port, versi Bun, serta pemakaian memori, CPU, disk, dan jaringannya. Disk dan jaringan dalam byte sejak dinyalakan, dan hanya berlaku kalau disk_terhitung dan jaringan_terhitung bernilai true.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				l, err := p.daftarApp(ctx)
 				return map[string]any{"aplikasi": l}, err

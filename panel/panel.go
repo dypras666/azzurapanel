@@ -34,6 +34,7 @@ type alat struct {
 	folderApp, folderBun string
 	folderPlugin         string // data tiap plugin
 	folderSkrip          string // skrip plugin jenis alat
+	shell                func(ctx context.Context, kolom, baris int) (Shell, error)
 	folderSistem         string // akar seluruh isi STB untuk pengelola berkas. Kosong: tidak dibuka (mode demo)
 }
 
@@ -61,8 +62,10 @@ type Panel struct {
 	plugin       keadaanPlugin
 	fw           keadaanFirewall
 	wifi         keadaanWifi
+	asisten      keadaanAsisten
 	waf          keadaanWAF
 	pembaruan    keadaanPembaruan
+	terminal     keadaanTerminal
 
 	kunciCadangan sync.Mutex
 	kunciKode     sync.Mutex
@@ -196,7 +199,7 @@ func (p *Panel) Jalankan(ctx context.Context, o *Pelaku, op *Operasi, isian map[
 	if err != nil {
 		hasil = nil
 	}
-	if op.mengubah() {
+	if op.mengubah() && !op.Senyap {
 		go p.segarkanFirewall(context.Background()) // port yang baru dipakai atau dilepas langsung ikut
 		c := Catatan{Pelaku: o.Nama, Lewat: o.Lewat, IP: o.IP, Aksi: op.Judul, Isian: ringkasIsian(op, a)}
 		if t, ok := hasil.(*Tugas); ok {
@@ -237,7 +240,7 @@ func (p *Panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "+sumberBingkai)
-	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+	h.Set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=(), usb=()")
 	defer func() {
 		if x := recover(); x != nil {
 			if x == http.ErrAbortHandler {
@@ -488,6 +491,12 @@ func (p *Panel) khusus(metode string, ruas []string) func(http.ResponseWriter, *
 		return p.unduhFM
 	case kunci == "POST fm/unggah":
 		return p.unggahFM
+	case kunci == "GET terminal":
+		return p.lihatTerminal
+	case kunci == "POST terminal":
+		return p.izinkanTerminal
+	case kunci == "GET terminal/sambung":
+		return p.sambungTerminal
 	}
 	return nil
 }
@@ -659,6 +668,7 @@ func (p *Panel) keluar(w http.ResponseWriter, r *http.Request) error {
 	}); err != nil {
 		return err
 	}
+	p.tutupTerminal(func(sesi string) bool { return sesi == o.sesi })
 	http.SetCookie(w, &http.Cookie{Name: namaCookie(r), Path: "/", HttpOnly: true, Secure: terenkripsi(r), SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	tulisJSON(w, 200, beres("Sudah keluar"))
 	return nil
@@ -699,6 +709,7 @@ func (p *Panel) gantiSandi(w http.ResponseWriter, r *http.Request) error {
 		d.Sesi = sisaSesi(d.Sesi, func(s Sesi) bool { return s.Hash == o.sesi })
 		return nil
 	})
+	p.tutupTerminal(func(sesi string) bool { return sesi != o.sesi })
 	p.catat(Catatan{Pelaku: o.Nama, Lewat: "web", IP: o.IP, Aksi: "Ganti sandi panel"}, err)
 	if err != nil {
 		return err

@@ -141,16 +141,21 @@ const aksi = {
 function gambarAlat() {
   const ubah = bolehUbah(gabung(di, 'x')), l = terpilih(), n = l.length, satu = n === 1 ? l[0] : null;
   const t = (teks, f, nyala, sifat = {}) => tombol(teks, f, { jenis: 'ringkas', disabled: !nyala, ...sifat });
+  // Di HP hanya tombol yang bisa dipakai yang tampil: tiga tombol buat baru, atau bilah pilihan di bawah layar begitu ada yang dicentang.
+  const hp = 'ringkas ikon-hp'; // ikonnya hanya tampil di bilah pilihan HP
+  el.alat.classList.toggle('dipilih', n > 0);
+  el.akar.classList.toggle('ada-pilihan', n > 0);
   el.alat.replaceChildren(
-    h('div.fm-kelompok', null,
+    h('div.fm-kelompok.fm-buat', null,
       t(tj('Unggah'), unggah, ubah, { ikon: 'unggah', jenis: 'ringkas utama' }), t(tj('Berkas'), aksi.baruBerkas, ubah, { ikon: 'tambah', title: tj('Berkas baru') }), t(tj('Folder'), aksi.baruFolder, ubah, { ikon: 'tambah', title: tj('Folder baru') })),
     h('div.fm-kelompok', null,
-      t(ubah ? tj('Sunting') : tj('Lihat'), () => sunting(gabung(di, satu.nama)), satu && !satu.folder), t(tj('Ganti nama'), aksi.ganti, ubah && !!satu), t(tj('Salin'), aksi.salin, ubah && satu && !satu.folder, { ikon: 'salin', title: tj('Menyalin satu berkas') }), t(tj('Pindah'), aksi.pindah, ubah && n > 0),
+      t(ubah ? tj('Sunting') : tj('Lihat'), () => sunting(gabung(di, satu.nama)), satu && !satu.folder, { ikon: ubah ? 'sunting' : 'mata', jenis: hp }), t(tj('Ganti nama'), aksi.ganti, ubah && !!satu, { ikon: 'nama', jenis: hp }), t(tj('Salin'), aksi.salin, ubah && satu && !satu.folder, { ikon: 'salin', title: tj('Menyalin satu berkas') }), t(tj('Pindah'), aksi.pindah, ubah && n > 0, { ikon: 'pindah', jenis: hp }),
       t(tj('Unduh'), aksi.unduh, n > 0 && l.every((b) => !b.folder), { ikon: 'unduh', title: tj('Folder diunduh dengan mengompresnya dulu') })),
     h('div.fm-kelompok', null,
-      t(tj('Kompres'), aksi.kompres, ubah && n > 0, { title: tj('Membuat arsip ZIP dari yang dicentang') }), t(tj('Ekstrak'), aksi.ekstrak, ubah && satu && /\.zip$/i.test(satu.nama), { title: tj('Membuka isi arsip ZIP') }),
+      t(tj('Kompres'), aksi.kompres, ubah && n > 0, { ikon: 'kompres', jenis: hp, title: tj('Membuat arsip ZIP dari yang dicentang') }), t(tj('Ekstrak'), aksi.ekstrak, ubah && satu && /\.zip$/i.test(satu.nama), { ikon: 'ekstrak', jenis: hp, title: tj('Membuka isi arsip ZIP') }),
       t(tj('Hapus'), hapusPilihan, ubah && n > 0, { ikon: 'hapus', jenis: 'ringkas hapus' })),
-    h('span.fm-jumlah.kecil.redup', { role: 'status' }, n ? tj`${n} dicentang` : ''));
+    h('span.fm-jumlah.kecil.redup', { role: 'status' }, n ? tj`${n} dicentang` : ''),
+    n ? h('button.tombol.polos.ringkas.fm-batal', { type: 'button', onclick: () => { pilihan.clear(); gambarTabel(); gambarAlat(); } }, tj('Batal')) : '');
 }
 
 function gambarPohon() {
@@ -174,6 +179,8 @@ function gambarRemah() {
       h('button.tombol.polos.ringkas', { type: 'button', onclick: () => pergi('') }, tj('Berkas')),
       ruas.map((r, i) => [h('span.redup', null, '/'), i === ruas.length - 1 ? h('strong', null, tampilNama(ruas.slice(0, i + 1).join('/'), r)) : h('button.tombol.polos.ringkas', { type: 'button', onclick: () => pergi(ruas.slice(0, i + 1).join('/')) }, tampilNama(ruas.slice(0, i + 1).join('/'), r))])),
     cari, h('button.bulat', { type: 'button', 'aria-label': tj('Muat ulang'), title: tj('Muat ulang'), onclick: () => segarkan() }, ikon('ulang')));
+  const jalan = el.remah.firstChild;
+  jalan.scrollLeft = jalan.scrollWidth; // di HP jalurnya satu baris: yang tampil ujungnya, yaitu folder yang sedang dibuka
 }
 
 function tandai(nama, ya) {

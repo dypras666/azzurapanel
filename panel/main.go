@@ -1,3 +1,5 @@
+//go:build !js
+
 package main
 
 import (
@@ -61,6 +63,8 @@ func main() {
 			fmt.Println("GAGAL: " + err.Error()) // dibaca panel dari catatan layanannya
 			os.Exit(1)
 		}
+	case "terminal": // dipanggil layanan azzuraterminal@
+		err = jalankanShell()
 	case "versi":
 		fmt.Println(Versi)
 	case "sehat": // dipakai pemasang untuk menunggu panel siap
@@ -78,27 +82,6 @@ func main() {
 	if err != nil {
 		log.Fatal("gagal: ", err)
 	}
-}
-
-// cekSehat berhasil kalau panel di STB ini sudah menjawab.
-func cekSehat(alamat string) error {
-	_, port, err := net.SplitHostPort(alamat)
-	if err != nil {
-		return err
-	}
-	tujuan := "http://" + net.JoinHostPort("127.0.0.1", port) + "/sehat"
-	if a := os.Getenv("AZZURA_ALAMAT"); a != "" {
-		tujuan = a
-	}
-	r, err := (&http.Client{Timeout: 3 * time.Second}).Get(tujuan)
-	if err != nil {
-		return errors.New("panel belum menjawab")
-	}
-	r.Body.Close()
-	if r.StatusCode != 200 {
-		return fmt.Errorf("panel menjawab kode %d", r.StatusCode)
-	}
-	return nil
 }
 
 // sebagaiRoot mengerjakan yang butuh hak root penuh, di luar kotak pasir panel.
@@ -144,7 +127,7 @@ func tampilkanKode(folder string, hapus bool) error {
 func layani(folder, alamat, aman, soket string, demo bool) error {
 	w := buatPodman(soket)
 	x := alat{sistem: &sistemAsli{akar: "/"}, wadah: w, maria: &mariaPodman{podman: w}, mesin: buatMesin(), tunnel: buatCloudflared(FolderCloudflared, folder), folderApp: FolderAplikasi, folderBun: FolderBun,
-		mesinPlugin: mesinPluginAsli{}, folderPlugin: FolderPlugin, folderSkrip: FolderSkrip, folderSistem: "/"}
+		mesinPlugin: mesinPluginAsli{}, folderPlugin: FolderPlugin, folderSkrip: FolderSkrip, folderSistem: "/", shell: bukaShell}
 	if demo {
 		// Mode demo tidak pernah dibuka ke jaringan.
 		for _, a := range []*string{&alamat, &aman} {
@@ -157,14 +140,9 @@ func layani(folder, alamat, aman, soket string, demo bool) error {
 			}
 		}
 		var err error
-		if alamatRegistri, err = registriDemo(); err != nil {
+		if x, err = alatDemo(folder); err != nil {
 			return err
 		}
-		if alamatCloudflare, alamatACME, err = cloudflareDemo(); err != nil {
-			return err
-		}
-		x = buatDemo().alat(folder)
-		alamatPlugin = "" // katalog bawaan saja
 	}
 	p, err := buatPanel(folder, x)
 	if err != nil {
@@ -227,14 +205,4 @@ func layani(folder, alamat, aman, soket string, demo bool) error {
 		_ = h.Shutdown(tutup)
 	}
 	return nil
-}
-
-// tanpaBising membuang pesan TLS yang muncul tiap kali browser menolak sertifikat buatan sendiri.
-type tanpaBising struct{}
-
-func (tanpaBising) Write(b []byte) (int, error) {
-	if !strings.Contains(string(b), "TLS handshake error") {
-		log.Print(strings.TrimSpace(string(b)))
-	}
-	return len(b), nil
 }

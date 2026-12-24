@@ -19,6 +19,7 @@ const akibatMati = {
   database: tj('MariaDB berhenti, jadi program yang memakainya tidak bisa membuka datanya. Isi database tetap ada.'),
   container: tj('Halaman Container hilang dari menu dan Podman berhenti. Container dan datanya tetap ada.'),
   domain: tj('Halaman Domain hilang dari menu. Akun Cloudflare yang tersambung tetap diingat.'),
+  terminal: tj('Halaman Terminal hilang dari menu, dan terminal yang sedang terbuka langsung ditutup.'),
   optimasi: tj('CPU, penyimpanan, dan RAM kembali memakai setelan bawaan Debian.'),
   firewall: tj('Semua port yang dipakai program di STB bisa dimasuki lagi dari jaringan.'),
   waf: tj('Permintaan ke alamat publik langsung diteruskan ke aplikasi tanpa disaring.'),
@@ -97,7 +98,7 @@ const namaKelompok = { cadangan: tj('Cadangan'), database: tj('Database'), peman
 const kataPemicu = { masalah: tj('saat ada masalah baru'), cadangan: tj('setelah cadangan dibuat'), harian: tj('tiap hari'), jam: tj('tiap jam') };
 const biayaPlugin = (x) => (x.jenis === 'halaman' && !x.ukuran_mb ? tj('sudah ada di panel, ') : tj`${x.terpasang ? '' : '+'}${mega(x.ukuran_mb)} penyimpanan, `) + (x.jenis === 'alat' ? tj('tidak memakai RAM saat diam') : x.jenis === 'halaman' ? tj('tanpa proses tambahan') : tj`sekitar ${mega(x.ram_mb)} RAM`);
 // Plugin jenis halaman mengubah menu, jadi keterangan panel diambil lagi setelah pekerjaannya selesai.
-const laluKenali = (x) => (x.jenis === 'halaman' ? kenali : undefined);
+const laluKenali = (x) => (x.halaman ? kenali : undefined);
 const kataKeadaan = { siap: ['jalan', tj('Aktif')], jalan: ['jalan', tj('Jalan')], mati: ['mati', tj('Dimatikan')], hilang: ['gagal', tj('Container-nya tidak ada')], gagal: ['gagal', tj('Gagal')], berhenti: ['berhenti', tj('Berhenti')], dibuat: ['berhenti', tj('Belum dinyalakan')], jeda: ['berhenti', tj('Dijeda')] };
 // versiProgram menyebut versi program di dalam plugin container: yang terpasang, atau semua yang bisa dipilih saat memasang.
 const versiProgram = (x) => (x.terpasang ? x.versi_program : (x.pilihan_versi || []).map((v) => v.nama).join(', ')) || '';

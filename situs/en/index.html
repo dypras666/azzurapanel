@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0a2b50">
+<title>AzzuraPanel: a light server panel for TV boxes and small arm64 servers</title>
+<meta name="description" content="A light server panel for TV boxes and small arm64 servers. Try the demo right in your browser. Open source under the MIT license.">
+<link rel="canonical" href="https://dypras666.github.io/azzurapanel/en/">
+<link rel="alternate" hreflang="id" href="https://dypras666.github.io/azzurapanel/">
+<link rel="alternate" hreflang="en" href="https://dypras666.github.io/azzurapanel/en/">
+<link rel="alternate" hreflang="x-default" href="https://dypras666.github.io/azzurapanel/en/">
+<meta property="og:title" content="AzzuraPanel: a light server panel for TV boxes and small arm64 servers">
+<meta property="og:description" content="A light server panel for TV boxes and small arm64 servers. Try the demo right in your browser. Open source under the MIT license.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dypras666.github.io/azzurapanel/en/">
+<meta property="og:image" content="https://dypras666.github.io/azzurapanel/gambar/en-ringkasan.webp">
+<link rel="icon" href="../ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../ikon-192.png">
+<link rel="stylesheet" href="../gaya.css">
+<script type="module" src="../situs.js"></script>
+</head>
+<body>
+<header class="atas pita">
+  <a class="merek" href="./"><img src="../ikon.svg" alt="" width="32" height="32">AzzuraPanel</a>
+  <nav><a href="#tampilan">Screens</a><a href="#isi">Features</a><a href="#pasang">Install</a><a href="#lisensi">License</a></nav>
+  <a class="bahasa" href="../" lang="id" hreflang="id">Bahasa Indonesia</a>
+</header>
+<main>
+  <section class="muka pita">
+    <div class="kata">
+      <h1>Turn an old TV box into a home server</h1>
+      <p>AzzuraPanel looks after apps, databases, containers and domains on small arm64 devices. The panel itself uses 15 to 20 MB of RAM.</p>
+      <div class="deret"><a class="tombol" href="../demo/?bahasa=en">Open the demo</a><a class="tombol garis" href="https://github.com/dypras666/azzurapanel">View the code on GitHub</a></div>
+      <p class="kecil">The demo is the real panel with sample data, about 5 MB, running in your browser. No sign-up.</p>
+    </div>
+    <a class="panggung" href="../demo/?bahasa=en" aria-label="Open the demo">
+      <img src="../gambar/en-ringkasan.webp" alt="The AzzuraPanel Overview page: server status, CPU, RAM and network" width="1440" height="900">
+      <svg class="stb" viewBox="0 0 640 150" aria-hidden="true">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5b7087"/><stop offset="1" stop-color="#3b4d60"/></linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2a3a4a"/><stop offset="1" stop-color="#141d27"/></linearGradient>
+  </defs>
+  <path d="M40 140h560l26 10H14z" fill="#04142a" opacity=".55"/>
+  <path d="M92 8h456l64 44H28z" fill="url(#g1)"/><path d="M92 8h456l3 2H89z" fill="#8fa5bb"/>
+  <rect x="20" y="50" width="600" height="82" rx="14" fill="url(#g2)"/><path d="M34 51h572" stroke="#54697e" stroke-width="2"/>
+  <circle cx="74" cy="91" r="17" fill="#0aac23" opacity=".25"/><circle cx="74" cy="91" r="7" fill="#3ee05a"/>
+  <path d="M286 93c11-11 23-11 34 0s23 11 34 0" fill="none" stroke="#7cc4ff" stroke-width="5" stroke-linecap="round"/>
+  <rect x="500" y="80" width="62" height="22" rx="4" fill="#0a1017"/><rect x="508" y="86" width="46" height="6" rx="2" fill="#2b3947"/>
+  <path d="M60 132h52v10H60zM528 132h52v10h-52z" fill="#0c131a"/>
+</svg>
+    </a>
+  </section>
+
+  <section class="pita" id="tampilan">
+    <h2>What you can try in the demo</h2>
+    <p class="antar">Create an app, back up a database or stop a container without breaking anything. Reload the page and everything is back as it was.</p>
+    <ul class="galeri">
+      <li class=""><a href="../demo/?bahasa=en#/aplikasi"><img src="../gambar/en-aplikasi.webp" alt="" loading="lazy" width="1440" height="900"><h3>Apps</h3><p>Run Bun apps from a sample, a ZIP file or a GitHub repo.</p></a></li>
+      <li class=""><a href="../demo/?bahasa=en#/database"><img src="../gambar/en-database.webp" alt="" loading="lazy" width="1440" height="900"><h3>Databases</h3><p>Create MariaDB databases, manage users, back up and restore.</p></a></li>
+      <li class="hp"><a href="../demo/?bahasa=en#/ringkasan"><img src="../gambar/en-hp.webp" alt="" loading="lazy" width="390" height="844"><h3>On a phone</h3><p>The layout adapts to small screens, with the menu within thumb reach.</p></a></li>
+    </ul>
+  </section>
+
+  <section class="pita tua" id="isi">
+    <h2>What is in the panel</h2>
+    <p class="antar">Parts you do not use can be switched off, so they take no RAM.</p>
+    <dl class="isi">
+      <div><dt>Bun apps</dt><dd>Each app has its own RAM limit, logs and Bun version.</dd></div>
+      <div><dt>MariaDB</dt><dd>Several servers side by side, with daily backups.</dd></div>
+      <div><dt>Containers</dt><dd>Podman for ready-made images such as Nginx or Redis.</dd></div>
+      <div><dt>Domains</dt><dd>Cloudflare Tunnel puts apps on the internet without a public IP.</dd></div>
+      <div><dt>Security</dt><dd>Firewall, WAF and two-step verification.</dd></div>
+      <div><dt>Plugins</dt><dd>File manager, statistics, PostgreSQL, Mosquitto and more.</dd></div>
+      <div><dt>API and MCP</dt><dd>Everything in the web panel can be called from other programs.</dd></div>
+      <div><dt>Two languages</dt><dd>Indonesian and English, switchable at any time.</dd></div>
+    </dl>
+  </section>
+
+  <section class="pita" id="pasang">
+    <h2>Install it on your device</h2>
+    <p class="antar">You need an arm64 device running Debian 13, or Armbian based on Debian 13. Run this in its terminal, then open the address it shows:</p>
+    <div class="perintah"><code id="perintah">curl -fsSL https://github.com/dypras666/azzurapanel/releases/latest/download/pasang.sh | sudo bash</code><button type="button" id="salin" data-sudah="Copied">Copy</button></div>
+    <table><thead><tr><th>Device</th><th>Status</th></tr></thead><tbody>
+      <tr><td>Fiberhome HG680P (S905X, 2 GB RAM)</td><td>Tested</td></tr>
+      <tr><td>Other Amlogic TV boxes with 64-bit Armbian</td><td>Should work, not tested</td></tr>
+      <tr><td>Raspberry Pi 3, 4, 5, Orange Pi, arm64 VPS</td><td>Should work, not tested</td></tr>
+      <tr><td>32-bit systems and x86</td><td>Not supported</td></tr>
+    </tbody></table>
+    <p><a href="https://github.com/dypras666/azzurapanel/wiki">Full guide in the wiki (Indonesian)</a></p>
+  </section>
+
+  <section class="pita biru" id="lisensi">
+    <h2>MIT license</h2>
+    <p class="antar">AzzuraPanel is free and open source, including for commercial use.</p>
+    <dl class="hak">
+      <div><dt>You may</dt><dd>Use, copy, modify, merge, distribute and sell it.</dd></div>
+      <div><dt>You must</dt><dd>Include the copyright notice and the MIT license text in every copy.</dd></div>
+      <div><dt>No warranty</dt><dd>The software is provided as is. The authors are not liable for any damage.</dd></div>
+    </dl>
+    <p>Copyright (c) 2026 dypras666. <a href="https://github.com/dypras666/azzurapanel/blob/main/LICENSE">Read the full license text</a></p>
+    <p class="kecil">The original license text is the binding one. This demo contains Go language libraries under a <a href="../demo/LICENSE-GO.txt">BSD license</a>. MariaDB, Podman, Bun and other programs installed through the panel have their own licenses.</p>
+  </section>
+</main>
+<footer class="pita">
+  <p>AzzuraPanel {{versi}}. All names, addresses and numbers in the demo are samples.</p>
+  <p><a href="https://github.com/dypras666/azzurapanel">GitHub</a> <a href="https://github.com/dypras666/azzurapanel/releases">Releases</a> <a href="https://github.com/dypras666/azzurapanel/issues">Report a problem</a></p>
+</footer>
+</body>
+</html>

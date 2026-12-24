@@ -191,6 +191,7 @@ func (p *Panel) nyalakanDuaLangkah(w http.ResponseWriter, r *http.Request) error
 		d.Sesi = sisaSesi(d.Sesi, func(s Sesi) bool { return s.Hash == o.sesi })
 		return nil
 	})
+	p.tutupTerminal(func(sesi string) bool { return sesi != o.sesi })
 	p.catat(Catatan{Pelaku: o.Nama, Lewat: "web", IP: o.IP, Aksi: "Nyalakan verifikasi dua langkah"}, err)
 	if err != nil {
 		return err

@@ -514,7 +514,7 @@ func uraiLayanan(out string, unit []string, nama map[string]string) []Layanan {
 }
 
 // unitPanel punya halamannya sendiri di menu Aplikasi dan Domain.
-var unitPanel = regexp.MustCompile(`^(?:azzura-(?:app|siap|bun|plugin)@|azzuramodul@|azzuraperbarui|azzurapanel-tunnel)`)
+var unitPanel = regexp.MustCompile(`^(?:azzura-(?:app|siap|bun|plugin)@|azzuramodul@|azzuraperbarui|azzuraterminal@|azzurapanel-tunnel)`)
 
 func (s *sistemAsli) PortDengar() []int {
 	out := []int{}

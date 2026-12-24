@@ -54,6 +54,8 @@ var daftarModul = []Modul{
 	{ID: "container", Kelompok: "utama", Nama: "Container", Ket: "Program siap pakai dari Docker Hub, dijalankan Podman. Tidak memakai RAM selama tidak ada container yang jalan.", Disk: 110, Paket: []string{"podman", "aardvark-dns", "nftables", "catatonit"},
 		unit: []string{"podman.socket", "podman-restart.service"}, program: "/usr/bin/podman", tanda: "/etc/systemd/system/sockets.target.wants/podman.socket"},
 	{ID: "domain", Kelompok: "utama", Nama: "Domain dan SSL", Ket: "Membuka aplikasi ke internet lewat Cloudflare, mengatur DNS, dan sertifikat SSL.", Paket: []string{}},
+	{ID: "terminal", Kelompok: "utama", Nama: "Terminal", Ket: "Shell root STB langsung di panel, tanpa program SSH. Tidak memakai RAM selama tidak dibuka.", Paket: []string{},
+		unit: []string{unitTerminal}, tanda: "/etc/systemd/system/sockets.target.wants/" + unitTerminal},
 	{ID: "wifi", Kelompok: "utama", Nama: "WiFi", Ket: "Hotspot dan sambungan WiFi untuk plugin AzzWifi Manager.", Disk: 3, RAM: 4, Paket: []string{"hostapd", "wpasupplicant", "iw", "nftables"},
 		unit: []string{unitWifi}, program: "/usr/sbin/hostapd", tanda: folderNyala + unitWifi, pilihan: true, dalam: true},
 	{ID: "desktop", Kelompok: "utama", Nama: "Layar HDMI", Ket: "Browser ringan di HDMI untuk plugin jenis layar, misalnya Mode Desktop.", Disk: 494, RAM: 240, Paket: []string{"cage", "cog"},
@@ -67,7 +69,7 @@ var daftarModul = []Modul{
 		unit: []string{timerKeamanan}, tanda: "/etc/systemd/system/timers.target.wants/" + timerKeamanan},
 }
 
-var polaModul = regexp.MustCompile(`^(?:aplikasi|database|container|domain|optimasi|firewall|waf|pembaruan)$`)
+var polaModul = regexp.MustCompile(`^(?:aplikasi|database|container|domain|terminal|optimasi|firewall|waf|pembaruan)$`)
 
 // polaCopot: bagian yang paketnya besar dan hanya dipakai panel. nftables milik Firewall hanya 1 MB dan sering dipakai sistem, jadi dibiarkan.
 var polaCopot = regexp.MustCompile(`^(?:database|container|desktop)$`)
@@ -247,6 +249,9 @@ func (p *Panel) copotBagian(ctx context.Context, id string, lapor func(string)) 
 
 // setelahModul menyesuaikan yang bergantung pada bagian yang baru dinyalakan atau dimatikan.
 func (p *Panel) setelahModul(ctx context.Context, id string) error {
+	if id == "terminal" && !p.modulAktif(id) {
+		p.tutupTerminal(func(string) bool { return true })
+	}
 	if id == "waf" { // alamat publik diarahkan lewat WAF, atau dikembalikan langsung ke programnya
 		if err := p.arahkanUlang(ctx); err != nil {
 			return fmt.Errorf("arah alamat publik belum bisa diubah di Cloudflare, akan dicoba lagi sendiri: %w", err)
@@ -334,10 +339,10 @@ func (p *Panel) modulDipakai(ctx context.Context, id string) error {
 }
 
 func (p *Panel) opsModul() []*Operasi {
-	pilihan := "aplikasi, database, container, domain, optimasi, firewall, waf, atau pembaruan"
+	pilihan := "aplikasi, database, container, domain, terminal, optimasi, firewall, waf, atau pembaruan"
 	return []*Operasi{
 		{ID: "modul_daftar", Judul: "Daftar bagian panel", Metode: "GET", Jalur: "/modul", Izin: IzinBaca,
-			Ket: "Bagian panel yang bisa dinyalakan atau dimatikan. Kelompok utama: aplikasi, database, container, domain. Kelompok keamanan: optimasi, firewall, waf, dan pembaruan (tambalan keamanan Debian otomatis). Yang mati tidak memakai RAM atau CPU, dan alatnya tidak tersedia. terpasang: paket Debian-nya ada di STB. bisa_copot: paketnya bisa dibuang dengan modul_copot.",
+			Ket: "Bagian panel yang bisa dinyalakan atau dimatikan. Kelompok utama: aplikasi, database, container, domain, dan terminal. Kelompok keamanan: optimasi, firewall, waf, dan pembaruan (tambalan keamanan Debian otomatis). Yang mati tidak memakai RAM atau CPU, dan alatnya tidak tersedia. terpasang: paket Debian-nya ada di STB. bisa_copot: paketnya bisa dibuang dengan modul_copot.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				out := []map[string]any{}
 				for i := range daftarModul {

@@ -7,8 +7,8 @@
 #
 #   AZZURA_MODUL=database,container sh pasang.sh
 #
-# Pilihannya: aplikasi, database, container, domain, optimasi, pembaruan. Tanpa AZZURA_MODUL, yang menyala sejak
-# awal adalah optimasi dan pembaruan (pembaruan keamanan Debian otomatis). AZZURA_MODUL= (kosong) berarti panel saja.
+# Pilihannya: aplikasi, database, container, domain, terminal, optimasi, pembaruan. Tanpa AZZURA_MODUL, yang menyala
+# sejak awal adalah terminal, optimasi, dan pembaruan (pembaruan keamanan Debian otomatis). AZZURA_MODUL= (kosong) berarti panel saja.
 # AZZURA_PEMBARUAN=1 dipakai pembaruan otomatis: tidak ada paket yang dipasang dan kode awal tidak ditampilkan.
 set -eu
 cd "$(dirname "$0")"
@@ -24,17 +24,19 @@ paket='' nyala=''
 for m in $(printf %s "${AZZURA_MODUL:-}" | tr ',' ' '); do
 	case $m in
 		database | container) paket="$paket-$m" ;;
+		terminal) nyala="$nyala azzuraterminal.socket" ;;
 		optimasi) nyala="$nyala azzuraoptimasi.service" ;;
 		pembaruan) nyala="$nyala azzurakeamanan.timer" ;;
 		aplikasi | domain) ;; # tidak butuh paket Debian, jadi sudah menyala sejak awal
 		firewall | waf) gagal "AZZURA_MODUL: $m dinyalakan dari halaman Plugin di panel, supaya port yang sedang dipakai tidak ikut tertutup" ;;
-		*) gagal "AZZURA_MODUL: bagian \"$m\" tidak dikenal. Pilihannya: aplikasi, database, container, domain, optimasi, pembaruan" ;;
+		*) gagal "AZZURA_MODUL: bagian \"$m\" tidak dikenal. Pilihannya: aplikasi, database, container, domain, terminal, optimasi, pembaruan" ;;
 	esac
 done
 # Bagian yang menyala sejak awal dinyalakan satu kali saja, yaitu saat berkas layanannya pertama kali dipasang.
 # Kalau nanti dimatikan dari panel, pembaruan berikutnya tidak menyalakannya lagi.
 if [ -z "${AZZURA_MODUL+x}" ]; then
 	[ -e /etc/systemd/system/azzuraoptimasi.service ] || nyala="$nyala azzuraoptimasi.service"
+	[ -e /etc/systemd/system/azzuraterminal.socket ] || nyala="$nyala azzuraterminal.socket"
 	[ -e /etc/systemd/system/azzurakeamanan.timer ] || nyala="$nyala azzurakeamanan.timer"
 fi
 
@@ -58,7 +60,7 @@ for u in azzurapanel.socket azzurapanel.service; do
 done
 for u in azzura-app@.service azzura-siap@.service azzura-bun@.service azzura-plugin@.service azzuramodul@.service \
 	azzuraoptimasi.service azzuraperbarui.service azzurafirewall.service azzurakeamanan.service azzurakeamanan.timer \
-	azzurawifi.service azzurawifi-pindai.service azzuradesktop.service; do
+	azzurawifi.service azzurawifi-pindai.service azzuradesktop.service azzuraterminal.socket azzuraterminal@.service; do
 	salin $u "/etc/systemd/system/$u" 644 && unit=ya
 done
 salin pasir.conf /etc/systemd/system/azzura-.service.d/pasir.conf 644 && unit=ya

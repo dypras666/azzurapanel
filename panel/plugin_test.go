@@ -686,8 +686,9 @@ func TestPluginHalaman(t *testing.T) {
 		func(x *Manifes) { x.Halaman = "" },
 		func(x *Manifes) { x.Tombol = []TombolPlugin{{ID: "a", Judul: "A"}} },
 		func(x *Manifes) { x.Database = true },
-		func(x *Manifes) {
-			x.Jenis, x.Container = "container", &WadahPlugin{Image: "docker.io/library/nginx:1.29", MemoriMB: 64}
+		func(x *Manifes) { x.Jenis = "layar" },
+		func(x *Manifes) { // plugin container boleh punya halaman, asalkan halamannya ada
+			x.Jenis, x.Halaman, x.Container = "container", "tidak-ada", &WadahPlugin{Image: "docker.io/library/nginx:1.29", MemoriMB: 64}
 		},
 	} {
 		x := m

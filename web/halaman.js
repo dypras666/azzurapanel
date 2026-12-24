@@ -2,7 +2,7 @@
 import { aturIkutZonaSTB, ikutZonaSTB, lokal, tj, tjs, zonaPerangkat } from './bahasa.js';
 import { angka, h, ikon, lalu, lama, persen, pukul, tanggal, tombol, ukuran, waktu } from './dom.js';
 import { halamanAplikasi, statusApp, urutApp } from './aplikasi.js';
-import { barisGanda, coba, en, gambarSTB, hidup, imagePendek, kepala, kosong, kotakLog, menuBawah, pemilihBahasa, pilahan, status, tautanPort, terpasang } from './bagian.js';
+import { bagianPakai, barisGanda, coba, en, gambarSTB, hidup, imagePendek, kepala, kosong, kotakLog, menuBawah, pakaiRAM, pemilihBahasa, pilahan, status, tautanPort, terpasang } from './bagian.js';
 import { cadanganTerakhir, halamanDatabase, kunciDB, tautanDB } from './database.js';
 import { alamatPanel as dasar, barisInternet, halamanDomain, kartuOnline } from './domain.js';
 import { grafik, tulisLaju, tulisPersen } from './grafik.js';
@@ -10,6 +10,7 @@ import { ambil, formulir, info, kabar, kenali, kerjakan, kolom, kolomSandi, kota
 import { aturWidget, bukaLatar, menyeret, pakaiTema, papan, temaKini, widgetJam, widgetTanggal } from './meja.js';
 import { halamanPlugin, kartuVersi } from './plugin.js';
 import { halamanTambahan } from './tambahan.js';
+import { halamanTerminal } from './terminal.js';
 
 // ---- ringkasan ----
 
@@ -121,15 +122,21 @@ const tombolWadah = (c) => (c.keadaan === 'jalan'
   ? tombol(tj('Hentikan'), (e) => aksiWadah(e, c.nama, 'henti'), { ikon: 'henti', jenis: 'ringkas', 'aria-label': tj('Hentikan ') + c.nama })
   : tombol(tj('Nyalakan'), (e) => aksiWadah(e, c.nama, 'mulai'), { ikon: 'mulai', jenis: 'ringkas', 'aria-label': tj('Nyalakan ') + c.nama }));
 
+function jumlahPakai(l) {
+  const j = l.filter((c) => c.keadaan === 'jalan'), total = (k) => j.reduce((n, c) => n + c[k], 0);
+  return j.length > 0 && h('p.antara', { kunci: 'jumlah-pakai' }, tj`${j.length} container jalan, memakai RAM ${ukuran(total('memori'))} dan CPU ${persen(total('cpu_persen'))}.`);
+}
+
 const container = {
   judul: tj('Container'), ikon: 'container', jeda: 10000,
   muat: () => ambil('container', 2000),
   tampil: ({ container: l }) => [
     kepala(tj('Container'), h('a.tombol.utama', { href: '#/container/baru' }, ikon('tambah'), tj('Buat container'))),
     pilahWadah('container'),
+    jumlahPakai(l),
     l.length ? h('ul.daftar.kotak', null, l.map((c) => h('li', { kunci: c.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/container/' + en(c.nama) }, c.nama),
-      h('div.ket', null, statusWadah(c), h('span', null, imagePendek(c.image)), c.keadaan === 'jalan' && c.port.map(tautanPort))),
-      h('div.kanan', null, c.keadaan === 'jalan' && h('div.ukur.boleh-hilang', null, h('div', null, ukuran(c.memori)), h('div', null, tj`CPU ${persen(c.cpu_persen)}`)), tombolWadah(c)))))
+      h('div.ket', null, statusWadah(c), h('span', null, imagePendek(c.image)), c.keadaan === 'jalan' && h('span.ukur-hp', null, tj`RAM ${pakaiRAM(c)}, CPU ${persen(c.cpu_persen)}`), c.keadaan === 'jalan' && c.port.map(tautanPort))),
+      h('div.kanan', null, c.keadaan === 'jalan' && h('div.ukur.boleh-hilang', null, h('div', null, pakaiRAM(c)), h('div', null, tj`CPU ${persen(c.cpu_persen)}`)), tombolWadah(c)))))
       : kosong(tj('Belum ada container'), tj('Container adalah aplikasi yang berjalan terpisah dari sistem, jadi mudah dipasang dan mudah dibuang.'), h('a.tombol.utama', { href: '#/container/baru' }, tj('Buat container pertama'))),
   ],
   lembar: (kunci, tutup) => (kunci === 'baru' ? lembarWadahBaru(tutup) : lembarWadah(kunci, tutup)),
@@ -146,9 +153,10 @@ function lembarWadah(nama, tutup) {
         ? [tombol(tj('Hentikan'), (e) => aksi(e, 'henti'), { ikon: 'henti' }), tombol(tj('Mulai ulang'), (e) => aksi(e, 'ulang'), { ikon: 'ulang' })]
         : tombol(tj('Nyalakan'), (e) => aksi(e, 'mulai'), { ikon: 'mulai', jenis: 'utama' }),
         tombol(tj('Hapus'), (e) => hapusWadah(e, nama, L), { ikon: 'hapus', jenis: 'hapus' })),
+      c.keadaan === 'jalan' && c.proses != null && bagianPakai(c, tj('memakai jaringan STB langsung')),
       h('dl.rinci', null,
         h('dt', null, tj('Keadaan')), h('dd', null, statusWadah(c), r.kehabisan_memori && tj(' karena kehabisan memori'), r.galat && h('div.kecil', null, tjs(r.galat))),
-        c.keadaan === 'jalan' && [h('dt', null, tj('Menyala', 'sejak')), h('dd', null, waktu(r.mulai)), h('dt', null, tj('Pemakaian')), h('dd', null, `${ukuran(c.memori)}` + (r.memori_maks ? tj` dari batas ${ukuran(r.memori_maks)}` : tj(', tanpa batas')) + tj`, CPU ${persen(c.cpu_persen)}`)],
+        c.keadaan === 'jalan' && [h('dt', null, tj('Menyala', 'sejak')), h('dd', null, waktu(r.mulai))],
         h('dt', null, tj('Image')), h('dd', null, imagePendek(r.image)),
         c.port.length > 0 && [h('dt', null, tj('Port')), h('dd', null, h('ul', null, c.port.map((p) => h('li', null, c.keadaan === 'jalan' ? tautanPort(p) : p)))), c.port.some((p) => p.endsWith('/tcp')) && barisInternet(d, 'container', nama)],
         r.volume?.length > 0 && [h('dt', null, tj('Data')), h('dd', null, h('ul', null, r.volume.map((v) => h('li', null, h('code', null, v)))))],
@@ -438,7 +446,7 @@ function pilihKelompok(akar) {
 }
 addEventListener('hashchange', () => {
   const isi = location.hash.startsWith('#/pengaturan') && document.querySelector('main.isi');
-  if (!isi?.querySelector('.atur-menu')) return;
+  if (!isi || !isi.querySelector('.atur-menu')) return;
   pilihKelompok(isi);
   isi.scrollTop = 0;
   scrollTo(0, 0);
@@ -502,11 +510,11 @@ export const keluar = (e) => kerjakan(e.currentTarget, async () => { await minta
 
 const lainnya = {
   judul: tj('Lainnya'), ikon: 'lainnya', muat: async () => ({}),
-  tampil: () => [kepala(tj('Lainnya')), h('ul.daftar.kotak', null, ['aplikasi', 'database', 'container', 'domain', ...menuTambahan(), 'plugin', 'layanan', 'api', 'riwayat', 'pengaturan'].filter((k) => hidup(k) && !menuBawah().includes(k)).map((k) => h('li', { kunci: k }, h('div.utama-baris.deret', { gaya: { 'align-items': 'center', 'min-height': '32px' } }, ikon(halaman[k].ikon || k), h('a.nama', { href: '#/' + k }, halaman[k].judul)), ikon('kanan')))),
+  tampil: () => [kepala(tj('Lainnya')), h('ul.daftar.kotak', null, ['aplikasi', 'database', 'container', 'domain', ...menuTambahan(), 'plugin', 'layanan', 'terminal', 'api', 'riwayat', 'pengaturan'].filter((k) => hidup(k) && !menuBawah().includes(k)).map((k) => h('li', { kunci: k }, h('div.utama-baris.deret', { gaya: { 'align-items': 'center', 'min-height': '32px' } }, ikon(halaman[k].ikon || k), h('a.nama', { href: '#/' + k }, halaman[k].judul)), ikon('kanan')))),
     h('p.kecil.redup', { gaya: { margin: '1rem 0' } }, tj`AzzuraPanel ${info.versi} di ${info.host}`), tombol(tj('Keluar dari panel'), keluar, { ikon: 'keluar' })],
 };
 
-export const halaman = { ringkasan, ...halamanAplikasi, container, image, ...halamanDatabase, ...halamanDomain, layanan, ...halamanPlugin, ...halamanTambahan, api, riwayat, pengaturan, lainnya };
+export const halaman = { ringkasan, ...halamanAplikasi, container, image, ...halamanDatabase, ...halamanDomain, layanan, ...halamanTerminal, ...halamanPlugin, ...halamanTambahan, api, riwayat, pengaturan, lainnya };
 
 // menuTambahan memberi halaman milik plugin yang sedang aktif dan punya tempat sendiri di menu.
 // Halaman yang punya induk tidak ikut: ia dibuka dari halaman induknya.
