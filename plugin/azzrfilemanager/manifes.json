@@ -1,8 +1,8 @@
 {
 	"id": "azzrfilemanager",
 	"nama": "AzzrFileManager",
-	"versi": "1.0.0",
-	"ket": "Pengelola berkas di panel: menjelajah kode aplikasi dan data plugin, menyunting berkas teks, mengunggah, mengunduh, mengganti nama, menyalin, dan menghapus. Tanpa proses tambahan dan tidak memakai RAM selama tidak dibuka.",
+	"versi": "1.1.0",
+	"ket": "Pengelola berkas di panel: menjelajah kode aplikasi dan data plugin, menyunting berkas teks, mengunggah, mengunduh, mengganti nama, menyalin, memindah, menghapus, serta mengompres dan mengekstrak ZIP. Tanpa proses tambahan dan tidak memakai RAM selama tidak dibuka.",
 	"kelompok": "alat",
 	"jenis": "halaman",
 	"halaman": "fm",
