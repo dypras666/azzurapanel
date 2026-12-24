@@ -36,7 +36,7 @@ Panel ini dibuat untuk perangkat dengan RAM 1 sampai 2 GB.
    curl -fsSL https://github.com/dypras666/azzurapanel/releases/latest/download/pasang.sh | sudo bash
    ```
 
-   Pemasang memeriksa perangkatnya, mengunduh rilis terbaru, lalu menampilkan alamat panel dan kode awal.
+   Pemasang memeriksa perangkatnya, mengunduh rilis terbaru, lalu menampilkan alamat panel dan kode awal. Kalau perangkatnya punya WiFi, tampil juga nama dan sandi **hotspot darurat**: WiFi yang dipancarkan perangkat itu sendiri saat tidak dapat jaringan, misalnya setelah dipindah, supaya panel tetap bisa dibuka di `http://10.77.0.1:8088`.
 2. **Buka panel.** Buka alamat itu (port 8088) dari HP atau PC, masukkan kode awal, dan buat sandi.
 3. **Pilih yang dipakai.** Panduan di panel menanyakan bagian mana yang mau dinyalakan: aplikasi, database, container, domain, dan terminal. Paketnya baru diunduh saat dipilih, dan semuanya bisa diubah nanti.
 4. **Isi.** Buat aplikasi atau database pertama, atau pasang plugin dari halaman **Plugin**.

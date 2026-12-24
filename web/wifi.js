@@ -68,6 +68,36 @@ function aturWifi(d) {
   }, tj('Terapkan'), { kaki: L.kaki }));
 }
 
+// Hotspot darurat menyala sendiri kalau STB tidak dapat jaringan, supaya panel tetap bisa dibuka dari HP.
+function aturDarurat(d) {
+  const L = lembar(tj('Hotspot darurat'), { keras: true });
+  const ssid = kolom({ name: 'ssid', nilai: d.ssid || 'AzzuraPanel', maxlength: 32 }), sandi = kolomSandi({ name: 'sandi', autocomplete: 'new-password', maxlength: 63 });
+  L.isi(formulir([
+    ruang(tj('Nama WiFi'), ssid, tj('Nama yang tampil di daftar WiFi HP dan laptop.')),
+    ruang(tj('Sandi WiFi'), sandi, d.ada_sandi ? tj('Kosongkan kalau sandinya tidak diganti. Wajib diisi lagi kalau nama WiFi-nya diganti.') : tj('8 sampai 63 huruf atau angka.')),
+    h('p.bantu', null, tj('Nama dan sandi ini juga dipakai hotspot biasa. Catat sandinya, karena dibutuhkan justru saat panel tidak bisa dibuka lewat jaringan rumah.')),
+    !d.terpasang && h('p.bantu', null, tj('Paket hostapd (sekitar 3 MB) dipasang dari Debian saat pertama kali dipakai, jadi STB perlu internet sekali ini.')),
+  ], async () => {
+    if (!ssid.value.trim()) throw new Error(tj('Isi nama WiFi-nya dulu.'));
+    const t = await minta('PUT', 'wifi/darurat', { nyala: true, ssid: ssid.value.trim(), sandi: sandi.value });
+    L.tutup();
+    pantau(t);
+  }, tj('Simpan'), { kaki: L.kaki }));
+}
+
+const bagianDarurat = (d) => h('section.bagian', { kunci: 'darurat' }, h('div.judul', null, h('h2', null, tj('Hotspot darurat'))),
+  h('div.kotak.isi-kotak.isian', null,
+    h('p.redup', null, tj`Kalau STB tidak dapat jaringan selama beberapa menit, misalnya setelah dipindah ke tempat lain, ia memancarkan WiFi sendiri. Sambungkan HP ke WiFi itu, buka http://${d.alamat_hotspot}, lalu pilih WiFi yang baru di halaman ini. Hotspotnya mati sendiri setelah STB dapat jaringan.`),
+    h('p', null, status(d.darurat ? 'jalan' : 'berhenti', d.darurat_menyala ? tj('Sedang menyala') : d.darurat ? tj('Siaga') : tj('Mati')), ' ',
+      d.darurat && d.mode === 'hotspot' && h('span.kecil.redup', null, tj('Hotspot biasa sedang menyala, jadi yang darurat tidak diperlukan.'))),
+    d.darurat && h('dl.rinci', null, h('dt', null, tj('Nama WiFi')), h('dd', null, d.ssid),
+      d.sandi_awal && [h('dt', null, tj('Sandi awal')), h('dd', null, h('code', null, d.sandi_awal))]),
+    h('div.deret', null, tombol(d.darurat ? tj('Ubah nama atau sandi') : tj('Nyalakan'), () => aturDarurat(d), { jenis: d.darurat ? '' : 'utama' }),
+      d.darurat && tombol(tj('Matikan'), (e) => kerjakan(e.currentTarget, async () => {
+        if (d.darurat_menyala && !(await tanya({ judul: tj('Matikan hotspot darurat?'), isi: tj('Hotspotnya sedang dipakai karena STB tidak dapat jaringan. Setelah dimatikan, panel hanya bisa dibuka lagi lewat kabel LAN.'), ya: tj('Matikan'), jenis: 'bahaya' }))) return;
+        pantau(await minta('PUT', 'wifi/darurat', { nyala: false }));
+      }), { ikon: 'daya', jenis: 'hapus' }))));
+
 async function matikan(e, d) {
   const t = e.currentTarget;
   if (!(await tanya({ judul: tj('Matikan WiFi?'), isi: d.mode === 'hotspot' ? tj('Perangkat yang sedang memakai hotspot langsung terputus. Kalau panel ini dibuka lewat hotspot itu, sambungannya ikut putus.') : tj('STB berhenti memakai WiFi. Pastikan kabel LAN-nya tersambung.'), ya: tj('Matikan'), jenis: 'bahaya' }))) return;
@@ -174,6 +204,7 @@ const wifi = {
         d.mode === 'sambung' && [h('dt', null, tj('Jaringan')), h('dd', null, d.ssid_sambung),
           h('dt', null, tj('Alamat STB')), h('dd', null, tersambung ? d.alamat.join(', ') : tj('belum tersambung. Periksa nama dan sandinya'))],
         !nyala && [h('dt', null, tj('Pemakaian')), h('dd', null, tj('Tidak ada proses yang berjalan dan tidak memakai RAM.'))]),
+      d.pilihan_antarmuka.length > 0 && bagianDarurat(d),
       h('section.bagian', { kunci: 'sambutan' }, h('div.judul', null, h('h2', null, tj('Halaman sambutan'))),
         h('div.kotak.isi-kotak.isian', null,
           h('p.redup', null, tj('Halaman pertama yang dilihat perangkat di hotspot: judul, keterangan, tombol aplikasi yang bisa dibuka, dan kabar, dengan logo dan gambar latar sendiri.')),

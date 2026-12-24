@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -139,35 +140,44 @@ func hotspotBebas(antarmuka string) error {
 
 // pindaiRoot menulis jaringan WiFi di sekitar sebagai JSON ke keluarannya, yang dibaca panel.
 func pindaiRoot(folder string) error {
-	antarmuka := ""
+	// Yang tersimpan dicoba lebih dulu, lalu yang lain: selama hotspot menyala, antarmukanya sering menolak memindai.
+	pilihan := []string{}
 	if s, err := bacaWifi(filepath.Join(folder, berkasWifi)); err == nil && adaWifi(s.Antarmuka) {
-		antarmuka = s.Antarmuka
+		pilihan = append(pilihan, s.Antarmuka)
 	}
-	if antarmuka == "" {
-		l, _ := net.Interfaces()
-		for _, x := range l {
-			if adaWifi(x.Name) {
-				antarmuka = x.Name
-				break
-			}
+	l, _ := net.Interfaces()
+	for _, x := range l {
+		if adaWifi(x.Name) && !slices.Contains(pilihan, x.Name) {
+			pilihan = append(pilihan, x.Name)
 		}
 	}
-	if antarmuka == "" {
-		return errors.New("STB ini tidak punya WiFi")
+	err := errors.New("STB ini tidak punya WiFi")
+	for i, x := range pilihan {
+		b, e := pindaiAntarmuka(x)
+		if e == nil {
+			return json.NewEncoder(os.Stdout).Encode(map[string]any{"jaringan": uraiPindai(string(b))})
+		}
+		if i == 0 {
+			err = e
+		}
 	}
+	return err
+}
+
+func pindaiAntarmuka(antarmuka string) ([]byte, error) {
 	// Perangkat yang tadinya mati dimatikan lagi setelah dipindai, supaya radionya tidak menyala tanpa dipakai.
 	if x, err := net.InterfaceByName(antarmuka); err == nil && x.Flags&net.FlagUp == 0 {
 		diam("ip", "link", "set", antarmuka, "up")
 		defer diam("ip", "link", "set", antarmuka, "down")
 	}
-	c, batal := context.WithTimeout(context.Background(), 30*time.Second)
+	c, batal := context.WithTimeout(context.Background(), 15*time.Second)
 	defer batal()
 	b, err := exec.CommandContext(c, "iw", "dev", antarmuka, "scan").CombinedOutput()
 	if err != nil {
 		if strings.Contains(string(b), "busy") {
-			return errors.New("perangkat WiFi sedang sibuk. Coba lagi beberapa detik lagi, atau matikan dulu hotspotnya")
+			return nil, errors.New("perangkat WiFi sedang sibuk. Coba lagi beberapa detik lagi, atau matikan dulu hotspotnya")
 		}
-		return fmt.Errorf("pemindaian gagal: %s", potong(strings.TrimSpace(string(b)), 200))
+		return nil, fmt.Errorf("pemindaian gagal: %s", potong(strings.TrimSpace(string(b)), 200))
 	}
-	return json.NewEncoder(os.Stdout).Encode(map[string]any{"jaringan": uraiPindai(string(b))})
+	return b, nil
 }
