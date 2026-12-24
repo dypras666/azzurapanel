@@ -104,7 +104,7 @@ func (p *Panel) susunApp(s SpekAplikasi, k KeadaanApp) Aplikasi {
 	p.kunciSibuk.Lock()
 	a.Sibuk = p.sibuk[s.Nama]
 	p.kunciSibuk.Unlock()
-	if h := p.hasilApp(s.Nama); h.Bun != "" {
+	if h := p.hasilApp(s.Nama); h.terpasang() {
 		a.Hasil = &h
 	} else if a.Keadaan != "jalan" {
 		a.Keadaan = "belum dipasang"
@@ -435,8 +435,10 @@ func (p *Panel) ikutiCatatan(nama string, lapor func(string)) (selesai func() st
 
 // pasangApp menyiapkan kode aplikasi, lalu menjalankannya.
 func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(string)) (any, error) {
-	if err := p.pasangBun(ctx, s.Bun, lapor); err != nil {
-		return nil, err
+	if s.Jenis != appBiner {
+		if err := p.pasangBun(ctx, s.Bun, lapor); err != nil {
+			return nil, err
+		}
 	}
 	if r, err := p.akarApp(s.Nama); err == nil {
 		_ = r.Remove(berkasCatatan)
@@ -532,9 +534,10 @@ var polaEnvApp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 func (p *Panel) opsAplikasi() []*Operasi {
 	nama := Param{Nama: "nama", Jenis: "string", Ket: "Nama aplikasi: huruf kecil, angka, dan tanda hubung", Wajib: true, Pola: polaAplikasi, PolaKet: "pakai huruf kecil, angka, dan tanda hubung, diawali huruf", Maks: 32}
 	setelan := []Param{
+		{Nama: "jenis", Jenis: "string", Ket: "bun: kode JavaScript atau TypeScript yang dijalankan Bun. biner: program jadi untuk Linux arm64 (misalnya hasil Rust, Go, atau C) yang dibangun di luar STB dan diunggah sebagai arsip; versi Bun dan kompilasi tidak dipakai", Pilihan: []string{"bun", appBiner}},
 		{Nama: "bun", Jenis: "string", Ket: "Versi Bun, misalnya 1.5.0. Dipasang sendiri kalau belum ada. Kosongkan untuk versi terbaru yang sudah terpasang; aplikasi dengan versi yang sama berbagi RAM", Pola: polaVersiBun, PolaKet: "contoh yang benar 1.5.0"},
 		{Nama: "port", Jenis: "integer", Ket: "Port aplikasi, diberikan ke kode sebagai process.env.PORT. Kosongkan supaya dipilihkan mulai dari 3000. 0 untuk aplikasi tanpa port, misalnya bot", Min: 0, Maks: 65535},
-		{Nama: "jalankan", Jenis: "string", Ket: "Berkas utama seperti index.ts, atau nama skrip di package.json. Kosongkan supaya dicari sendiri", Pola: polaJalankan, PolaKet: "contoh yang benar src/index.ts atau start"},
+		{Nama: "jalankan", Jenis: "string", Ket: "Berkas utama seperti index.ts, atau nama skrip di package.json. Untuk jenis biner: nama programnya di folder aplikasi. Kosongkan supaya dicari sendiri", Pola: polaJalankan, PolaKet: "contoh yang benar src/index.ts atau start"},
 		{Nama: "env", Jenis: "peta", Ket: "Variabel lingkungan. Daftar ini menggantikan yang lama; nilai " + tersamar + " berarti tidak diubah", Pola: polaEnvApp, PolaKet: "pakai huruf, angka, dan garis bawah", Rahasia: true},
 		{Nama: "memori_mb", Jenis: "integer", Ket: "Batas memori dalam MB. 0 berarti tanpa batas", Min: 0, Maks: 8192},
 		{Nama: "otomatis", Jenis: "boolean", Ket: "Ikut menyala saat STB menyala"},
@@ -550,13 +553,20 @@ func (p *Panel) opsAplikasi() []*Operasi {
 			bawaan[i].Bawaan = true
 		case "kompilasi":
 			bawaan[i].Bawaan = false
+		case "jenis":
+			bawaan[i].Bawaan = "bun"
 		}
 	}
 	jalur := Param{Nama: "jalur", Jenis: "string", Ket: "Nama berkas di dalam folder aplikasi, misalnya src/index.ts", Wajib: true, Maks: 300}
 
 	// isiSpek menerapkan isian ke setelan. Yang tidak dikirim tidak diubah.
 	isiSpek := func(ctx context.Context, s *SpekAplikasi, a Arg) error {
-		if a.S("bun") != "" {
+		if _, ada := a["jenis"]; ada {
+			s.Jenis = map[string]string{appBiner: appBiner}[a.S("jenis")] // jenis bun disimpan kosong
+		}
+		if s.Jenis == appBiner {
+			s.Bun = ""
+		} else if a.S("bun") != "" {
 			s.Bun = a.S("bun")
 		} else if s.Bun == "" {
 			v, err := p.bunBawaan(ctx)
@@ -578,6 +588,9 @@ func (p *Panel) opsAplikasi() []*Operasi {
 		}
 		if _, ada := a["kompilasi"]; ada {
 			s.Kompilasi = a.B("kompilasi")
+		}
+		if s.Jenis == appBiner {
+			s.Kompilasi = false
 		}
 		if _, ada := a["github"]; ada {
 			s.GitHub = a.S("github")
@@ -633,7 +646,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 				return x, nil
 			}},
 		{ID: "aplikasi_buat", Judul: "Buat aplikasi", Metode: "POST", Jalur: "/aplikasi", Izin: IzinKelola,
-			Ket: "Membuat aplikasi Bun dari contoh, dari GitHub, atau kosong. Kalau kosong, isi kodenya dengan aplikasi_tulis atau unggah arsipnya, lalu panggil aplikasi_pasang. Berjalan sebagai tugas.",
+			Ket: "Membuat aplikasi Bun dari contoh, dari GitHub, atau kosong. Kalau kosong, isi kodenya dengan aplikasi_tulis atau unggah arsipnya, lalu panggil aplikasi_pasang. Program jadi (jenis biner) juga masuk lewat sumber kosong dan unggahan arsip. Berjalan sebagai tugas.",
 			Param: append([]Param{nama,
 				{Nama: "sumber", Jenis: "string", Ket: "web: situs dengan server kecil. api-sqlite: API dengan database SQLite, paling hemat. api-mariadb: API dengan MariaDB. cbt-offline: ujian (CBT) yang dikerjakan tanpa jaringan, soal diunduh dan jawaban dikirim lewat antrean satu per satu. github: ambil dari isian github. kosong: kodenya menyusul", Pilihan: []string{"web", "api-sqlite", "api-mariadb", "cbt-offline", "github", "kosong"}, Bawaan: "web"},
 				{Nama: "database", Jenis: "string", Ket: "Nama server MariaDB, misalnya utama. Panel membuatkan database dan mengisi DATABASE_URL. Kosongkan kalau tidak perlu", Pola: polaServer, PolaKet: "pakai nama dari mariadb_daftar"}}, bawaan...),
@@ -646,6 +659,9 @@ func (p *Panel) opsAplikasi() []*Operasi {
 				}
 				if sumber == "github" && a.S("github") == "" {
 					return nil, galat(400, "isi alamat GitHub-nya")
+				}
+				if a.S("jenis") == appBiner && contohAplikasi[sumber] {
+					return nil, galat(400, "contoh %s adalah aplikasi Bun. Untuk program jadi, pilih sumber kosong lalu unggah arsipnya, atau sumber github", sumber)
 				}
 				if sumber == "api-mariadb" && server == "" {
 					server = serverUtama
@@ -733,8 +749,8 @@ func (p *Panel) opsAplikasi() []*Operasi {
 							lapor("Alamat publiknya belum ikut pindah port, dicoba lagi sendiri: " + err.Error())
 						}
 					}
-					siap := p.hasilApp(nama).Bun != ""
-					if siap && (s.Bun != lama.Bun || s.Kompilasi != lama.Kompilasi || s.Jalankan != lama.Jalankan) {
+					siap := p.hasilApp(nama).terpasang()
+					if siap && (s.Jenis != lama.Jenis || s.Bun != lama.Bun || s.Kompilasi != lama.Kompilasi || s.Jalankan != lama.Jalankan) {
 						return p.pasangApp(ctx, s, lapor)
 					}
 					if siap && k[nama].Keadaan != "berhenti" {
@@ -773,7 +789,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 					return nil, err
 				}
 				defer lepas()
-				if a.S("aksi") != "henti" && p.hasilApp(s.Nama).Bun == "" {
+				if a.S("aksi") != "henti" && !p.hasilApp(s.Nama).terpasang() {
 					return nil, galat(409, "kode aplikasi %s belum dipasang", s.Nama)
 				}
 				if err := p.mesin.Aksi(ctx, s.Nama, a.S("aksi")); err != nil {

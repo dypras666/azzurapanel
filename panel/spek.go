@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/binary"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"path"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -34,9 +37,10 @@ var (
 // SpekAplikasi adalah setelan satu aplikasi. Disimpan di folder data panel, hanya bisa dibaca root.
 type SpekAplikasi struct {
 	Nama       string            `json:"nama"`
+	Jenis      string            `json:"jenis,omitempty"` // kosong: kode yang dijalankan Bun. appBiner: program jadi
 	Bun        string            `json:"bun"`
 	Port       int               `json:"port"`
-	Jalankan   string            `json:"jalankan"` // berkas seperti index.ts, atau nama skrip di package.json. Kosong: dicari sendiri
+	Jalankan   string            `json:"jalankan"` // berkas seperti index.ts, nama skrip di package.json, atau programnya. Kosong: dicari sendiri
 	Env        map[string]string `json:"env"`
 	MemoriMB   int               `json:"memori_mb"`
 	Kompilasi  bool              `json:"kompilasi"`
@@ -122,6 +126,64 @@ func caraJalan(f fs.FS, jalankan string) (berkas string, arg []string, skrip str
 		}
 	}
 	return "", nil, jalankan, nil
+}
+
+// appBiner: aplikasinya program jadi (ELF) yang dibangun di luar STB, misalnya dari Rust, Go, atau C.
+// Panel menjalankannya langsung di kotak pasir yang sama dengan aplikasi Bun, tanpa Bun dan tanpa langkah pasang.
+const appBiner = "biner"
+
+// mesinELF adalah nomor prosesor di kepala berkas ELF untuk tiap sasaran Go.
+var mesinELF = map[string]uint16{"arm64": 183, "amd64": 62, "arm": 40, "386": 3, "riscv64": 243}
+
+// cekELF menolak berkas yang bukan program Linux 64 bit untuk prosesor ini, supaya galatnya jelas saat dipasang
+// dan bukan "Exec format error" saat dijalankan. Tautan tidak diikuti.
+func cekELF(f fs.FS, nama string) error {
+	st, err := fs.Lstat(f, nama)
+	if err != nil || !st.Mode().IsRegular() {
+		return galat(400, "program %s tidak ada di folder aplikasi", nama)
+	}
+	b, err := f.Open(nama)
+	if err != nil {
+		return err
+	}
+	defer b.Close()
+	var k [20]byte
+	if _, err := io.ReadFull(b, k[:]); err != nil || string(k[:4]) != "\x7fELF" {
+		return galat(400, "%s bukan program Linux (ELF)", nama)
+	}
+	if k[4] != 2 || k[5] != 1 || binary.LittleEndian.Uint16(k[18:]) != mesinELF[runtime.GOARCH] {
+		return galat(400, "program %s dibangun untuk prosesor lain. Bangun untuk Linux %s", nama, runtime.GOARCH)
+	}
+	return nil
+}
+
+// programBiner menentukan program yang dijalankan aplikasi berjenis biner: isian Jalankan, atau satu-satunya
+// program di akar folder aplikasi.
+func programBiner(f fs.FS, jalankan string) (string, error) {
+	if jalankan != "" {
+		b := path.Clean(jalankan)
+		if !fs.ValidPath(b) {
+			return "", galat(400, "%q bukan nama berkas di dalam folder aplikasi", jalankan)
+		}
+		return b, cekELF(f, b)
+	}
+	isi, err := fs.ReadDir(f, ".")
+	if err != nil {
+		return "", err
+	}
+	var ada []string
+	for _, x := range isi {
+		if x.Type().IsRegular() && cekELF(f, x.Name()) == nil {
+			ada = append(ada, x.Name())
+		}
+	}
+	switch len(ada) {
+	case 0:
+		return "", galat(400, "tidak ketemu program untuk Linux %s di folder aplikasi. Unggah arsip yang berisi programnya, atau isi kolom Jalankan", runtime.GOARCH)
+	case 1:
+		return ada[0], nil
+	}
+	return "", galat(400, "ada %d program di folder aplikasi (%s). Isi kolom Jalankan dengan salah satunya", len(ada), strings.Join(ada, ", "))
 }
 
 // bandingVersi mengurutkan versi seperti 1.4.10 dan 1.5.0. Hasilnya negatif kalau a lebih lama dari b.

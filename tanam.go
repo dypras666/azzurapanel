@@ -16,9 +16,10 @@ var Web embed.FS
 //go:embed plugin/daftar.json plugin/*/index.js plugin/*/web
 var Plugin embed.FS
 
-// Contoh adalah contoh aplikasi yang bisa dipasang dari panel, isi folder contoh/.
+// Contoh adalah contoh aplikasi yang bisa dipasang langsung dari panel. contoh/cbt-rust tidak ikut ditanam:
+// itu program jadi yang dibangun di PC lalu diunggah, jadi kodenya tidak perlu ada di dalam panel.
 //
-//go:embed contoh
+//go:embed contoh/web contoh/api-sqlite contoh/api-mariadb contoh/cbt-offline
 var Contoh embed.FS
 
 // SetelanMaria adalah setelan MariaDB hemat RAM yang dipasang panel.
