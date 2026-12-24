@@ -519,6 +519,10 @@ func layananPanel() string {
 
 // perbaruiRoot dijalankan azzuraperbarui.service atau dari SSH sebagai root: mengunduh, memeriksa, dan memasang rilis terbaru.
 func perbaruiRoot(folder string) error {
+	if os.Getenv(tandaTerminal) != "" {
+		// Memulai ulang panel memutus terminal ini, dan pembaruan yang dijalankan di dalamnya ikut terhenti di tengah jalan.
+		return errors.New("terminal ini berjalan lewat panel yang akan dimulai ulang. Perbarui dari halaman Pengaturan, atau jalankan: systemctl start --no-block " + unitPerbarui)
+	}
 	if !akarLinux() {
 		return errors.New("perintah ini harus dijalankan sebagai root di STB, misalnya: sudo azzurapanel perbarui")
 	}

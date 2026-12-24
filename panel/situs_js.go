@@ -78,9 +78,64 @@ func main() {
 		}()
 		return nil
 	}))
+	js.Global().Set("azzuraTerminal", js.FuncOf(terminalSitus))
 	go p.Latar(context.Background())
 	js.Global().Call("azzuraSiap", versiContoh())
 	select {}
+}
+
+// terminalSitus menghubungkan halaman Terminal ke shell contoh, karena di sini tidak ada WebSocket.
+// azzuraTerminal(kolom, baris, terima) mengembalikan {tulis, ukuran, tutup}. terima mendapat isi layar, lalu null saat selesai.
+func terminalSitus(_ js.Value, a []js.Value) any {
+	sh, _ := bukaShellDemo(contextLatar, a[0].Int(), a[1].Int())
+	terima := a[2]
+	go func() {
+		b := make([]byte, 4096)
+		for {
+			n, err := sh.Read(b)
+			if err != nil {
+				terima.Invoke(js.Null())
+				return
+			}
+			isi := js.Global().Get("Uint8Array").New(n)
+			js.CopyBytesToJS(isi, b[:n])
+			terima.Invoke(isi)
+		}
+	}()
+	// Tulisannya berurutan lewat satu saluran: shell contoh baru menerima yang berikutnya setelah jawabannya terbaca.
+	antre := make(chan []byte, 256)
+	go func() {
+		for b := range antre {
+			_, _ = sh.Write(b)
+		}
+	}()
+	tutup := false
+	return js.ValueOf(map[string]any{
+		"tulis": js.FuncOf(func(_ js.Value, a []js.Value) any {
+			b := make([]byte, a[0].Length())
+			js.CopyBytesToGo(b, a[0])
+			if !tutup {
+				select {
+				case antre <- b:
+				default: // penuh, ketikannya dibuang
+				}
+			}
+			return nil
+		}),
+		"ukuran": js.FuncOf(func(_ js.Value, a []js.Value) any {
+			kolom, baris := a[0].Int(), a[1].Int()
+			go func() { _ = sh.Ukuran(kolom, baris) }()
+			return nil
+		}),
+		"tutup": js.FuncOf(func(js.Value, []js.Value) any {
+			if !tutup {
+				tutup = true
+				close(antre)
+				_ = sh.Close()
+			}
+			return nil
+		}),
+	})
 }
 
 // panelSitus menyiapkan panel demo yang sudah punya sandi dan sesi, jadi pengunjung langsung melihat isinya.

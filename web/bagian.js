@@ -17,7 +17,7 @@ export const status = (kelas, teks) => h('span.status.' + kelas, null, teks);
 export const pemilihBahasa = (sifat) => h('select', { 'aria-label': 'Bahasa / Language', onchange: (e) => gantiBahasa(e.currentTarget.value), ...sifat }, daftarBahasa.map(([k, n]) => h('option', { value: k, selected: k === bahasa }, n)));
 
 // hidup menjawab apakah satu bagian panel sedang menyala. Yang bukan bagian panel selalu dianggap menyala.
-const bagianPanel = ['aplikasi', 'database', 'container', 'domain', 'optimasi', 'firewall', 'waf', 'pembaruan'];
+const bagianPanel = ['aplikasi', 'database', 'container', 'domain', 'terminal', 'optimasi', 'firewall', 'waf', 'pembaruan'];
 export const hidup = (id) => !info.modul || !bagianPanel.includes(id) || info.modul.includes(id);
 // terpasang menjawab apakah plugin jenis halaman dengan kunci itu sedang aktif.
 export const terpasang = (kunci) => (info.halaman || []).includes(kunci);

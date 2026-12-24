@@ -10,6 +10,7 @@ import { ambil, formulir, info, kabar, kenali, kerjakan, kolom, kolomSandi, kota
 import { aturWidget, bukaLatar, menyeret, pakaiTema, papan, temaKini, widgetJam, widgetTanggal } from './meja.js';
 import { halamanPlugin, kartuVersi } from './plugin.js';
 import { halamanTambahan } from './tambahan.js';
+import { halamanTerminal } from './terminal.js';
 
 // ---- ringkasan ----
 
@@ -509,11 +510,11 @@ export const keluar = (e) => kerjakan(e.currentTarget, async () => { await minta
 
 const lainnya = {
   judul: tj('Lainnya'), ikon: 'lainnya', muat: async () => ({}),
-  tampil: () => [kepala(tj('Lainnya')), h('ul.daftar.kotak', null, ['aplikasi', 'database', 'container', 'domain', ...menuTambahan(), 'plugin', 'layanan', 'api', 'riwayat', 'pengaturan'].filter((k) => hidup(k) && !menuBawah().includes(k)).map((k) => h('li', { kunci: k }, h('div.utama-baris.deret', { gaya: { 'align-items': 'center', 'min-height': '32px' } }, ikon(halaman[k].ikon || k), h('a.nama', { href: '#/' + k }, halaman[k].judul)), ikon('kanan')))),
+  tampil: () => [kepala(tj('Lainnya')), h('ul.daftar.kotak', null, ['aplikasi', 'database', 'container', 'domain', ...menuTambahan(), 'plugin', 'layanan', 'terminal', 'api', 'riwayat', 'pengaturan'].filter((k) => hidup(k) && !menuBawah().includes(k)).map((k) => h('li', { kunci: k }, h('div.utama-baris.deret', { gaya: { 'align-items': 'center', 'min-height': '32px' } }, ikon(halaman[k].ikon || k), h('a.nama', { href: '#/' + k }, halaman[k].judul)), ikon('kanan')))),
     h('p.kecil.redup', { gaya: { margin: '1rem 0' } }, tj`AzzuraPanel ${info.versi} di ${info.host}`), tombol(tj('Keluar dari panel'), keluar, { ikon: 'keluar' })],
 };
 
-export const halaman = { ringkasan, ...halamanAplikasi, container, image, ...halamanDatabase, ...halamanDomain, layanan, ...halamanPlugin, ...halamanTambahan, api, riwayat, pengaturan, lainnya };
+export const halaman = { ringkasan, ...halamanAplikasi, container, image, ...halamanDatabase, ...halamanDomain, layanan, ...halamanTerminal, ...halamanPlugin, ...halamanTambahan, api, riwayat, pengaturan, lainnya };
 
 // menuTambahan memberi halaman milik plugin yang sedang aktif dan punya tempat sendiri di menu.
 // Halaman yang punya induk tidak ikut: ia dibuka dari halaman induknya.

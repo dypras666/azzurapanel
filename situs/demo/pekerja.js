@@ -9,7 +9,17 @@ globalThis.azzuraSiap = (versi) => kirim({ jenis: 'siap', versi });
 globalThis.fs = buatBerkas((s) => { if (s.trim()) console.info(s.trimEnd()); });
 globalThis.path = { resolve: (...l) => l.join('/') };
 
-addEventListener('message', ({ data: { id, metode, alamat, kepala, isi } }) => {
+const terminal = new Map();
+function layaniTerminal({ id, terminal: aksi, kolom, baris, isi }) {
+  if (aksi === 'buka') terminal.set(id, globalThis.azzuraTerminal(kolom, baris, (b) => kirim({ jenis: 'terminal', id, isi: b?.buffer })));
+  else if (aksi === 'tulis') terminal.get(id)?.tulis(new Uint8Array(isi));
+  else if (aksi === 'ukuran') terminal.get(id)?.ukuran(kolom, baris);
+  else { terminal.get(id)?.tutup(); terminal.delete(id); }
+}
+
+addEventListener('message', ({ data }) => {
+  if (data.terminal) return layaniTerminal(data);
+  const { id, metode, alamat, kepala, isi } = data;
   globalThis.azzuraJawab(metode, alamat, kepala, new Uint8Array(isi || 0), (status, tajuk, hasil) => kirim({ jenis: 'jawab', id, status, kepala: tajuk, isi: hasil.buffer }, [hasil.buffer]));
 });
 

@@ -19,16 +19,30 @@ const bacakan = () => ingatan('asisten-bacakan') === 'ya';
 // ---- peringatan ----
 
 const PERINGATAN = tj('Asisten berjalan di STB ini sendiri. Selama menjawab, 3 dari 4 inti CPU dan sekitar 850 MB RAM terpakai, jadi situs, database, dan layanan lain di STB ini bisa ikut melambat.');
-let diingatkan = false;
+let diingatkan = false, menyiapkan = false;
 async function ingatkan() {
-  if (diingatkan) return;
+  if (diingatkan) return siapkan();
   diingatkan = true; // sekali tiap kali panel dibuka
   const lanjut = await tanya({ judul: tj('Mode asisten membuat sistem melambat'), ya: tj('Mengerti, lanjut'), tidak: tj('Kembali'),
     isi: PERINGATAN + ' ' + tj('Jawabannya muncul pelan, dan satu gambar butuh sekitar satu menit. RAM dilepas lagi setelah 5 menit tidak dipakai.') });
-  if (!lanjut) { diingatkan = false; location.hash = '#/ringkasan'; }
+  if (lanjut) return siapkan();
+  diingatkan = false;
+  location.hash = '#/ringkasan';
 }
 
-const pita = () => h('div.catatan.awas', { role: 'status' }, ikon('awas'), h('span', null, jawaban.sibuk ? tj('Asisten sedang bekerja. Seluruh sistem di STB ini bisa melambat sampai jawabannya selesai.') : PERINGATAN));
+// siapkan memuat modelnya selagi pesan pertama ditulis. Kalau gagal, galatnya muncul saat pesan dikirim.
+async function siapkan() {
+  if (menyiapkan || jawaban.sibuk || !d.model.obrolan.siap) return;
+  const jeda = setTimeout(() => { menyiapkan = true; gambarPita(); }, 400); // tidak perlu tampil kalau modelnya sudah siap
+  try { await minta('POST', 'asisten/siapkan'); } catch { /* dilaporkan saat mengirim */ }
+  clearTimeout(jeda);
+  menyiapkan = false;
+  gambarPita();
+}
+
+const pita = () => h('div.catatan.awas', { role: 'status' }, ikon('awas'), h('span', null, jawaban.sibuk ? tj('Asisten sedang bekerja. Seluruh sistem di STB ini bisa melambat sampai jawabannya selesai.')
+  : menyiapkan ? tj('Model sedang dimuat ke RAM, sekitar setengah menit. Boleh langsung menulis.') : tj('Selama asisten menjawab, situs dan layanan lain di STB ini bisa melambat.')));
+const gambarPita = () => el('pita')?.replaceChildren(pita());
 
 // ---- gambaran ----
 
@@ -52,7 +66,7 @@ function gambarIsi() {
     milikIni && jawaban.teks && h('div.as-ucap.asisten', null, h('p', null, isiTeks(jawaban.teks))),
     jawaban.sibuk && h('div.kemajuan', { role: 'status' }, ikon('ulang'), h('span', null, milikIni || !jawaban.id ? tj`${tjs(jawaban.tahap)}, ${jawaban.detik || 0} detik` : tj('Sedang menjawab di obrolan lain')), tombol(tj('Hentikan'), henti, { ikon: 'henti', jenis: 'ringkas' })),
   ].filter(Boolean));
-  el('pita').replaceChildren(pita());
+  gambarPita();
   el('kirim').disabled = jawaban.sibuk || !d.model.obrolan.siap;
   if (diBawah && kini) isi.lastElementChild?.scrollIntoView({ block: 'nearest' });
 }
@@ -62,10 +76,17 @@ function gambarDaftar() {
   if (!wadah) return;
   const l = d.obrolan.filter((o) => o.judul.toLowerCase().includes(cari.toLowerCase()));
   wadah.replaceChildren(...l.map((o) => h('li', null,
-    h('button.as-buka', { type: 'button', 'aria-current': o.id === kini?.id && 'true', onclick: () => buka(o.id) }, h('span', null, o.judul), h('small', null, waktu(o.diubah), tj` · ${o.jumlah} pesan`)),
+    h('button.as-buka', { type: 'button', 'aria-current': o.id === kini?.id && 'true', onclick: () => { laci(false); buka(o.id); } }, h('span', null, o.judul), h('small', null, waktu(o.diubah), tj` · ${o.jumlah} pesan`)),
     o.id === kini?.id && [h('button.bulat', { type: 'button', title: tj('Ganti judul'), 'aria-label': tj('Ganti judul'), onclick: () => gantiJudul(o) }, ikon('log')),
       h('button.bulat', { type: 'button', title: tj('Hapus obrolan'), 'aria-label': tj('Hapus obrolan'), onclick: (e) => hapus(e, o) }, ikon('hapus'))])));
   if (!l.length) wadah.append(h('li.kecil.redup', null, cari ? tj('Tidak ada yang cocok.') : tj('Belum ada obrolan tersimpan.')));
+}
+
+// Di layar sempit riwayatnya dilipat supaya obrolannya langsung terlihat.
+function laci(buka) {
+  const w = el('laci');
+  w?.classList.toggle('buka', buka);
+  w?.querySelector('.as-lipat').setAttribute('aria-expanded', String(buka));
 }
 
 function gambarLampiran() {
@@ -124,6 +145,7 @@ async function kirim() {
   await kerjakan(el('kirim'), async () => {
     const r = await minta('POST', 'asisten/kirim', { ...(kini && { id: kini.id }), isi, ...(foto && { gambar: foto }) });
     kotak.value = gambar = '';
+    tinggikan(kotak);
     gambarLampiran();
     await muatDaftar();
     await buka(r.id);
@@ -185,7 +207,13 @@ function tambahTeks(s) {
   const k = el('tulis');
   if (!k || !s) return;
   k.value = (k.value.trim() + ' ' + s).trim();
+  tinggikan(k);
   k.focus();
+}
+// tinggikan membuat kotaknya mengikuti panjang tulisan, sampai batas di gaya.css.
+function tinggikan(k) {
+  k.style.height = 'auto';
+  k.style.height = k.scrollHeight + 2 + 'px';
 }
 
 function bicara() {
@@ -264,16 +292,16 @@ function kartuUnduh(k, judul, ket) {
 
 function formulirTulis() {
   const pilihGambar = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: (e) => { lampirkan(e.currentTarget.files[0]); e.currentTarget.value = ''; } });
-  const kotak = h('textarea', { id: 'as-tulis', rows: 2, maxlength: 1000, placeholder: tj('Tulis pesan'), 'aria-label': tj('Pesan untuk asisten'),
+  const kotak = h('textarea', { id: 'as-tulis', rows: 1, maxlength: 1000, placeholder: tj('Tulis pesan'), 'aria-label': tj('Pesan untuk asisten'),
+    oninput: (e) => tinggikan(e.currentTarget),
     // Di HP, Enter tetap membuat baris baru karena tidak ada Shift yang mudah ditekan.
     onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); kirim(); } },
     onpaste: (e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/')); if (f) { e.preventDefault(); lampirkan(f); } } });
-  return h('form.as-tulis', { onsubmit: (e) => { e.preventDefault(); kirim(); } }, h('div.as-lampir', { id: 'as-lampir' }),
+  return h('form.as-tulis', { onsubmit: (e) => { e.preventDefault(); kirim(); } }, h('div.as-lampir', { id: 'as-lampir' }), kotak,
     h('div.as-baris', null, pilihGambar,
       h('button.bulat', { type: 'button', title: tj('Kirim gambar'), 'aria-label': tj('Kirim gambar'), onclick: () => pilihGambar.click() }, ikon('gambar')),
       h('button.bulat', { type: 'button', id: 'as-mik', title: tj('Bicara'), 'aria-label': tj('Bicara'), 'aria-pressed': 'false', onclick: bicara }, ikon('mik')),
-      kotak, h('button.tombol.utama', { type: 'submit', id: 'as-kirim' }, tj('Kirim'))),
-    window.speechSynthesis && h('label.centang.kecil', null, h('input', { type: 'checkbox', checked: bacakan(), onchange: (e) => { ingat('asisten-bacakan', e.currentTarget.checked ? 'ya' : ''); if (!e.currentTarget.checked) speechSynthesis.cancel(); } }), tj('Bacakan jawaban begitu selesai')));
+      window.speechSynthesis && h('label.centang.kecil', null, h('input', { type: 'checkbox', checked: bacakan(), onchange: (e) => { ingat('asisten-bacakan', e.currentTarget.checked ? 'ya' : ''); if (!e.currentTarget.checked) speechSynthesis.cancel(); } }), tj('Bacakan jawaban')), h('button.tombol.utama', { type: 'submit', id: 'as-kirim' }, tj('Kirim'))));
 }
 
 const asisten = {
@@ -289,8 +317,9 @@ const asisten = {
     kartuUnduh('obrolan', tj('Modelnya belum ada.'), tj('Diunduh sekali, lalu asisten bisa dipakai tanpa internet.')),
     d.suara_lokal && kartuUnduh('suara', tj('Model suaranya belum ada.'), tj('Dibutuhkan untuk mengubah suara menjadi teks di STB.')),
     h('div.as', null,
-      h('aside.as-daftar', null, h('input', { type: 'search', placeholder: tj('Cari obrolan'), 'aria-label': tj('Cari obrolan'), nilai: cari, oninput: (e) => { cari = e.currentTarget.value; gambarDaftar(); } }), h('ul', { id: 'as-daftar' })),
-      h('section', null, h('div.as-isi', { id: 'as-isi', role: 'log', 'aria-label': tj('Obrolan') }), formulirTulis())),
+      h('aside.as-daftar', { id: 'as-laci' }, h('button.tombol.as-lipat', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'as-riwayat', onclick: () => laci(!el('laci').classList.contains('buka')) }, ikon('log'), tj('Riwayat obrolan')),
+        h('div.as-riwayat', { id: 'as-riwayat' }, h('input', { type: 'search', placeholder: tj('Cari obrolan'), 'aria-label': tj('Cari obrolan'), nilai: cari, oninput: (e) => { cari = e.currentTarget.value; gambarDaftar(); } }), h('ul', { id: 'as-daftar' }))),
+      h('section.as-ruang', null, h('div.as-isi', { id: 'as-isi', role: 'log', 'aria-label': tj('Obrolan') }), formulirTulis())),
   ],
   pasca: () => {
     if (el('isi').childElementCount) return;

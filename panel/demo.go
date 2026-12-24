@@ -56,7 +56,7 @@ func (d *demo) alat(folder string) alat {
 	d.data = folder
 	return alat{sistem: d, wadah: wadahDemo{d}, maria: mariaDemo{d}, mesin: mesinDemo{d}, tunnel: &tunnelDemo{mulai: map[bool]time.Time{}, tanya: map[string]time.Time{}}, folderApp: filepath.Join(folder, "contoh-aplikasi"), folderBun: filepath.Join(folder, "contoh-bun"),
 		mesinPlugin:  &pluginDemo{mati: map[string]bool{}, belum: map[string]bool{}, catatan: map[string]string{}},
-		folderPlugin: filepath.Join(folder, "contoh-plugin"), folderSkrip: filepath.Join(folder, "contoh-skrip")}
+		folderPlugin: filepath.Join(folder, "contoh-plugin"), folderSkrip: filepath.Join(folder, "contoh-skrip"), shell: bukaShellDemo}
 }
 
 const (

@@ -30,7 +30,7 @@
   document.documentElement.append(layar);
 
   // ---- pekerja ----
-  const antre = new Map(), pekerja = new Worker('pekerja.js', { type: 'module' });
+  const antre = new Map(), terminal = new Map(), pekerja = new Worker('pekerja.js', { type: 'module' });
   let nomor = 0, siap, tolak;
   const jalan = new Promise((a, b) => { siap = a; tolak = b; });
   jalan.catch(() => {});
@@ -54,6 +54,7 @@
       layar.remove();
     }
     else if (d.jenis === 'gagal') gagal(d.pesan);
+    else if (d.jenis === 'terminal') terminal.get(d.id)?.terima(d.isi);
     else { antre.get(d.id)?.selesai(d); antre.delete(d.id); }
   };
   async function tanya(metode, alamat, kepala, isi) {
@@ -89,6 +90,40 @@
         this.responseText = new TextDecoder().decode(d.isi);
         this.onload?.();
       } catch { this.onerror?.(); }
+    }
+  };
+
+  // ---- WebSocket: hanya yang dipakai halaman Terminal ----
+  window.WebSocket = class {
+    readyState = 0;
+    constructor(alamat) {
+      const u = new URL(alamat), angka = (k) => Number(u.searchParams.get(k));
+      this.id = ++nomor;
+      terminal.set(this.id, this);
+      jalan.then(() => {
+        if (this.readyState) return;
+        this.readyState = 1;
+        this.minta('buka', { kolom: angka('kolom'), baris: angka('baris') });
+        this.onopen?.();
+      }, () => this.close());
+    }
+    minta(aksi, x) { pekerja.postMessage({ id: this.id, terminal: aksi, ...x }); }
+    send(isi) {
+      if (typeof isi !== 'string') return this.minta('tulis', { isi: isi.slice().buffer });
+      const { kolom, baris } = JSON.parse(isi);
+      if (kolom) this.minta('ukuran', { kolom, baris });
+    }
+    terima(isi) {
+      if (isi) return this.onmessage?.({ data: isi });
+      this.onmessage?.({ data: '{"akhir":true}' });
+      this.close();
+    }
+    close() {
+      if (this.readyState === 3) return;
+      if (this.readyState === 1) this.minta('tutup');
+      this.readyState = 3;
+      terminal.delete(this.id);
+      setTimeout(() => this.onclose?.());
     }
   };
 

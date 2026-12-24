@@ -63,6 +63,8 @@ func main() {
 			fmt.Println("GAGAL: " + err.Error()) // dibaca panel dari catatan layanannya
 			os.Exit(1)
 		}
+	case "terminal": // dipanggil layanan azzuraterminal@
+		err = jalankanShell()
 	case "versi":
 		fmt.Println(Versi)
 	case "sehat": // dipakai pemasang untuk menunggu panel siap
@@ -131,7 +133,7 @@ func tampilkanKode(folder string, hapus bool) error {
 func layani(folder, alamat, aman, soket string, demo bool) error {
 	w := buatPodman(soket)
 	x := alat{sistem: &sistemAsli{akar: "/"}, wadah: w, maria: &mariaPodman{podman: w}, mesin: buatMesin(), tunnel: buatCloudflared(FolderCloudflared, folder), folderApp: FolderAplikasi, folderBun: FolderBun,
-		mesinPlugin: mesinPluginAsli{}, folderPlugin: FolderPlugin, folderSkrip: FolderSkrip, folderSistem: "/"}
+		mesinPlugin: mesinPluginAsli{}, folderPlugin: FolderPlugin, folderSkrip: FolderSkrip, folderSistem: "/", shell: bukaShell}
 	if demo {
 		// Mode demo tidak pernah dibuka ke jaringan.
 		for _, a := range []*string{&alamat, &aman} {
