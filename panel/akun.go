@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"math/big"
 	"net/http"
 	"net/netip"
@@ -94,11 +95,6 @@ func cekSandiBaru(s string) error {
 	}
 	return nil
 }
-
-// minimalKuat adalah panjang sandi yang diminta sebelum panel dibuka ke internet.
-const minimalKuat = 12
-
-func sandiKuat(s string) bool { return utf8.RuneCountInString(s) >= minimalKuat }
 
 // panelDiInternet menjawab apakah halaman masuk panel bisa dibuka dari internet.
 func (d Data) panelDiInternet() bool {
@@ -346,6 +342,20 @@ func (b *Pembatas) GagalLuar() {
 
 // ujiSandi memeriksa sandi yang diketik. Kalau penebaknya datang dari internet, yang di jaringan rumah tetap bisa masuk.
 func (p *Panel) ujiSandi(r *http.Request, cocok func() bool) error {
+	return p.ujiBertahap(r, func() error {
+		if !cocok() {
+			return errors.New("salah")
+		}
+		return nil
+	})
+}
+
+// errKurangKode: sandinya benar, tetapi kode verifikasi dua langkahnya belum dikirim. Ini tidak dihitung sebagai
+// tebakan salah, dan hitungan tebakan yang sudah ada juga tidak dihapus.
+var errKurangKode = errors.New("kode verifikasi belum diisi")
+
+// ujiBertahap seperti ujiSandi, untuk pemeriksaan yang bisa berhenti di tengah dengan errKurangKode.
+func (p *Panel) ujiBertahap(r *http.Request, cocok func() error) error {
 	luar := dariTunnel(r)
 	if t := p.batas.Sisa(semuaLuar); luar && t > 0 {
 		return galat(429, "terlalu banyak percobaan dari internet. Coba lagi %d menit lagi, atau buka panel dari jaringan rumah", int(t.Minutes())+1)
@@ -358,7 +368,7 @@ func (p *Panel) ujiSandi(r *http.Request, cocok func() bool) error {
 }
 
 // Uji memeriksa rahasia dengan batas percobaan. Hanya beberapa yang boleh mengantre.
-func (b *Pembatas) Uji(ip string, cocok func() bool) error {
+func (b *Pembatas) Uji(ip string, cocok func() error) error {
 	if t := b.Sisa(ip); t > 0 {
 		return galat(429, "terlalu banyak percobaan, coba lagi %d detik lagi", int(t.Seconds())+1)
 	}
@@ -369,9 +379,12 @@ func (b *Pembatas) Uji(ip string, cocok func() bool) error {
 		return galat(429, "panel sedang sibuk, coba sebentar lagi")
 	}
 	b.uji.Lock()
-	ok := cocok()
+	err := cocok()
 	b.uji.Unlock()
-	if !ok {
+	switch {
+	case err == errKurangKode:
+		return err
+	case err != nil:
 		b.Gagal(ip)
 		return galat(401, "salah, coba lagi")
 	}

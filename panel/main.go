@@ -23,7 +23,7 @@ Pakai:
   azzurapanel [pilihan]          menjalankan panel
   azzurapanel info               versi, alamat, dan keadaan panel
   azzurapanel kode               menampilkan kode awal untuk membuat sandi pertama
-  azzurapanel reset-sandi        menghapus sandi panel, lalu menampilkan alamat untuk membuat sandi baru
+  azzurapanel reset-sandi        menghapus sandi panel dan verifikasi dua langkah, lalu menampilkan alamat untuk membuat sandi baru
   azzurapanel perbarui           memasang versi terbaru dari GitHub
   azzurapanel versi
 
@@ -124,7 +124,7 @@ func tampilkanKode(folder string, hapus bool) error {
 		return err
 	}
 	if hapus {
-		if err := s.Ubah(func(d *Data) error { d.Sandi, d.Sesi = nil, nil; return nil }); err != nil {
+		if err := s.Ubah(func(d *Data) error { d.Sandi, d.Sesi, d.DuaLangkah = nil, nil, nil; return nil }); err != nil {
 			return err
 		}
 	} else if s.Lihat().Sandi != nil {

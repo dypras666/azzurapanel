@@ -434,7 +434,7 @@ func (p *Panel) layaniOperasi(w http.ResponseWriter, r *http.Request, o *Pelaku,
 	tulisJSON(w, status, hasil)
 }
 
-// khusus berisi alamat yang bukan operasi: masuk, sandi, token, setelan, serta unduh dan unggah berkas.
+// khusus berisi alamat yang bukan operasi: masuk, sandi, verifikasi dua langkah, token, setelan, serta unduh dan unggah berkas.
 // Token API tidak bisa membuat token lain atau mengganti sandi.
 func (p *Panel) khusus(metode string, ruas []string) func(http.ResponseWriter, *http.Request) error {
 	switch kunci := metode + " " + strings.Join(ruas, "/"); {
@@ -448,6 +448,14 @@ func (p *Panel) khusus(metode string, ruas []string) func(http.ResponseWriter, *
 		return p.keluar
 	case kunci == "POST sandi":
 		return p.gantiSandi
+	case kunci == "POST dua-langkah/siapkan":
+		return p.siapkanDuaLangkah
+	case kunci == "POST dua-langkah":
+		return p.nyalakanDuaLangkah
+	case kunci == "POST dua-langkah/matikan":
+		return p.matikanDuaLangkah
+	case kunci == "POST dua-langkah/cadangan":
+		return p.gantiCadangan
 	case kunci == "GET token":
 		return p.daftarToken
 	case kunci == "POST token":
@@ -514,7 +522,7 @@ func (p *Panel) saya(w http.ResponseWriter, r *http.Request) error {
 	if err == nil {
 		out["nama"], out["izin"], out["versi"], out["host"], out["demo"], out["port_http"] = o.Nama, o.Izin.String(), Versi, p.host, p.demo, p.port
 		out["panduan"] = o.Lewat == "web" && p.simpan.Lihat().Panduan
-		out["ip"], out["dari_internet"], out["port_https"], out["sandi_kuat"] = p.sistem.IPRumah(), dariTunnel(r), p.portAman, p.simpan.Lihat().SandiKuat
+		out["ip"], out["dari_internet"], out["port_https"] = p.sistem.IPRumah(), dariTunnel(r), p.portAman
 		out["modul"], out["halaman"] = p.semuaModulAktif(), p.halamanAktif()
 		out["pembaruan"] = p.pembaruanBaru()
 		// Dengan zona STB, panel bisa menampilkan jam menurut STB dan bukan menurut perangkat yang membukanya.
@@ -569,7 +577,7 @@ func (p *Panel) siapkan(w http.ResponseWriter, r *http.Request) error {
 		if d.Sandi != nil {
 			return galat(409, "panel sudah punya sandi, silakan masuk")
 		}
-		d.Sandi, d.SandiKuat, d.Panduan = h, sandiKuat(sandi), true
+		d.Sandi, d.Panduan = h, true
 		return nil
 	}); err != nil {
 		return err
@@ -595,24 +603,47 @@ func (p *Panel) masuk(w http.ResponseWriter, r *http.Request) error {
 	if h == nil {
 		return galat(409, "panel belum punya sandi")
 	}
-	sandi := teksIsian(isi, "sandi")
+	sandi, kode := teksIsian(isi, "sandi"), teksIsian(isi, "kode")
 	if sandi == "" || len(sandi) > 1000 {
 		return galat(400, "isi sandinya dulu")
 	}
-	if err := p.ujiSandi(r, func() bool { return h.cocok(sandi) }); err != nil {
+	if len(kode) > 40 {
+		return galat(400, "kode verifikasinya terlalu panjang")
+	}
+	duaLangkah, salah, cadangan := p.simpan.Lihat().DuaLangkah != nil, "sandi salah", false
+	err = p.ujiBertahap(r, func() (err error) {
+		switch {
+		case !h.cocok(sandi):
+			return errors.New(salah)
+		case !duaLangkah:
+			return nil
+		case kode == "":
+			return errKurangKode
+		}
+		if cadangan, err = p.pakaiKode(kode); err != nil {
+			salah = "kode verifikasi salah"
+		}
+		return err
+	})
+	if err == errKurangKode { // halaman masuk lalu meminta kodenya dan mengirim ulang bersama sandi
+		tulisJSON(w, 200, map[string]any{"butuh_kode": true})
+		return nil
+	}
+	if err != nil {
 		if g := sebagaiGalat(err); g.Status == 401 {
-			p.catat(Catatan{Pelaku: "tidak dikenal", Lewat: "web", IP: ipDari(r), Aksi: "Masuk"}, errors.New("sandi salah"))
-			return galat(403, "sandi salah")
+			p.catat(Catatan{Pelaku: "tidak dikenal", Lewat: "web", IP: ipDari(r), Aksi: "Masuk"}, errors.New(salah))
+			return galat(403, "%s", salah)
 		}
 		return err
 	}
 	if err := p.mulaiSesi(w, r); err != nil {
 		return err
 	}
-	if k := sandiKuat(sandi); k != p.simpan.Lihat().SandiKuat {
-		_ = p.simpan.Ubah(func(d *Data) error { d.SandiKuat = k; return nil })
+	c := Catatan{Pelaku: "admin", Lewat: "web", IP: ipDari(r), Aksi: "Masuk"}
+	if dl := p.simpan.Lihat().DuaLangkah; cadangan && dl != nil {
+		c.Isian = fmt.Sprintf("dengan kode cadangan, sisa %d", len(dl.Cadangan))
 	}
-	p.catat(Catatan{Pelaku: "admin", Lewat: "web", IP: ipDari(r), Aksi: "Masuk"}, nil)
+	p.catat(c, nil)
 	tulisJSON(w, 200, beres("Berhasil masuk"))
 	return nil
 }
@@ -656,9 +687,6 @@ func (p *Panel) gantiSandi(w http.ResponseWriter, r *http.Request) error {
 	if err := cekSandiBaru(baru); err != nil {
 		return err
 	}
-	if a := p.simpan.Lihat(); !sandiKuat(baru) && a.panelDiInternet() {
-		return galat(409, "panel ini terbuka ke internet, jadi sandinya minimal %d huruf", minimalKuat)
-	}
 	if err := p.ujiSandi(r, func() bool { return lama != nil && lama.cocok(teksIsian(isi, "lama")) }); err != nil {
 		if g := sebagaiGalat(err); g.Status == 401 {
 			return galat(403, "sandi yang sekarang salah")
@@ -667,7 +695,7 @@ func (p *Panel) gantiSandi(w http.ResponseWriter, r *http.Request) error {
 	}
 	h := buatHash(baru)
 	err = p.simpan.Ubah(func(d *Data) error {
-		d.Sandi, d.SandiKuat = h, sandiKuat(baru)
+		d.Sandi = h
 		d.Sesi = sisaSesi(d.Sesi, func(s Sesi) bool { return s.Hash == o.sesi })
 		return nil
 	})
@@ -675,7 +703,7 @@ func (p *Panel) gantiSandi(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	tulisJSON(w, 200, map[string]any{"pesan": "Sandi diganti. Perangkat lain sudah dikeluarkan", "sandi_kuat": sandiKuat(baru)})
+	tulisJSON(w, 200, beres("Sandi diganti. Perangkat lain sudah dikeluarkan"))
 	return nil
 }
 
@@ -790,11 +818,20 @@ func (p *Panel) lihatSetelan(w http.ResponseWriter, r *http.Request) error {
 	if _, err := p.harusWeb(r); err != nil {
 		return err
 	}
-	s := p.simpan.Lihat().Setelan
+	d := p.simpan.Lihat()
+	s := d.Setelan
 	if s.HostTambahan == nil {
 		s.HostTambahan = []string{}
 	}
-	tulisJSON(w, 200, s)
+	out := struct {
+		Setelan
+		DuaLangkah   bool `json:"dua_langkah"`
+		KodeCadangan int  `json:"kode_cadangan"`
+	}{Setelan: s}
+	if d.DuaLangkah != nil {
+		out.DuaLangkah, out.KodeCadangan = true, len(d.DuaLangkah.Cadangan)
+	}
+	tulisJSON(w, 200, out)
 	return nil
 }
 

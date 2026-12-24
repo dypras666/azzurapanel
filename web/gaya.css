@@ -574,6 +574,8 @@ textarea.editor { flex: 1 1 auto; min-height: 46dvh; font-family: var(--mono); f
 .tahap > li { position: relative; display: grid; gap: .5rem; justify-items: start; padding-left: 2.5rem; counter-increment: tahap; }
 .tahap > li::before { content: counter(tahap); position: absolute; left: 0; top: -.125rem; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--aksen-tipis); color: var(--aksen); font-size: .875rem; font-weight: 650; }
 .tahap strong { font-weight: 600; }
+.qr { width: 196px; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--garis-isian); }
+.tahap .lanjut, .tahap .salin { justify-self: stretch; }
 .tahap p { color: var(--redup); }
 .tahap .ruang { width: 100%; }
 .izin-token { display: grid; gap: .25rem; padding-bottom: .25rem; }

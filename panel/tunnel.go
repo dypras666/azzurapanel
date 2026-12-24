@@ -366,9 +366,7 @@ func (p *Panel) cekTujuan(ctx context.Context, a Arg) (AlamatPublik, error) {
 	}
 	switch x.Tujuan {
 	case "panel":
-		if x.Nama, x.Port = "", 0; !p.simpan.Lihat().SandiKuat {
-			return x, galat(409, "panel yang terbuka ke internet butuh sandi yang lebih panjang. Ganti dulu dengan yang minimal %d huruf di Pengaturan", minimalKuat)
-		}
+		x.Nama, x.Port = "", 0
 	case "aplikasi":
 		s, err := p.spekApp(x.Nama)
 		if err != nil {

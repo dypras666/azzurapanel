@@ -88,7 +88,7 @@ Katalognya ada di folder [`plugin/`](plugin) repo ini. Panel mengambil katalog t
 - **WAF.** Memeriksa alamat dan tajuk permintaan ke alamat publik: pemindai, percobaan menyusup lewat alamat web, dan serbuan permintaan dari satu alamat IP. Isi formulir dan berkas yang diunggah tidak diperiksa, jadi aplikasi tetap perlu diperbarui.
 - **Pembaruan keamanan Debian.** Tiap hari, hanya paket dari arsip keamanan Debian, tanpa menghapus atau menambah paket lain. Layanan yang memakai pustaka lama dimulai ulang. Kernel dan paket boot tidak pernah disentuh, dan server tidak pernah dimulai ulang sendiri.
 - **Pembaruan panel.** Panel memeriksa rilis baru sekali sehari dan memasangnya sendiri. Unduhan dicocokkan dengan sha256 dari rilis yang sama, dan kalau panel versi baru tidak mau menyala, versi lama dikembalikan. Bisa dimatikan di **Pengaturan**. Rilis belum ditandatangani: yang dipercaya adalah HTTPS ke GitHub Releases repo ini.
-- **Panel.** Berjalan di dalam kotak pasir systemd, sandi disimpan sebagai hash, dan token API punya tiga tingkat izin.
+- **Panel.** Berjalan di dalam kotak pasir systemd, sandi disimpan sebagai hash, masuk bisa ditambah verifikasi dua langkah (kode dari aplikasi autentikator), dan token API punya tiga tingkat izin.
 
 Tidak ada perangkat lunak yang bisa menjamin bebas celah. Yang dilakukan panel ini adalah menutup pintu yang tidak perlu dan memasang tambalan secepat mungkin.
 
@@ -97,7 +97,7 @@ Tidak ada perangkat lunak yang bisa menjamin bebas celah. Yang dilakukan panel i
 | Perintah | Gunanya |
 | --- | --- |
 | `azzurapanel info` | versi, alamat panel, bagian yang menyala, dan hasil pembaruan terakhir |
-| `sudo azzurapanel reset-sandi` | lupa sandi: menghapus sandi panel dan menampilkan alamat untuk membuat sandi baru. Token API tetap berlaku |
+| `sudo azzurapanel reset-sandi` | lupa sandi atau kehilangan HP autentikator: menghapus sandi panel dan verifikasi dua langkah, lalu menampilkan alamat untuk membuat sandi baru. Token API tetap berlaku |
 | `sudo azzurapanel perbarui` | memperbarui panel sekarang juga |
 | `sudo azzurapanel kode` | menampilkan kode awal yang belum dipakai |
 | `journalctl -u azzurapanel` | log panel |

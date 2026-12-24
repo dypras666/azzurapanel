@@ -70,7 +70,7 @@ func (c *alatCLI) keadaanLayanan(ctx context.Context) string {
 	return "berhenti"
 }
 
-// resetSandi (azzurapanel reset-sandi): menghapus sandi dan semua sesi, memulai ulang panel, lalu menampilkan alamat untuk membuat sandi baru.
+// resetSandi (azzurapanel reset-sandi): menghapus sandi, verifikasi dua langkah, dan semua sesi, memulai ulang panel, lalu menampilkan alamat untuk membuat sandi baru.
 func resetSandi(folder string) error {
 	if !akarLinux() {
 		return errors.New("perintah ini harus dijalankan sebagai root di STB, misalnya: sudo azzurapanel reset-sandi")
@@ -107,7 +107,7 @@ func (c *alatCLI) resetSandi() error {
 	if err != nil {
 		return err
 	}
-	c.tulis("Sandi panel dan semua sesi masuk sudah dihapus. Token API tidak dihapus dan tetap berlaku.")
+	c.tulis("Sandi panel, verifikasi dua langkah, dan semua sesi masuk sudah dihapus. Token API tidak dihapus dan tetap berlaku.")
 	belumJawab := false
 	switch layanan {
 	case "berjalan":
@@ -152,7 +152,7 @@ func (c *alatCLI) hapusSandi() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := s.Ubah(func(d *Data) error { d.Sandi, d.Sesi, d.SandiKuat = nil, nil, false; return nil }); err != nil {
+	if err := s.Ubah(func(d *Data) error { d.Sandi, d.Sesi, d.DuaLangkah = nil, nil, nil; return nil }); err != nil {
 		return "", err
 	}
 	p := &Panel{folder: c.folder, simpan: s, riwayat: bukaRiwayat(c.folder)}
@@ -217,6 +217,7 @@ func (c *alatCLI) info() {
 	} else {
 		baris("Sandi", "belum dibuat. Kode awalnya: azzurapanel kode")
 	}
+	baris("Verifikasi 2 langkah", "%s", map[bool]string{true: "menyala", false: "mati"}[d.DuaLangkah != nil])
 	p := &Panel{alat: alat{mesinPlugin: c.modul}, simpan: &Simpanan{d: d}}
 	nama := []string{}
 	for _, id := range p.semuaModulAktif() {

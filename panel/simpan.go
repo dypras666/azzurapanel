@@ -13,7 +13,8 @@ import (
 )
 
 // Data adalah seluruh isi yang disimpan panel, di berkas yang hanya bisa dibaca root. Sandi, token panel, dan sesi hanya
-// tersimpan sebagai hash. Token Cloudflare disimpan apa adanya, karena panel harus memakainya lagi.
+// tersimpan sebagai hash. Token Cloudflare dan kunci verifikasi dua langkah disimpan apa adanya, karena panel harus
+// memakainya lagi.
 type Data struct {
 	Versi   int         `json:"versi"`
 	Sandi   *HashSandi  `json:"sandi,omitempty"`
@@ -23,7 +24,7 @@ type Data struct {
 	MariaDB []SpekMaria `json:"mariadb,omitempty"` // server tambahan di samping server utama
 	Panduan bool        `json:"panduan,omitempty"` // wizard penyiapan belum diselesaikan
 
-	SandiKuat  bool              `json:"sandi_kuat,omitempty"` // cukup panjang untuk panel yang terbuka ke internet
+	DuaLangkah *DuaLangkah       `json:"dua_langkah,omitempty"` // masuk butuh kode dari aplikasi autentikator
 	Cloudflare *AkunCloudflare   `json:"cloudflare,omitempty"`
 	Cepat      *AlamatPublik     `json:"cepat,omitempty"` // alamat sementara yang sedang terbuka
 	SSL        []SertifikatLokal `json:"ssl,omitempty"`

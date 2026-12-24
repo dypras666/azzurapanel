@@ -406,7 +406,6 @@ func TestTunnelCepat(t *testing.T) {
 	if !u.p.hostSah(host) || !u.p.simpan.Lihat().panelDiInternet() {
 		t.Error("panel harus bisa dibuka lewat alamat sementaranya")
 	}
-	u.tolak(409, "POST", "/api/v1/sandi", map[string]any{"lama": sandiUji, "baru": "pendek123"}, "terbuka ke internet")
 	// Tertutup sendiri, misalnya setelah 24 jam atau STB dinyalakan ulang.
 	_ = u.p.tunnel.Hentikan(contextUji, true)
 	u.p.jagaDomain(contextUji, time.Now())
@@ -421,9 +420,6 @@ func TestPanelDariInternet(t *testing.T) {
 	x := u.sambungCF()
 	host := "panel." + domainUji
 	buka := map[string]any{"host": host, "tujuan": "panel"}
-	_ = u.p.simpan.Ubah(func(d *Data) error { d.SandiKuat = false; return nil })
-	u.tolak(409, "POST", "/api/v1/alamat", buka, "minimal 12 huruf")
-	_ = u.p.simpan.Ubah(func(d *Data) error { d.SandiKuat = true; return nil })
 
 	s := httptest.NewServer(u.p.lewatTunnel())
 	defer s.Close()

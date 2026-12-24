@@ -75,6 +75,10 @@ func TestResetSandi(t *testing.T) {
 			t.Parallel()
 			u := buatUji(t)
 			token := u.p.simpan.Lihat().Token
+			_ = u.p.simpan.Ubah(func(d *Data) error {
+				d.DuaLangkah = &DuaLangkah{Rahasia: base32Polos.EncodeToString(acak(20))}
+				return nil
+			})
 			// Sisa kode lama tidak boleh berlaku lagi.
 			_ = os.WriteFile(u.p.berkasKode(), []byte("00000000\n"), 0o600)
 			c := buatCLIUji(u.p.folder, k.keadaan)
@@ -93,7 +97,7 @@ func TestResetSandi(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if d := p.simpan.Lihat(); d.Sandi != nil || len(d.Sesi) != 0 || len(d.Token) != 3 || d.Token[0].Hash != token[0].Hash {
+			if d := p.simpan.Lihat(); d.Sandi != nil || d.DuaLangkah != nil || len(d.Sesi) != 0 || len(d.Token) != 3 || d.Token[0].Hash != token[0].Hash {
 				t.Errorf("data setelah reset: %+v", d)
 			}
 			u.p, u.s = p, httptest.NewServer(p)

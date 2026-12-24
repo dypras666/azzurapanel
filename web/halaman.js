@@ -394,13 +394,11 @@ const pengaturan = {
         h('p.redup', null, tj('Gambar latar dan susunan widget di Ringkasan disimpan di browser ini, jadi tiap perangkat bisa berbeda.')),
         h('div.deret', null, tombol(tj('Ganti latar'), bukaLatar, { ikon: 'latar' }), tombol(tj('Atur widget'), () => { aturWidget(true); location.hash = '#/ringkasan'; }, { ikon: 'widget' })))),
       bahasaDanWaktu()),
-      di('keamanan', h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Sandi panel'))), h('div.kotak.isi-kotak', null, formulir([kolom({ name: 'nama', nilai: 'admin', autocomplete: 'username', hidden: true, type: 'text' }), ruang(tj('Sandi sekarang'), lama2), ruang(tj('Sandi baru'), baru, tj('Minimal 8 huruf atau angka, dan minimal 12 kalau panel dibuka ke internet. Perangkat lain yang sedang masuk akan dikeluarkan.'))], async () => {
+      di('keamanan', h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Sandi panel'))), h('div.kotak.isi-kotak', null, formulir([kolom({ name: 'nama', nilai: 'admin', autocomplete: 'username', hidden: true, type: 'text' }), ruang(tj('Sandi sekarang'), lama2), ruang(tj('Sandi baru'), baru, tj('Minimal 8 huruf atau angka. Perangkat lain yang sedang masuk akan dikeluarkan.'))], async () => {
         const r = await minta('POST', 'sandi', { lama: lama2.value, baru: baru.value });
         lama2.value = baru.value = '';
-        info.sandi_kuat = r.sandi_kuat;
-        segarkan(); // bagian Panel online ikut tahu sandinya sudah cukup panjang
         kabar('selesai', r.pesan);
-      }, tj('Ganti sandi'))))),
+      }, tj('Ganti sandi')))), bagianDuaLangkah(s)),
       di('akses', hidup('domain') && h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Panel online'))), kartuOnline()),
       h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Alamat tambahan'))), h('div.kotak.isi-kotak', null, formulir(ruang(tj('Nama domain'), host, tj('Isi kalau panel dibuka lewat nama yang diatur sendiri, misalnya Tailscale. Yang dibuat di halaman Domain tidak perlu ditulis di sini. Pisahkan dengan koma.')), () => kirim({ host_tambahan: host.value.toLowerCase().split(/[\s,]+/).filter(Boolean) }), tj('Simpan alamat'))))),
       di('pembaruan', h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Pembaruan panel'))), kartuVersi())),
@@ -429,6 +427,56 @@ addEventListener('hashchange', () => {
   isi.scrollTop = 0;
   scrollTo(0, 0);
 });
+// ---- verifikasi dua langkah ----
+
+// Halaman Pengaturan tidak digambar ulang sendiri, jadi bagian ini memperbarui isinya sendiri setelah berubah.
+function bagianDuaLangkah(s) {
+  const kotak = h('div.kotak.isi-kotak.isian');
+  const ubah = (x) => { Object.assign(s, x); gambar(); };
+  const gambar = () => kotak.replaceChildren(...(s.dua_langkah
+    ? [h('p', null, h('strong', null, tj('Menyala. ')), tj('Selain sandi, masuk ke panel butuh kode dari aplikasi autentikator di HP.')),
+      h('p.redup', null, s.kode_cadangan ? tj`Kode cadangan yang belum dipakai: ${s.kode_cadangan}.` : tj('Kode cadangan sudah habis. Buat yang baru supaya tetap bisa masuk kalau HP-nya hilang.')),
+      h('div.deret', null, tombol(tj('Buat kode cadangan baru'), () => denganSandi(tj('Kode cadangan baru'), tj('Kode cadangan yang lama langsung tidak berlaku.'), tj('Buat kode baru'), 'dua-langkah/cadangan', ubah)), tombol(tj('Matikan'), () => denganSandi(tj('Matikan verifikasi dua langkah'), tj('Setelah dimatikan, masuk ke panel cukup dengan sandi.'), tj('Matikan'), 'dua-langkah/matikan', ubah), { jenis: 'hapus' }))]
+    : [h('p.redup', null, tj('Selain sandi, masuk ke panel butuh kode 6 angka dari aplikasi autentikator di HP, misalnya Google Authenticator, Aegis, atau 2FAS. Disarankan kalau panel dibuka ke internet. Token API dan MCP tidak terpengaruh.')),
+      h('div', null, tombol(tj('Nyalakan'), (e) => nyalakanDuaLangkah(e, ubah), { jenis: 'utama' }))]));
+  gambar();
+  return h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Verifikasi dua langkah'))), kotak);
+}
+
+function kodeCadangan(L, r, ubah) {
+  ubah({ dua_langkah: true, kode_cadangan: r.kode_cadangan.length });
+  L.judul(tj('Simpan kode cadangan'));
+  L.kaki(tombol(tj('Sudah saya simpan'), L.tutup, { jenis: 'utama' }));
+  L.isi(h('p.redup', { gaya: { 'margin-bottom': '1rem' } }, tj('Tiap kode bisa dipakai satu kali sebagai pengganti kode dari HP, misalnya saat HP hilang atau rusak. Simpan di tempat yang aman, jangan di HP yang sama. Setelah lembar ini ditutup, kode tidak bisa dilihat lagi.')),
+    salin(r.kode_cadangan.join('\n'), tj('Salin kode cadangan')));
+}
+
+async function nyalakanDuaLangkah(e, ubah) {
+  const d = await kerjakan(e.currentTarget, async () => { const [r, q] = await Promise.all([minta('POST', 'dua-langkah/siapkan'), import('./qr.js')]); return { ...r, qr: q.gambarQR(r.alamat, tj('Kode QR untuk aplikasi autentikator')) }; });
+  if (!d) return;
+  const L = lembar(tj('Nyalakan verifikasi dua langkah'), { keras: true }), sandi = kolomSandi({ name: 'sandi', autocomplete: 'current-password' }), kode = kolom({ name: 'kode', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: tj('6 angka') });
+  L.isi(formulir([
+    h('ol.tahap', null,
+      h('li', null, h('strong', null, tj('Pindai kode ini dengan aplikasi autentikator')), h('p', null, tj('Misalnya Google Authenticator, Aegis, atau 2FAS. Kalau panel ini dibuka di HP yang sama, '), h('a', { href: d.alamat }, tj('buka langsung di aplikasinya')), '.'), d.qr,
+        h('details.lanjut', null, h('summary', null, tj('Tidak bisa memindai?')), h('p.redup.kecil', { gaya: { margin: '.5rem 0' } }, tj('Pilih "masukkan kunci penyiapan" di aplikasinya, jenis berbasis waktu, lalu ketik kunci ini:')), salin(d.rahasia.match(/.{4}/g).join(' '), tj('Salin kunci')))),
+      h('li', null, h('strong', null, tj('Isi kode yang muncul di aplikasi')), h('p', null, tj('Ini memastikan HP dan STB menghitung kode yang sama. Jam di keduanya harus tepat.')))),
+    kolom({ name: 'nama', nilai: 'admin', autocomplete: 'username', hidden: true }), ruang(tj('Kode dari aplikasi'), kode), ruang(tj('Sandi panel'), sandi, tj('Perangkat lain yang sedang masuk akan dikeluarkan.'))], async () => {
+    kodeCadangan(L, await minta('POST', 'dua-langkah', { rahasia: d.rahasia, kode: kode.value.trim(), sandi: sandi.value }), ubah);
+  }, tj('Nyalakan'), { kaki: L.kaki }));
+}
+
+function denganSandi(judul, ket, teksTombol, jalur, ubah) {
+  const L = lembar(judul), sandi = kolomSandi({ name: 'sandi', autocomplete: 'current-password' });
+  L.isi(formulir([h('p.redup', null, ket), kolom({ name: 'nama', nilai: 'admin', autocomplete: 'username', hidden: true }), ruang(tj('Sandi panel'), sandi)], async () => {
+    const r = await minta('POST', jalur, { sandi: sandi.value });
+    if (r.kode_cadangan) return kodeCadangan(L, r, ubah);
+    ubah({ dua_langkah: false, kode_cadangan: 0 });
+    kabar('selesai', r.pesan);
+    L.tutup();
+  }, teksTombol, { kaki: L.kaki }));
+  sandi.focus();
+}
+
 async function daya(e, aksi) {
   const t = e.currentTarget, mati = aksi === 'matikan';
   if (!(await tanya({ judul: mati ? tj('Matikan STB?') : tj('Nyalakan ulang STB?'), isi: mati ? tj('Semua container dan database berhenti. Untuk menyalakannya lagi, tekan tombol di STB atau cabut pasang adaptornya.') : tj('Panel, container, dan database tidak bisa dibuka selama sekitar satu menit.'), ya: mati ? tj('Matikan') : tj('Nyalakan ulang'), jenis: mati ? 'bahaya' : 'utama' }))) return;
@@ -452,8 +500,15 @@ export const menuTambahan = () => Object.keys(halamanTambahan).filter((k) => !ha
 
 export function gerbang(selesai) {
   const sandi = kolomSandi({ name: 'sandi', autocomplete: 'current-password', required: true });
+  // Kolom kode baru muncul kalau panel memintanya, yaitu saat verifikasi dua langkah menyala dan sandinya benar.
+  const kode = kolom({ name: 'kode', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 20, placeholder: tj('6 angka') }), letakKode = h('div', { hidden: true }, ruang(tj('Kode verifikasi'), kode, tj('Lihat di aplikasi autentikator di HP. Kalau HP-nya tidak ada, isi salah satu kode cadangan.')));
   const el = h('main.gerbang', null, h('div.kartu', null, gambarSTB(), h('h1', null, tj('Masuk ke AzzuraPanel')), h('p.antar', null, tj('Server STB kamu ada di balik pintu ini.')),
-    formulir([h('input', { type: 'text', name: 'nama', autocomplete: 'username', value: 'admin', hidden: true }), ruang(tj('Sandi'), sandi)], async () => { await minta('POST', 'masuk', { sandi: sandi.value }); await selesai(); }, tj('Masuk')), pemilihBahasa({ kelas: 'bahasa' })));
+    formulir([h('input', { type: 'text', name: 'nama', autocomplete: 'username', value: 'admin', hidden: true }), ruang(tj('Sandi'), sandi), letakKode], async () => {
+      const r = await minta('POST', 'masuk', { sandi: sandi.value, kode: letakKode.hidden ? undefined : kode.value.trim() });
+      if (!r.butuh_kode) return selesai();
+      letakKode.hidden = false;
+      kode.focus();
+    }, tj('Masuk')), pemilihBahasa({ kelas: 'bahasa' })));
   setTimeout(() => sandi.focus(), 0);
   return el;
 }

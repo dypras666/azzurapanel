@@ -56,7 +56,7 @@ const isiLangkah = {
     P.isi(tj('Siapkan AzzuraPanel'), tj('Buat sandi dulu supaya hanya kamu yang bisa membuka panel ini.'), formulir([
       ruang(tj('Kode awal'), kode, dari ? tj('Sudah terisi dari alamat yang kamu buka.') : h('span', null, tj('Bukti bahwa STB ini milikmu. Tampil di akhir pemasangan, atau jalankan '), h('code', null, tj('azzurapanel kode')), tj(' di STB.'))),
       h('input', { type: 'text', name: 'nama', autocomplete: 'username', value: 'admin', hidden: true }),
-      ruang(tj('Sandi baru'), sandi, tj('Minimal 8 huruf atau angka. Pakai 12 atau lebih kalau panel ini mau dibuka dari luar rumah.'))], async () => {
+      ruang(tj('Sandi baru'), sandi, tj('Minimal 8 huruf atau angka.'))], async () => {
       await minta('POST', 'siapkan', { kode: kode.value, sandi: sandi.value });
       ingat('fitur');
       await P.selesai();

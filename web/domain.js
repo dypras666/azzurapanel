@@ -88,8 +88,7 @@ export async function siapkanBuka(awal = {}) {
     rPort.hidden = u.tujuan !== 'port';
     host.el.hidden = cara !== 'tetap';
     pesan.replaceChildren(u.tujuan !== 'panel' ? h('p.redup', null, tj('Siapa pun yang tahu alamatnya bisa membukanya. Kalau isinya pribadi, pastikan ada halaman masuknya sendiri.'))
-      : info.sandi_kuat ? h('p.redup', null, tj('Halaman masuk panel bisa dibuka siapa saja, jadi keamanannya bergantung pada sandi panel.'))
-        : h('div.galat', null, ikon('awas'), h('span', null, tj('Sandi panel minimal 12 huruf sebelum bisa dibuka ke internet. '), ke('#/pengaturan/keamanan', tj('Ganti sandi')))));
+      : h('p.redup', null, tj('Halaman masuk panel bisa dibuka siapa saja yang tahu alamatnya. Supaya sandi yang tertebak belum cukup untuk masuk, nyalakan verifikasi dua langkah. '), ke('#/pengaturan/keamanan', tj('Buka Keamanan'))));
   };
   tujuan.addEventListener('change', susun);
   caranya.addEventListener('change', (e) => { cara = e.target.value; susun(); });
@@ -146,8 +145,8 @@ export function kartuOnline() {
     if (!tetap.length && !cepat) {
       return void el.replaceChildren(h('div.kotak.isi-kotak.isian', null,
         h('p.redup', null, tj('Sekarang panel hanya bisa dibuka dari jaringan rumah. Lewat Cloudflare Tunnel, panel mendapat alamat HTTPS yang bisa dibuka dari mana saja, tanpa IP publik dan tanpa membuka port di router.')),
-        info.sandi_kuat ? h('div', null, tombol(tj('Buat panel online'), buka, { ikon: 'domain', jenis: 'utama' }))
-          : h('div.galat', null, ikon('awas'), h('span', null, tj('Ganti dulu sandi panel di bawah dengan yang minimal 12 huruf, karena halaman masuknya nanti bisa dibuka siapa saja.')))));
+        h('div', null, tombol(tj('Buat panel online'), buka, { ikon: 'domain', jenis: 'utama' })),
+        h('p.kecil.redup', null, tj('Halaman masuk panel bisa dibuka siapa saja yang tahu alamatnya. Supaya sandi yang tertebak belum cukup untuk masuk, nyalakan verifikasi dua langkah. '), h('a', { href: '#/pengaturan/keamanan' }, tj('Buka Keamanan')))));
     }
     el.replaceChildren(
       h('ul.daftar.kotak', null,
