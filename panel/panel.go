@@ -517,6 +517,8 @@ func (p *Panel) saya(w http.ResponseWriter, r *http.Request) error {
 		out["ip"], out["dari_internet"], out["port_https"], out["sandi_kuat"] = p.sistem.IPRumah(), dariTunnel(r), p.portAman, p.simpan.Lihat().SandiKuat
 		out["modul"], out["halaman"] = p.semuaModulAktif(), p.halamanAktif()
 		out["pembaruan"] = p.pembaruanBaru()
+		// Dengan zona STB, panel bisa menampilkan jam menurut STB dan bukan menurut perangkat yang membukanya.
+		out["zona"] = p.sistem.Zona()
 		out["tepercaya"] = dariTunnel(r) || r.TLS != nil && p.sertifikatUntuk(namaHost(r.Host)) != nil // sertifikatnya diterima browser dan program lain
 	}
 	tulisJSON(w, 200, out)

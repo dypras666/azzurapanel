@@ -17,6 +17,7 @@ Dibuat untuk perangkat dengan RAM 1 sampai 2 GB. Diukur di STB Amlogic S905X den
 <img src="docs/layar-hp.png" alt="Tampilan di HP" width="300">
 
 Tampilannya seperti desktop: halaman Ringkasan berupa meja berisi widget yang bisa digeser dan disembunyikan, halaman lain terbuka sebagai jendela, dan gambar latarnya bisa diganti (ada beberapa bawaan, atau pakai foto sendiri). Susunan dan latar itu disimpan di browser masing-masing, jadi tidak membebani STB.
+Panel bisa dipakai dalam bahasa Indonesia atau Inggris. Bahasanya dipilih di halaman masuk atau di Pengaturan dan berlaku per browser. Di Pengaturan juga ada zona waktu STB, dan pilihan apakah jam di panel mengikuti jam perangkat atau jam STB.
 
 ## Memasang
 
@@ -153,6 +154,15 @@ go vet ./... && go test ./...            # pemeriksaan
 | `contoh/` | contoh aplikasi yang bisa dipasang dari panel |
 | `pasang.sh` | pemasang satu baris |
 | `tanam.go` | menanam `web/`, `plugin/`, dan `contoh/` ke dalam program |
+
+### Bahasa
+
+Teks di kode tetap ditulis dalam bahasa Indonesia. Terjemahannya ada di `web/bahasa/<kode>.json`, satu berkas untuk satu bahasa.
+
+- Di `web/`, teks yang tampil dibungkus `tj('Simpan')` atau `` tj`Hapus ${nama}?` ``. Teks yang datang dari server (pesan galat, judul tugas, keterangan plugin) dilewatkan ke `tjs(...)`.
+- Server selalu menjawab dalam bahasa Indonesia. Pencocokan ke bahasa lain terjadi di browser, jadi STB tidak terbebani.
+- `go test ./panel` gagal kalau ada teks yang belum punya terjemahan. Jalankan `AZZURA_TULIS_BAHASA=1 go test -run TestBahasa ./panel` untuk menambahkan kuncinya ke kamus, lalu isi terjemahan yang masih kosong.
+- Bahasa baru: salin `web/bahasa/en.json` menjadi `web/bahasa/<kode>.json`, terjemahkan isinya, lalu daftarkan kodenya di `daftarBahasa` (`web/bahasa.js`).
 
 Rilis dibuat GitHub Actions saat tag `v1.2.3` didorong. Nomor di tag harus sama dengan `Versi` di `panel/inti.go`.
 

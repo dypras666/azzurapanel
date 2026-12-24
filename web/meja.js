@@ -1,12 +1,12 @@
 // Meja: gambar latar, tema, menu kecil ala desktop, dan widget Ringkasan yang bisa digeser.
 // Semua pilihan di sini disimpan di browser (localStorage), jadi STB tidak ditanya dan tidak menyimpan apa-apa.
-import { h, ikon, tombol } from './dom.js';
+import { tj } from './bahasa.js';
+import { bagianWaktu, h, ikon, pukul, tombol } from './dom.js';
 import { barisSaklar, menyala } from './bagian.js';
 import { kabar, lembar } from './inti.js';
 
 const akar = document.documentElement;
 const px = (n) => `${Math.round(n)}px`;
-const dua = (n) => String(n).padStart(2, '0');
 const tenang = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lukis = () => dispatchEvent(new CustomEvent('lukis')); // gambar ulang halaman dengan data yang sudah ada
 
@@ -94,7 +94,7 @@ export function menuApung(di, butir) {
 
 // ---- gambar latar ----
 
-const LATAR = [['azzura', 'Azzura'], ['bukit', 'Bukit'], ['senja', 'Senja'], ['fajar', 'Fajar'], ['laut', 'Laut'], ['hutan', 'Hutan'], ['lavender', 'Lavender'], ['bara', 'Bara'], ['malam', 'Malam'], ['grafit', 'Grafit'], ['polos', 'Polos']];
+const LATAR = [['azzura', tj('Azzura')], ['bukit', tj('Bukit')], ['senja', tj('Senja')], ['fajar', tj('Fajar')], ['laut', tj('Laut')], ['hutan', tj('Hutan')], ['lavender', tj('Lavender')], ['bara', tj('Bara')], ['malam', tj('Malam')], ['grafit', tj('Grafit')], ['polos', tj('Polos')]];
 const latarKini = () => akar.dataset.latar || 'azzura';
 let adaGambar = !!ingatan('latar-gambar');
 
@@ -106,10 +106,10 @@ function pakaiLatar(k) {
 function bacaGambar(berkas) {
   return new Promise((ok, gagal) => {
     const r = new FileReader();
-    r.onerror = () => gagal(new Error('Berkasnya tidak bisa dibaca.'));
+    r.onerror = () => gagal(new Error(tj('Berkasnya tidak bisa dibaca.')));
     r.onload = () => {
       const g = new Image();
-      g.onerror = () => gagal(new Error('Berkas itu bukan gambar yang dikenali browser ini. Pakai JPG, PNG, atau WebP.'));
+      g.onerror = () => gagal(new Error(tj('Berkas itu bukan gambar yang dikenali browser ini. Pakai JPG, PNG, atau WebP.')));
       g.onload = () => (g.naturalWidth && g.naturalHeight ? ok(g) : g.onerror());
       g.src = r.result;
     };
@@ -139,7 +139,7 @@ async function gambarSendiri(berkas) {
   akar.style.setProperty('--gambar-sendiri', `url("${data}")`);
   adaGambar = true;
   pakaiLatar('sendiri');
-  if (!tersimpan) kabar('gagal', 'Gambar hanya terpasang sementara', 'Penyimpanan browser ini penuh atau dimatikan, jadi gambarnya hilang saat halaman ditutup.', 10000);
+  if (!tersimpan) kabar('gagal', tj('Gambar hanya terpasang sementara'), tj('Penyimpanan browser ini penuh atau dimatikan, jadi gambarnya hilang saat halaman ditutup.'), 10000);
 }
 
 function hapusGambar() {
@@ -150,7 +150,7 @@ function hapusGambar() {
 }
 
 export function bukaLatar() {
-  const L = lembar('Gambar latar');
+  const L = lembar(tj('Gambar latar'));
   L.badan.closest('dialog').classList.add('bening'); // latar di belakang lembar tetap terlihat saat dipilih
   const berkas = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true, onchange: async () => {
     const f = berkas.files[0];
@@ -159,27 +159,27 @@ export function bukaLatar() {
     try {
       await gambarSendiri(f);
     } catch (e) {
-      kabar('gagal', 'Gambar tidak terpasang', e.message, 10000);
+      kabar('gagal', tj('Gambar tidak terpasang'), e.message, 10000);
     }
     susun('sendiri');
   } });
-  const kaca = barisSaklar('Efek kaca', 'Bar menu, dok, dan widget tembus pandang dan memburamkan latar. Matikan kalau layar ini terasa berat.', akar.dataset.kaca !== 'mati', (e) => {
+  const kaca = barisSaklar(tj('Efek kaca'), tj('Bar menu, dok, dan widget tembus pandang dan memburamkan latar. Matikan kalau layar ini terasa berat.'), akar.dataset.kaca !== 'mati', (e) => {
     const nyala = !menyala(e.currentTarget);
     e.currentTarget.setAttribute('aria-checked', String(nyala));
     if (nyala) delete akar.dataset.kaca; else akar.dataset.kaca = 'mati';
     ingat('kaca', nyala ? 'nyala' : 'mati');
   });
   function susun(fokus) {
-    const pilihan = h('div.pilih-latar', { role: 'group', 'aria-label': 'Gambar latar' }, [...LATAR, adaGambar && ['sendiri', 'Gambar sendiri']].filter(Boolean).map(([k, t]) => h('button', { type: 'button', 'data-latar': k, 'aria-pressed': String(k === latarKini()), onclick: () => {
+    const pilihan = h('div.pilih-latar', { role: 'group', 'aria-label': tj('Gambar latar') }, [...LATAR, adaGambar && ['sendiri', tj('Gambar sendiri')]].filter(Boolean).map(([k, t]) => h('button', { type: 'button', 'data-latar': k, 'aria-pressed': String(k === latarKini()), onclick: () => {
       pakaiLatar(k);
       for (const b of pilihan.children) b.setAttribute('aria-pressed', String(b.dataset.latar === k));
     } }, h('i'), t)));
     L.isi(h('div.isian', null,
-      h('p.redup', null, 'Pilihan ini disimpan di browser ini saja, jadi HP dan komputer bisa memakai latar yang berbeda.'),
+      h('p.redup', null, tj('Pilihan ini disimpan di browser ini saja, jadi HP dan komputer bisa memakai latar yang berbeda.')),
       pilihan,
-      h('div.ruang', null, h('div.deret', null, tombol(adaGambar ? 'Ganti gambar sendiri' : 'Pakai gambar sendiri', () => berkas.click(), { ikon: 'unggah' }),
-        adaGambar && tombol('Hapus gambar sendiri', () => { hapusGambar(); susun('azzura'); }, { ikon: 'hapus', jenis: 'hapus' })), berkas,
-      h('p.bantu', null, 'Fotonya diperkecil lalu disimpan di browser ini. Tidak ada yang dikirim ke STB.')),
+      h('div.ruang', null, h('div.deret', null, tombol(adaGambar ? tj('Ganti gambar sendiri') : tj('Pakai gambar sendiri'), () => berkas.click(), { ikon: 'unggah' }),
+        adaGambar && tombol(tj('Hapus gambar sendiri'), () => { hapusGambar(); susun('azzura'); }, { ikon: 'hapus', jenis: 'hapus' })), berkas,
+      h('p.bantu', null, tj('Fotonya diperkecil lalu disimpan di browser ini. Tidak ada yang dikirim ke STB.'))),
       kaca));
     if (fokus) pilihan.querySelector(`[data-latar="${fokus}"]`)?.focus();
   }
@@ -189,8 +189,8 @@ export function bukaLatar() {
 
 // ---- widget jam dan tanggal ----
 
-const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const HARI = [tj('Minggu'), tj('Senin'), tj('Selasa'), tj('Rabu'), tj('Kamis'), tj('Jumat'), tj('Sabtu')];
+const BULAN = [tj('Januari'), tj('Februari'), tj('Maret'), tj('April'), tj('Mei'), tj('Juni'), tj('Juli'), tj('Agustus'), tj('September'), tj('Oktober'), tj('November'), tj('Desember')];
 // Dua belas tanda jam di tepi piringan. Tanda tiap tiga jam sedikit lebih panjang.
 const TANDA = Array.from({ length: 12 }, (_, i) => {
   const s = Math.sin(i * Math.PI / 6), c = -Math.cos(i * Math.PI / 6), dalam = i % 3 ? 40 : 37;
@@ -199,9 +199,9 @@ const TANDA = Array.from({ length: 12 }, (_, i) => {
 
 // Jarumnya hanya jam dan menit, jadi cukup digambar ulang bersama data Ringkasan.
 export function widgetJam(t = new Date()) {
-  const j = t.getHours(), m = t.getMinutes(), tulis = `${dua(j)}.${dua(m)}`;
-  return { k: 'jam', judul: 'Jam', kelas: 'w-jam', kepala: false, isi: [
-    h('svg.muka-jam', { viewBox: '0 0 100 100', role: 'img', 'aria-label': 'Pukul ' + tulis },
+  const { jam: j, menit: m } = bagianWaktu(t), tulis = pukul(j, m);
+  return { k: 'jam', judul: tj('Jam'), kelas: 'w-jam', kepala: false, isi: [
+    h('svg.muka-jam', { viewBox: '0 0 100 100', role: 'img', 'aria-label': tj('Pukul ') + tulis },
       h('circle.piring', { cx: 50, cy: 50, r: 47.5 }), h('path.angka', { d: TANDA }),
       h('line.jarum', { x1: 50, y1: 50, x2: 50, y2: 27, transform: `rotate(${(j % 12 + m / 60) * 30} 50 50)` }),
       h('line.jarum.menit', { x1: 50, y1: 50, x2: 50, y2: 14, transform: `rotate(${m * 6} 50 50)` }),
@@ -209,9 +209,10 @@ export function widgetJam(t = new Date()) {
     h('p', null, tulis)] };
 }
 
-export function widgetTanggal(t = new Date()) {
-  return { k: 'tanggal', judul: 'Tanggal', kelas: 'w-tanggal', kepala: false, isi: [
-    h('div.hari', null, HARI[t.getDay()]), h('div.tgl', null, t.getDate()), h('div.bulan', null, `${BULAN[t.getMonth()]} ${t.getFullYear()}`)] };
+export function widgetTanggal(w = new Date()) {
+  const t = bagianWaktu(w);
+  return { k: 'tanggal', judul: tj('Tanggal'), kelas: 'w-tanggal', kepala: false, isi: [
+    h('div.hari', null, HARI[t.hari]), h('div.tgl', null, t.tanggal), h('div.bulan', null, `${BULAN[t.bulan]} ${t.tahun}`)] };
 }
 
 // ---- susunan widget ----
@@ -296,19 +297,19 @@ export function papan(daftar) {
     w.kepala !== false && h('header', null, h('h2', null, w.judul), w.kepala), w.isi,
     // Tombol atur ditaruh paling akhir, supaya isi widget tidak ikut dibuat ulang saat mode atur dibuka atau ditutup.
     mengatur && h('div.alat-widget', { kunci: 'alat' },
-      !w.wajib && h('button.buang', { type: 'button', 'aria-label': `Sembunyikan widget ${w.judul}`, title: 'Sembunyikan', onclick: () => sembunyikan(w.k) }, ikon('kurang')),
-      h('button.ke-kiri', { type: 'button', 'aria-label': `Pindahkan widget ${w.judul} ke depan`, title: 'Pindah ke depan', onclick: (e) => langkah(e, -1) }, ikon('kiri')),
-      h('button', { type: 'button', 'aria-label': `Pindahkan widget ${w.judul} ke belakang`, title: 'Pindah ke belakang', onclick: (e) => langkah(e, 1) }, ikon('kanan'))));
+      !w.wajib && h('button.buang', { type: 'button', 'aria-label': tj`Sembunyikan widget ${w.judul}`, title: tj('Sembunyikan'), onclick: () => sembunyikan(w.k) }, ikon('kurang')),
+      h('button.ke-kiri', { type: 'button', 'aria-label': tj`Pindahkan widget ${w.judul} ke depan`, title: tj('Pindah ke depan'), onclick: (e) => langkah(e, -1) }, ikon('kiri')),
+      h('button', { type: 'button', 'aria-label': tj`Pindahkan widget ${w.judul} ke belakang`, title: tj('Pindah ke belakang'), onclick: (e) => langkah(e, 1) }, ikon('kanan'))));
   return [
     h('div.kisi' + (mengatur ? '.atur' : ''), { kunci: 'kisi', onpointerdown: mulaiSeret, ontouchmove: (e) => { if (seret) e.preventDefault(); }, ondragstart: (e) => e.preventDefault() }, tampak.map((k) => bungkus(kenal.get(k)))),
     mengatur
-      ? h('div.laci.kaca', { kunci: 'laci', role: 'group', 'aria-label': 'Mengatur widget' },
-        h('p', null, h('strong', null, 'Mengatur widget. '), 'Geser widget ke tempat yang kamu mau, atau pakai panah di pojoknya. Tombol minus menyembunyikannya.'),
-        h('div.deret', null, simpanan.map((k) => tombol(kenal.get(k).judul, () => munculkan(k), { ikon: 'tambah', jenis: 'ringkas', 'aria-label': `Tampilkan widget ${kenal.get(k).judul}` })),
-          tombol('Susunan awal', () => { tata = { urut: [], sembunyi: [] }; simpanTata(); lukis(); }, { ikon: 'ulang', jenis: 'ringkas', 'aria-label': 'Kembalikan susunan awal' }), tombol('Selesai', () => aturWidget(false), { jenis: 'utama ringkas' })))
+      ? h('div.laci.kaca', { kunci: 'laci', role: 'group', 'aria-label': tj('Mengatur widget') },
+        h('p', null, h('strong', null, tj('Mengatur widget. ')), tj('Geser widget ke tempat yang kamu mau, atau pakai panah di pojoknya. Tombol minus menyembunyikannya.')),
+        h('div.deret', null, simpanan.map((k) => tombol(kenal.get(k).judul, () => munculkan(k), { ikon: 'tambah', jenis: 'ringkas', 'aria-label': tj`Tampilkan widget ${kenal.get(k).judul}` })),
+          tombol(tj('Susunan awal'), () => { tata = { urut: [], sembunyi: [] }; simpanTata(); lukis(); }, { ikon: 'ulang', jenis: 'ringkas', 'aria-label': tj('Kembalikan susunan awal') }), tombol(tj('Selesai'), () => aturWidget(false), { jenis: 'utama ringkas' })))
       : h('div.kaki-meja', { kunci: 'kaki' },
-        h('button.pil.kaca', { type: 'button', onclick: () => aturWidget(true) }, ikon('widget'), 'Atur widget'),
-        h('button.pil.kaca', { type: 'button', onclick: bukaLatar }, ikon('latar'), 'Ganti latar')),
+        h('button.pil.kaca', { type: 'button', onclick: () => aturWidget(true) }, ikon('widget'), tj('Atur widget')),
+        h('button.pil.kaca', { type: 'button', onclick: bukaLatar }, ikon('latar'), tj('Ganti latar'))),
   ];
 }
 
@@ -317,8 +318,8 @@ export function menuMeja(e) {
   if (e.target.closest('a, button, input, textarea, select, summary, .lukisan, dialog')) return;
   e.preventDefault();
   const w = kenal.get(e.target.closest('.kisi > .widget')?.dataset.k), butir = [];
-  if (w && !w.wajib) butir.push([`Sembunyikan widget ${w.judul}`, () => sembunyikan(w.k), { ikon: 'kurang' }], null);
-  butir.push([mengatur ? 'Selesai mengatur widget' : 'Atur widget…', () => aturWidget(!mengatur), { ikon: 'widget' }], ['Ganti latar…', bukaLatar, { ikon: 'latar' }]);
+  if (w && !w.wajib) butir.push([tj`Sembunyikan widget ${w.judul}`, () => sembunyikan(w.k), { ikon: 'kurang' }], null);
+  butir.push([mengatur ? tj('Selesai mengatur widget') : tj('Atur widget…'), () => aturWidget(!mengatur), { ikon: 'widget' }], [tj('Ganti latar…'), bukaLatar, { ikon: 'latar' }]);
   menuApung({ x: e.clientX, y: e.clientY }, butir);
 }
 

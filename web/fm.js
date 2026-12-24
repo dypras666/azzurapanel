@@ -2,6 +2,7 @@
 // Halamannya milik plugin azzrfilemanager, jadi hanya muncul selama plugin itu aktif.
 // Susunannya seperti pengelola berkas di panel hosting: bilah alat di atas, pohon folder di kiri, dan tabel isi
 // folder dengan centang di kanan. Tidak ada pengatur waktu: daftar hanya diambil lagi setelah ada yang diubah.
+import { tj } from './bahasa.js';
 import { h, ikon, lalu, persen, tanggal, jam, tombol, ukuran } from './dom.js';
 import { en, kepala, kirimBerkas } from './bagian.js';
 import { formulir, kabar, kerjakan, kolom, lembar, minta, ruang, segarkan, tanya } from './inti.js';
@@ -19,18 +20,18 @@ const gabung = (a, b) => (a ? a + '/' + b : b);
 // Akar sistem (seluruh isi STB) hanya bisa dilihat dan diunduh.
 const diSistem = (jalur) => jalur === 'sistem' || jalur.startsWith('sistem/');
 const bolehUbah = (jalur) => !diSistem(jalur) && jalur.split('/').length >= 3;
-const namaAkar = { aplikasi: 'Kode aplikasi', plugin: 'Data plugin', sistem: 'Seluruh isi STB' };
+const namaAkar = { aplikasi: tj('Kode aplikasi'), plugin: tj('Data plugin'), sistem: tj('Seluruh isi STB') };
 const tampilNama = (jalur, nama) => (jalur.includes('/') ? nama : namaAkar[nama] || nama);
 const akhiran = (nama) => (nama.includes('.') ? nama.slice(nama.lastIndexOf('.') + 1).toLowerCase() : nama.toLowerCase());
 const butir = (nama) => isiKini.find((b) => b.nama === nama);
 const terpilih = () => [...pilihan].map(butir).filter(Boolean);
 
 const BAHASA = { json: 'json', sql: 'sql' };
-for (const x of 'js mjs cjs ts tsx jsx css scss html htm xml svg go php java c h cpp rs vue md'.split(' ')) BAHASA[x] = 'kode';
-for (const x of 'sh bash py rb yml yaml toml ini conf cfg env service dockerfile makefile gitignore'.split(' ')) BAHASA[x] = 'skrip';
-const JENIS = { js: 'JavaScript', mjs: 'JavaScript', ts: 'TypeScript', tsx: 'TypeScript', json: 'JSON', html: 'HTML', htm: 'HTML', css: 'CSS', md: 'Markdown', txt: 'Teks', log: 'Catatan', sql: 'SQL', csv: 'Tabel CSV',
-  zip: 'Arsip ZIP', gz: 'Arsip', tar: 'Arsip', png: 'Gambar', jpg: 'Gambar', jpeg: 'Gambar', webp: 'Gambar', gif: 'Gambar', svg: 'Gambar SVG', pdf: 'PDF', sh: 'Skrip', py: 'Python', yml: 'YAML', yaml: 'YAML', db: 'Database', sqlite: 'Database', env: 'Setelan' };
-const jenis = (b) => (b.folder ? 'Folder' : JENIS[akhiran(b.nama)] || (b.nama.includes('.') ? 'Berkas .' + akhiran(b.nama) : 'Berkas'));
+for (const x of tj('js mjs cjs ts tsx jsx css scss html htm xml svg go php java c h cpp rs vue md').split(' ')) BAHASA[x] = 'kode';
+for (const x of tj('sh bash py rb yml yaml toml ini conf cfg env service dockerfile makefile gitignore').split(' ')) BAHASA[x] = 'skrip';
+const JENIS = { js: 'JavaScript', mjs: 'JavaScript', ts: 'TypeScript', tsx: 'TypeScript', json: 'JSON', html: 'HTML', htm: 'HTML', css: 'CSS', md: tj('Markdown'), txt: tj('Teks'), log: tj('Catatan'), sql: 'SQL', csv: tj('Tabel CSV'),
+  zip: tj('Arsip ZIP'), gz: tj('Arsip'), tar: tj('Arsip'), png: tj('Gambar'), jpg: tj('Gambar'), jpeg: tj('Gambar'), webp: tj('Gambar'), gif: tj('Gambar'), svg: tj('Gambar SVG'), pdf: 'PDF', sh: tj('Skrip'), py: tj('Python'), yml: 'YAML', yaml: 'YAML', db: tj('Database'), sqlite: tj('Database'), env: tj('Setelan') };
+const jenis = (b) => (b.folder ? tj('Folder') : JENIS[akhiran(b.nama)] || (b.nama.includes('.') ? tj('Berkas .') + akhiran(b.nama) : tj('Berkas')));
 
 function pergi(jalur) {
   di = jalur;
@@ -56,7 +57,7 @@ function tanyaNama(judul, label, awal, bantu, kirim, teksTombol) {
   const L = lembar(judul, { keras: true }), k = kolom({ name: 'nama', nilai: awal, maxlength: 380 });
   L.isi(formulir(ruang(label, k, bantu), async () => {
     const n = k.value.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
-    if (!n) throw new Error('Isi dulu kolomnya.');
+    if (!n) throw new Error(tj('Isi dulu kolomnya.'));
     const r = await kirim(n);
     L.tutup();
     if (r?.pesan) kabar('selesai', r.pesan);
@@ -84,14 +85,14 @@ function unggah() {
     const l = [...kotak.files];
     kotak.remove();
     if (!l.length) return;
-    const k = kabar('jalan', 'Mengunggah', l[0].name, 0), ket = k.querySelector('small');
+    const k = kabar('jalan', tj('Mengunggah'), l[0].name, 0), ket = k.querySelector('small');
     try {
       for (const [i, f] of l.entries()) {
-        await kirimBerkas(f, `fm/unggah?jalur=${en(gabung(tujuan, f.name))}`, (p) => { ket.textContent = `${f.name} (${i + 1} dari ${l.length}): ${persen(Math.floor(p))}`; });
+        await kirimBerkas(f, `fm/unggah?jalur=${en(gabung(tujuan, f.name))}`, (p) => { ket.textContent = tj`${f.name} (${i + 1} dari ${l.length}): ${persen(Math.floor(p))}`; });
       }
-      kabar('selesai', l.length > 1 ? `${l.length} berkas terunggah` : `${l[0].name} terunggah`);
+      kabar('selesai', l.length > 1 ? tj`${l.length} berkas terunggah` : tj`${l[0].name} terunggah`);
     } catch (e) {
-      kabar('gagal', 'Unggahan gagal', e.message, 12000);
+      kabar('gagal', tj('Unggahan gagal'), e.message, 12000);
     }
     k.remove();
     segarkan();
@@ -110,7 +111,7 @@ async function satuPerSatu(l, kerja, selesai) {
     }
     kabar('selesai', selesai(n));
   } catch (e) {
-    kabar('gagal', n ? `Berhenti setelah ${n} dari ${l.length} butir` : 'Tidak berhasil', e.message, 12000);
+    kabar('gagal', n ? tj`Berhenti setelah ${n} dari ${l.length} butir` : tj('Tidak berhasil'), e.message, 12000);
   }
   pilihan.clear();
   segarkan();
@@ -118,22 +119,22 @@ async function satuPerSatu(l, kerja, selesai) {
 
 async function hapusPilihan(e) {
   const l = terpilih(), t = e.currentTarget;
-  const apa = l.length === 1 ? l[0].nama : `${l.length} butir`;
-  if (!(await tanya({ judul: `Hapus ${apa}?`, isi: l.some((b) => b.folder) ? 'Folder dihapus beserta seluruh isinya. Tidak bisa dibatalkan.' : 'Dihapus dari STB dan tidak bisa dibatalkan.', ya: 'Hapus', jenis: 'bahaya' }))) return;
-  kerjakan(t, () => satuPerSatu(l, (b) => minta('DELETE', 'fm', { jalur: gabung(di, b.nama) }), (n) => (n === 1 ? `${l[0].nama} dihapus` : `${n} butir dihapus`)));
+  const apa = l.length === 1 ? l[0].nama : tj`${l.length} butir`;
+  if (!(await tanya({ judul: tj`Hapus ${apa}?`, isi: l.some((b) => b.folder) ? tj('Folder dihapus beserta seluruh isinya. Tidak bisa dibatalkan.') : tj('Dihapus dari STB dan tidak bisa dibatalkan.'), ya: tj('Hapus'), jenis: 'bahaya' }))) return;
+  kerjakan(t, () => satuPerSatu(l, (b) => minta('DELETE', 'fm', { jalur: gabung(di, b.nama) }), (n) => (n === 1 ? tj`${l[0].nama} dihapus` : tj`${n} butir dihapus`)));
 }
 
 const aksi = {
-  baruBerkas: () => tanyaNama('Berkas baru', 'Nama berkas', '', 'Misalnya catatan.txt. Boleh memakai garis miring untuk sekaligus membuat foldernya.', async (n) => { await minta('PUT', 'fm/isi', { jalur: gabung(di, n), isi: '' }); sunting(gabung(di, n)); }, 'Buat'),
-  baruFolder: () => tanyaNama('Folder baru', 'Nama folder', '', null, (n) => minta('POST', 'fm/folder', { jalur: gabung(di, n) }), 'Buat'),
-  ganti: () => { const b = terpilih()[0]; tanyaNama(`Ganti nama ${b.nama}`, 'Nama baru', b.nama, null, (n) => minta('POST', 'fm/pindah', { dari: gabung(di, b.nama), ke: gabung(di, n) }), 'Simpan'); },
-  salin: () => { const b = terpilih()[0]; tanyaNama(`Salin ${b.nama}`, 'Nama salinannya', b.nama.replace(/(\.[^.]*)?$/, '-salinan$1'), 'Boleh memakai garis miring untuk menaruhnya di folder lain di sini.', (n) => minta('POST', 'fm/salin', { dari: gabung(di, b.nama), ke: gabung(di, n) }), 'Salin'); },
-  pindah: () => { const l = terpilih(); tanyaNama(l.length === 1 ? `Pindahkan ${l[0].nama}` : `Pindahkan ${l.length} butir`, 'Folder tujuan', di, 'Jalur lengkap foldernya, di aplikasi atau plugin yang sama atau yang lain di akar ini. Folder yang belum ada dibuatkan.',
-    async (n) => { for (const b of l) await minta('POST', 'fm/pindah', { dari: gabung(di, b.nama), ke: gabung(n, b.nama) }); return { pesan: `${l.length} butir dipindah ke ${n}` }; }, 'Pindahkan'); },
-  kompres: () => { const l = terpilih(); tanyaNama('Kompres ke ZIP', 'Nama arsip', (l.length === 1 ? l[0].nama.replace(/\.[^.]*$/, '') : di.split('/').pop()) + '.zip', 'Arsipnya dibuat di folder ini.',
-    (n) => minta('POST', 'fm/kompres', { jalur: l.map((b) => gabung(di, b.nama)), ke: gabung(di, /\.zip$/i.test(n) ? n : n + '.zip') }), 'Kompres'); },
-  ekstrak: () => { const b = terpilih()[0]; tanyaNama(`Ekstrak ${b.nama}`, 'Folder tujuan', gabung(di, b.nama.replace(/\.zip$/i, '')), 'Jalur lengkap foldernya. Berkas bernama sama di sana ditimpa.',
-    (n) => minta('POST', 'fm/ekstrak', { jalur: gabung(di, b.nama), ke: n }), 'Ekstrak'); },
+  baruBerkas: () => tanyaNama(tj('Berkas baru'), tj('Nama berkas'), '', tj('Misalnya catatan.txt. Boleh memakai garis miring untuk sekaligus membuat foldernya.'), async (n) => { await minta('PUT', 'fm/isi', { jalur: gabung(di, n), isi: '' }); sunting(gabung(di, n)); }, tj('Buat')),
+  baruFolder: () => tanyaNama(tj('Folder baru'), tj('Nama folder'), '', null, (n) => minta('POST', 'fm/folder', { jalur: gabung(di, n) }), tj('Buat')),
+  ganti: () => { const b = terpilih()[0]; tanyaNama(tj`Ganti nama ${b.nama}`, tj('Nama baru'), b.nama, null, (n) => minta('POST', 'fm/pindah', { dari: gabung(di, b.nama), ke: gabung(di, n) }), tj('Simpan')); },
+  salin: () => { const b = terpilih()[0]; tanyaNama(tj`Salin ${b.nama}`, tj('Nama salinannya'), b.nama.replace(/(\.[^.]*)?$/, '-salinan$1'), tj('Boleh memakai garis miring untuk menaruhnya di folder lain di sini.'), (n) => minta('POST', 'fm/salin', { dari: gabung(di, b.nama), ke: gabung(di, n) }), tj('Salin')); },
+  pindah: () => { const l = terpilih(); tanyaNama(l.length === 1 ? tj`Pindahkan ${l[0].nama}` : tj`Pindahkan ${l.length} butir`, tj('Folder tujuan'), di, tj('Jalur lengkap foldernya, di aplikasi atau plugin yang sama atau yang lain di akar ini. Folder yang belum ada dibuatkan.'),
+    async (n) => { for (const b of l) await minta('POST', 'fm/pindah', { dari: gabung(di, b.nama), ke: gabung(n, b.nama) }); return { pesan: tj`${l.length} butir dipindah ke ${n}` }; }, tj('Pindahkan')); },
+  kompres: () => { const l = terpilih(); tanyaNama(tj('Kompres ke ZIP'), tj('Nama arsip'), (l.length === 1 ? l[0].nama.replace(/\.[^.]*$/, '') : di.split('/').pop()) + '.zip', tj('Arsipnya dibuat di folder ini.'),
+    (n) => minta('POST', 'fm/kompres', { jalur: l.map((b) => gabung(di, b.nama)), ke: gabung(di, /\.zip$/i.test(n) ? n : n + '.zip') }), tj('Kompres')); },
+  ekstrak: () => { const b = terpilih()[0]; tanyaNama(tj`Ekstrak ${b.nama}`, tj('Folder tujuan'), gabung(di, b.nama.replace(/\.zip$/i, '')), tj('Jalur lengkap foldernya. Berkas bernama sama di sana ditimpa.'),
+    (n) => minta('POST', 'fm/ekstrak', { jalur: gabung(di, b.nama), ke: n }), tj('Ekstrak')); },
   unduh: async () => { for (const b of terpilih()) { unduh(gabung(di, b.nama)); await new Promise((r) => setTimeout(r, 400)); } },
 };
 
@@ -142,14 +143,14 @@ function gambarAlat() {
   const t = (teks, f, nyala, sifat = {}) => tombol(teks, f, { jenis: 'ringkas', disabled: !nyala, ...sifat });
   el.alat.replaceChildren(
     h('div.fm-kelompok', null,
-      t('Unggah', unggah, ubah, { ikon: 'unggah', jenis: 'ringkas utama' }), t('Berkas', aksi.baruBerkas, ubah, { ikon: 'tambah', title: 'Berkas baru' }), t('Folder', aksi.baruFolder, ubah, { ikon: 'tambah', title: 'Folder baru' })),
+      t(tj('Unggah'), unggah, ubah, { ikon: 'unggah', jenis: 'ringkas utama' }), t(tj('Berkas'), aksi.baruBerkas, ubah, { ikon: 'tambah', title: tj('Berkas baru') }), t(tj('Folder'), aksi.baruFolder, ubah, { ikon: 'tambah', title: tj('Folder baru') })),
     h('div.fm-kelompok', null,
-      t(ubah ? 'Sunting' : 'Lihat', () => sunting(gabung(di, satu.nama)), satu && !satu.folder), t('Ganti nama', aksi.ganti, ubah && !!satu), t('Salin', aksi.salin, ubah && satu && !satu.folder, { ikon: 'salin', title: 'Menyalin satu berkas' }), t('Pindah', aksi.pindah, ubah && n > 0),
-      t('Unduh', aksi.unduh, n > 0 && l.every((b) => !b.folder), { ikon: 'unduh', title: 'Folder diunduh dengan mengompresnya dulu' })),
+      t(ubah ? tj('Sunting') : tj('Lihat'), () => sunting(gabung(di, satu.nama)), satu && !satu.folder), t(tj('Ganti nama'), aksi.ganti, ubah && !!satu), t(tj('Salin'), aksi.salin, ubah && satu && !satu.folder, { ikon: 'salin', title: tj('Menyalin satu berkas') }), t(tj('Pindah'), aksi.pindah, ubah && n > 0),
+      t(tj('Unduh'), aksi.unduh, n > 0 && l.every((b) => !b.folder), { ikon: 'unduh', title: tj('Folder diunduh dengan mengompresnya dulu') })),
     h('div.fm-kelompok', null,
-      t('Kompres', aksi.kompres, ubah && n > 0, { title: 'Membuat arsip ZIP dari yang dicentang' }), t('Ekstrak', aksi.ekstrak, ubah && satu && /\.zip$/i.test(satu.nama), { title: 'Membuka isi arsip ZIP' }),
-      t('Hapus', hapusPilihan, ubah && n > 0, { ikon: 'hapus', jenis: 'ringkas hapus' })),
-    h('span.fm-jumlah.kecil.redup', { role: 'status' }, n ? `${n} dicentang` : ''));
+      t(tj('Kompres'), aksi.kompres, ubah && n > 0, { title: tj('Membuat arsip ZIP dari yang dicentang') }), t(tj('Ekstrak'), aksi.ekstrak, ubah && satu && /\.zip$/i.test(satu.nama), { title: tj('Membuka isi arsip ZIP') }),
+      t(tj('Hapus'), hapusPilihan, ubah && n > 0, { ikon: 'hapus', jenis: 'ringkas hapus' })),
+    h('span.fm-jumlah.kecil.redup', { role: 'status' }, n ? tj`${n} dicentang` : ''));
 }
 
 function gambarPohon() {
@@ -157,22 +158,22 @@ function gambarPohon() {
     const buka = terbuka.has(jalur), l = anak.get(jalur);
     return h('li', null,
       h('div.fm-simpul' + (jalur === di ? '.kini' : ''), { gaya: { 'padding-left': tingkat * 0.875 + 'rem' } },
-        h('button.fm-lipat' + (buka ? '.buka' : ''), { type: 'button', 'aria-label': (buka ? 'Tutup ' : 'Buka ') + nama, 'aria-expanded': String(buka), hidden: l && !l.length, onclick: () => lipat(jalur) }, ikon('kanan')),
+        h('button.fm-lipat' + (buka ? '.buka' : ''), { type: 'button', 'aria-label': (buka ? tj('Tutup ') : tj('Buka ')) + nama, 'aria-expanded': String(buka), hidden: l && !l.length, onclick: () => lipat(jalur) }, ikon('kanan')),
         h('button.fm-nama', { type: 'button', 'aria-current': jalur === di ? 'true' : null, onclick: () => pergi(jalur) }, ikon('fm'), h('span', null, nama))),
       buka && l?.length > 0 && h('ul', null, l.map((x) => simpul(gabung(jalur, x), tampilNama(gabung(jalur, x), x), tingkat + 1))));
   };
-  el.pohon.replaceChildren(h('ul', null, simpul('', 'Berkas', 0)));
+  el.pohon.replaceChildren(h('ul', null, simpul('', tj('Berkas'), 0)));
 }
 
 function gambarRemah() {
-  const ruas = di ? di.split('/') : [], cari = h('input', { type: 'search', placeholder: 'Saring nama', 'aria-label': 'Saring nama di folder ini', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const ruas = di ? di.split('/') : [], cari = h('input', { type: 'search', placeholder: tj('Saring nama'), 'aria-label': tj('Saring nama di folder ini'), autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
   cari.value = saring;
   cari.addEventListener('input', () => { saring = cari.value.trim().toLowerCase(); gambarTabel(); });
   el.remah.replaceChildren(
-    h('nav.fm-remah', { 'aria-label': 'Letak folder' },
-      h('button.tombol.polos.ringkas', { type: 'button', onclick: () => pergi('') }, 'Berkas'),
+    h('nav.fm-remah', { 'aria-label': tj('Letak folder') },
+      h('button.tombol.polos.ringkas', { type: 'button', onclick: () => pergi('') }, tj('Berkas')),
       ruas.map((r, i) => [h('span.redup', null, '/'), i === ruas.length - 1 ? h('strong', null, tampilNama(ruas.slice(0, i + 1).join('/'), r)) : h('button.tombol.polos.ringkas', { type: 'button', onclick: () => pergi(ruas.slice(0, i + 1).join('/')) }, tampilNama(ruas.slice(0, i + 1).join('/'), r))])),
-    cari, h('button.bulat', { type: 'button', 'aria-label': 'Muat ulang', title: 'Muat ulang', onclick: () => segarkan() }, ikon('ulang')));
+    cari, h('button.bulat', { type: 'button', 'aria-label': tj('Muat ulang'), title: tj('Muat ulang'), onclick: () => segarkan() }, ikon('ulang')));
 }
 
 function tandai(nama, ya) {
@@ -190,14 +191,14 @@ function gambarTabel() {
   });
   const kepalaKolom = (k, teks, kelas = '') => h('th' + kelas, { scope: 'col', 'aria-sort': urut.k === k ? (urut.naik ? 'ascending' : 'descending') : null },
     h('button', { type: 'button', onclick: () => { urut = { k, naik: urut.k === k ? !urut.naik : true }; gambarTabel(); } }, teks, urut.k === k && h('span', { 'aria-hidden': 'true' }, urut.naik ? ' ▲' : ' ▼')));
-  const semua = h('input', { type: 'checkbox', 'aria-label': 'Centang semua', disabled: !centang || !l.length });
+  const semua = h('input', { type: 'checkbox', 'aria-label': tj('Centang semua'), disabled: !centang || !l.length });
   semua.checked = l.length > 0 && l.every((b) => pilihan.has(b.nama));
   semua.addEventListener('change', () => { for (const b of l) semua.checked ? pilihan.add(b.nama) : pilihan.delete(b.nama); gambarTabel(); gambarAlat(); });
   const baris = (b) => {
-    const kotak = centang && h('input', { type: 'checkbox', 'aria-label': 'Centang ' + b.nama });
+    const kotak = centang && h('input', { type: 'checkbox', 'aria-label': tj('Centang ') + b.nama });
     const tr = h('tr' + (pilihan.has(b.nama) ? '.pilih' : ''), null,
       h('td.fm-centang', null, kotak),
-      h('td.fm-kolom-nama', null, h('button', { type: 'button', title: b.folder ? 'Buka folder' : ubah ? 'Sunting' : 'Lihat', onclick: () => (b.folder ? pergi(gabung(di, b.nama)) : sunting(gabung(di, b.nama))) }, ikon(b.folder ? 'fm' : 'dok'), h('span', null, tampilNama(gabung(di, b.nama), b.nama)))),
+      h('td.fm-kolom-nama', null, h('button', { type: 'button', title: b.folder ? tj('Buka folder') : ubah ? tj('Sunting') : tj('Lihat'), onclick: () => (b.folder ? pergi(gabung(di, b.nama)) : sunting(gabung(di, b.nama))) }, ikon(b.folder ? 'fm' : 'dok'), h('span', null, tampilNama(gabung(di, b.nama), b.nama)))),
       h('td.fm-angka', null, b.folder ? '' : ukuran(b.ukuran)),
       h('td.fm-waktu', { title: b.waktu && !b.waktu.startsWith('0001') ? `${tanggal(b.waktu)} ${jam(b.waktu)}` : null }, b.waktu && !b.waktu.startsWith('0001') ? lalu(b.waktu) : ''),
       h('td.fm-jenis', null, jenis(b)));
@@ -208,18 +209,18 @@ function gambarTabel() {
     return tr;
   };
   el.tabel.replaceChildren(...[
-    terpotong && h('div.catatan', null, ikon('awas'), h('span', null, 'Folder ini berisi lebih dari 1.000 butir. Yang ditampilkan hanya 1.000 yang pertama.')),
+    terpotong && h('div.catatan', null, ikon('awas'), h('span', null, tj('Folder ini berisi lebih dari 1.000 butir. Yang ditampilkan hanya 1.000 yang pertama.'))),
     h('table.fm-tabel', null,
-      h('thead', null, h('tr', null, h('th.fm-centang', null, semua), kepalaKolom('nama', 'Nama'), kepalaKolom('ukuran', 'Ukuran', '.fm-angka'), kepalaKolom('waktu', 'Diubah', '.fm-waktu'), kepalaKolom('jenis', 'Jenis', '.fm-jenis'))),
+      h('thead', null, h('tr', null, h('th.fm-centang', null, semua), kepalaKolom('nama', tj('Nama')), kepalaKolom('ukuran', tj('Ukuran'), '.fm-angka'), kepalaKolom('waktu', tj('Diubah'), '.fm-waktu'), kepalaKolom('jenis', tj('Jenis'), '.fm-jenis'))),
       h('tbody', null,
-        di && h('tr', null, h('td.fm-centang'), h('td.fm-kolom-nama', { colspan: '4' }, h('button', { type: 'button', onclick: () => pergi(di.slice(0, Math.max(0, di.lastIndexOf('/')))) }, ikon('kiri'), h('span', null, 'Naik satu tingkat')))),
+        di && h('tr', null, h('td.fm-centang'), h('td.fm-kolom-nama', { colspan: '4' }, h('button', { type: 'button', onclick: () => pergi(di.slice(0, Math.max(0, di.lastIndexOf('/')))) }, ikon('kiri'), h('span', null, tj('Naik satu tingkat'))))),
         l.map(baris))),
-    !l.length && h('p.fm-kosong.redup', null, saring ? 'Tidak ada nama yang cocok.' : ubah ? 'Folder ini kosong. Unggah berkas, atau buat berkas dan folder baru.' : 'Belum ada isinya.'),
-    !ubah && di && h('p.kecil.redup', { gaya: { margin: '.75rem .25rem 0' } }, 'Folder aplikasi dan folder data plugin dibuat dan dihapus dari halaman Aplikasi dan Plugin. Buka salah satunya untuk mengubah isinya.')].filter(Boolean));
+    !l.length && h('p.fm-kosong.redup', null, saring ? tj('Tidak ada nama yang cocok.') : ubah ? tj('Folder ini kosong. Unggah berkas, atau buat berkas dan folder baru.') : tj('Belum ada isinya.')),
+    !ubah && di && h('p.kecil.redup', { gaya: { margin: '.75rem .25rem 0' } }, tj('Folder aplikasi dan folder data plugin dibuat dan dihapus dari halaman Aplikasi dan Plugin. Buka salah satunya untuk mengubah isinya.'))].filter(Boolean));
 }
 
 const fm = {
-  judul: 'Berkas', ikon: 'fm', plugin: 'fm',
+  judul: tj('Berkas'), ikon: 'fm', plugin: 'fm',
   muat: async () => {
     const d = await minta('GET', 'fm?jalur=' + en(di)).catch((e) => {
       if (e.status !== 404 || !di) throw e;
@@ -232,12 +233,12 @@ const fm = {
     await Promise.all(atas.map(muatAnak));
     return d;
   },
-  tampil: () => [kepala('Berkas', null, 'Kode aplikasi, data plugin, dan seluruh isi STB ini.'), h('div.fm-akar', { 'data-tetap': '' })],
+  tampil: () => [kepala(tj('Berkas'), null, tj('Kode aplikasi, data plugin, dan seluruh isi STB ini.')), h('div.fm-akar', { 'data-tetap': '' })],
   pasca: (isi, d) => {
     const akar = isi.querySelector('.fm-akar');
     if (!akar) return;
     if (el.akar !== akar) {
-      Object.assign(el, { akar, alat: h('div.fm-alat', { role: 'toolbar', 'aria-label': 'Alat berkas' }), pohon: h('nav.fm-pohon', { 'aria-label': 'Pohon folder' }), remah: h('div.fm-atas'), tabel: h('div.fm-daftar') });
+      Object.assign(el, { akar, alat: h('div.fm-alat', { role: 'toolbar', 'aria-label': tj('Alat berkas') }), pohon: h('nav.fm-pohon', { 'aria-label': tj('Pohon folder') }), remah: h('div.fm-atas'), tabel: h('div.fm-daftar') });
       akar.replaceChildren(el.alat, h('div.fm', null, el.pohon, h('div.fm-isi', null, el.remah, el.tabel)));
     }
     isiKini = d.isi;

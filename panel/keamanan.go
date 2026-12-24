@@ -183,14 +183,14 @@ func kalimatKeamanan(h *berkasKeamanan, kini time.Time) string {
 
 func hariLalu(w, kini time.Time) string {
 	w = w.In(kini.Location())
-	hari := fmt.Sprintf("%d %s", w.Day(), []string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}[w.Month()-1])
+	jam := w.Format("15.04")
 	switch w.Format(time.DateOnly) {
 	case kini.Format(time.DateOnly):
-		hari = "hari ini"
+		return "hari ini " + jam
 	case kini.AddDate(0, 0, -1).Format(time.DateOnly):
-		hari = "kemarin"
+		return "kemarin " + jam
 	}
-	return hari + " " + w.Format("15.04")
+	return fmt.Sprintf("%d %s %s", w.Day(), []string{"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}[w.Month()-1], jam)
 }
 
 // ---- dijalankan azzurakeamanan.service sebagai root, di luar kotak pasir panel ----

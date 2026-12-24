@@ -1,5 +1,6 @@
 // Potongan tampilan yang dipakai lebih dari satu halaman.
-import { h, ikon, tombol } from './dom.js';
+import { bahasa, daftarBahasa, gantiBahasa, tj, tjs } from './bahasa.js';
+import { h, ikon, pecahWaktu, tombol } from './dom.js';
 import { info, kolom } from './inti.js';
 
 export const en = encodeURIComponent;
@@ -11,6 +12,9 @@ export const kosong = (judul, ket, aksi) => h('div.kotak.kosong', null, h('p', n
 // pilahan adalah deretan tab untuk halaman yang satu keluarga, misalnya Container dan Image.
 export const pilahan = (nama, daftar, di) => h('div.pilahan', null, h('div.pilah', { role: 'navigation', 'aria-label': nama }, daftar.map(([k, t]) => h('a', { href: '#/' + k, 'aria-current': k === di && 'page' }, t))));
 export const status = (kelas, teks) => h('span.status.' + kelas, null, teks);
+// pemilihBahasa dipasang di halaman masuk dan panduan. Nama tiap bahasa ditulis dalam bahasanya sendiri, dan labelnya
+// dua bahasa, supaya tetap ketemu oleh orang yang tidak bisa membaca bahasa yang sedang tampil.
+export const pemilihBahasa = (sifat) => h('select', { 'aria-label': 'Bahasa / Language', onchange: (e) => gantiBahasa(e.currentTarget.value), ...sifat }, daftarBahasa.map(([k, n]) => h('option', { value: k, selected: k === bahasa }, n)));
 
 // hidup menjawab apakah satu bagian panel sedang menyala. Yang bukan bagian panel selalu dianggap menyala.
 const bagianPanel = ['aplikasi', 'database', 'container', 'domain', 'optimasi', 'firewall', 'waf', 'pembaruan'];
@@ -36,18 +40,26 @@ export const menuBawah = () => ['ringkasan', ...['aplikasi', 'database', 'contai
 
 // Waktu di log dipendekkan supaya terbaca di HP: jam saja untuk hari ini, tanggal dan jam untuk hari lain.
 export function kotakLog(isi, nama) {
-  const kini = new Date(), hariIni = [kini.getFullYear(), kini.getMonth() + 1, kini.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-  const rapi = (isi || '').replace(/^(\d{4}-(\d\d)-(\d\d))T(\d\d:\d\d:\d\d)\S*/gm, (_, t, b, h2, j) => (t === hariIni ? j : `${h2}/${b} ${j}`));
-  return h('pre.log', { tabindex: '0', 'aria-label': nama }, rapi || 'Belum ada catatan.');
+  const kini = pecahWaktu(Date.now()), hariIni = `${kini.year}-${kini.month}-${kini.day}`;
+  const rapi = (isi || '').replace(/^(\d{4}-(\d\d)-(\d\d))T(\d\d:\d\d:\d\d)(\S*)/gm, (_, t, b, h2, j, sisa) => {
+    // Waktu yang menyebut zonanya dihitung ke zona tampilan. Yang tidak menyebutnya ditulis apa adanya.
+    const geser = sisa.match(/^(?:[.,]\d+)?(Z|[+-]\d\d):?(\d\d)?$/), w = geser && new Date(`${t}T${j}${geser[1]}${geser[2] ? ':' + geser[2] : ''}`);
+    if (w && !Number.isNaN(w.getTime())) {
+      const p = pecahWaktu(w);
+      [t, b, h2, j] = [`${p.year}-${p.month}-${p.day}`, p.month, p.day, `${p.hour}:${p.minute}:${p.second}`];
+    }
+    return t === hariIni ? j : `${h2}/${b} ${j}`;
+  });
+  return h('pre.log', { tabindex: '0', 'aria-label': nama }, rapi || tj('Belum ada catatan.'));
 }
 
 // Alamat STB yang dipakai perangkat lain di rumah. Lewat alamat publik hanya panelnya yang terbuka, jadi port lain memakai IP rumahnya.
 export const alamatDB = () => (info.dari_internet || ['localhost', '127.0.0.1'].includes(location.hostname) ? info.ip || info.host : location.hostname);
 
-export const bukaPort = (n) => h('a.port', { href: `http://${alamatDB()}:${n}`, target: '_blank', rel: 'noopener', title: `Buka port ${n} di tab baru` }, 'port ' + n, ikon('luar'));
+export const bukaPort = (n) => h('a.port', { href: `http://${alamatDB()}:${n}`, target: '_blank', rel: 'noopener', title: tj`Buka port ${n} di tab baru` }, tj('port ') + n, ikon('luar'));
 export function tautanPort(p) {
   const m = p.match(/^(\d+):\d+\/tcp$/);
-  return m ? bukaPort(m[1]) : h('span', null, 'port ' + p.split(':')[0] + '/udp');
+  return m ? bukaPort(m[1]) : h('span', null, tj('port ') + p.split(':')[0] + '/udp');
 }
 
 // barisGanda membuat isian yang bisa ditambah, misalnya beberapa port atau variabel.
@@ -55,13 +67,13 @@ export function barisGanda(judul, bantu, [ketA, contohA], [ketB, contohB], pemis
   const isi = h('div');
   const baris = (a = '', b = '', ro = false) => {
     const el = h('div.baris-ganda', null, kolom({ nilai: a, placeholder: contohA, 'aria-label': ketA, inputmode: opsi.angka && 'numeric' }), h('span', { 'aria-hidden': 'true' }, pemisah),
-      kolom({ nilai: b, placeholder: contohB, 'aria-label': ketB, inputmode: opsi.angka && 'numeric' }), h('button.bulat', { type: 'button', 'aria-label': 'Hapus baris', onclick: () => el.remove() }, ikon('tutup')));
+      kolom({ nilai: b, placeholder: contohB, 'aria-label': ketB, inputmode: opsi.angka && 'numeric' }), h('button.bulat', { type: 'button', 'aria-label': tj('Hapus baris'), onclick: () => el.remove() }, ikon('tutup')));
     el.ro = ro;
     isi.append(el);
     return el;
   };
   return {
-    el: h('fieldset.ruang', null, h('legend', null, judul), isi, h('div', null, tombol('Tambah', () => baris().querySelector('input').focus(), { ikon: 'tambah', jenis: 'ringkas' })), h('p.bantu', null, bantu)),
+    el: h('fieldset.ruang', null, h('legend', null, judul), isi, h('div', null, tombol(tj('Tambah'), () => baris().querySelector('input').focus(), { ikon: 'tambah', jenis: 'ringkas' })), h('p.bantu', null, bantu)),
     atur: (l = []) => { isi.replaceChildren(); l.forEach((x) => baris(...x)); },
     nilai: () => [...isi.children].map((el) => { const [a, b] = el.querySelectorAll('input'); return [a.value.trim(), b.value.trim(), el.ro]; }).filter(([a, b]) => a || b),
   };
@@ -78,9 +90,9 @@ export function kirimBerkas(berkas, jalur, maju) {
     x.onload = () => {
       let r = {};
       try { r = JSON.parse(x.responseText); } catch { /* dijelaskan lewat kode status */ }
-      if (x.status < 300) ok(r); else gagal(new Error(r.galat || `Unggahan gagal (kode ${x.status}).`));
+      if (x.status < 300) ok(r); else gagal(new Error(tjs(r.galat) || tj`Unggahan gagal (kode ${x.status}).`));
     };
-    x.onerror = () => gagal(new Error('Unggahan terputus. Periksa sambungan ke STB.'));
+    x.onerror = () => gagal(new Error(tj('Unggahan terputus. Periksa sambungan ke STB.')));
     x.send(berkas);
   });
 }

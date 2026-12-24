@@ -1,19 +1,20 @@
 // Editor teks kecil buatan sendiri: nomor baris, warna sintaks, indentasi, pasangan kurung, cari dan ganti, dan merapikan.
 // Tanpa pustaka luar. Yang diketik tetap sebuah <textarea> biasa, jadi undo, tempel, papan ketik HP, dan pembaca layar
 // bekerja seperti biasanya; warnanya digambar di lapisan <pre> tepat di bawahnya.
+import { tj } from './bahasa.js';
 import { h, ikon, tombol } from './dom.js';
 
-const KATA_SQL = new Set(('select from where and or not in is null like between exists insert into values update set delete create alter drop truncate table view index database ' +
-  'primary key foreign references unique default auto_increment join left right inner outer cross on as distinct group by order having limit offset union all case when then else end ' +
-  'asc desc show describe explain use if replace rename to add column constraint engine charset collate begin commit rollback grant revoke with recursive true false count sum avg min max').split(' '));
+const KATA_SQL = new Set((tj('select from where and or not in is null like between exists insert into values update set delete create alter drop truncate table view index database ') +
+  tj('primary key foreign references unique default auto_increment join left right inner outer cross on as distinct group by order having limit offset union all case when then else end ') +
+  tj('asc desc show describe explain use if replace rename to add column constraint engine charset collate begin commit rollback grant revoke with recursive true false count sum avg min max')).split(' '));
 const KATA_JSON = new Set(['true', 'false', 'null']);
 // Urutannya penting: komentar dan teks dulu, supaya kata di dalamnya tidak ikut diwarnai.
 const POLA = { sql: /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^'\\]|\\.|'')*'?|"(?:[^"\\]|\\.)*"?|`[^`]*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)/g, json: /()("(?:[^"\\]|\\.)*"?)|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|([A-Za-z_]\w*)/g };
 // Kode umum: cukup komentar, teks, angka, dan kata kunci yang sering dipakai. "kode" untuk bahasa berkomentar // dan /* */,
 // "skrip" untuk yang berkomentar #.
-const KATA_KODE = new Set(('const let var function return if else for while do switch case break continue default new delete typeof instanceof in of class extends super this import export from as async await try catch finally throw ' +
-  'true false null undefined void yield static get set interface type enum implements public private protected readonly namespace package func struct map chan go defer range select nil echo print use fn pub mut impl match').split(' '));
-const KATA_SKRIP = new Set('if then else elif fi for while do done case esac in function return def class import from as with try except finally raise pass lambda and or not is true false null none yes no export local echo exit set unset source'.split(' '));
+const KATA_KODE = new Set((tj('const let var function return if else for while do switch case break continue default new delete typeof instanceof in of class extends super this import export from as async await try catch finally throw ') +
+  tj('true false null undefined void yield static get set interface type enum implements public private protected readonly namespace package func struct map chan go defer range select nil echo print use fn pub mut impl match')).split(' '));
+const KATA_SKRIP = new Set(tj('if then else elif fi for while do done case esac in function return def class import from as with try except finally raise pass lambda and or not is true false null none yes no export local echo exit set unset source').split(' '));
 POLA.kode = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|<!--[\s\S]*?(?:-->|$))|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)/g;
 POLA.skrip = /((?:^|(?<=\s))#[^\n]*)|("(?:[^"\\\n]|\\.)*"?|'[^'\n]*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w]*)/gm;
 const KATA = { sql: KATA_SQL, json: KATA_JSON, kode: KATA_KODE, skrip: KATA_SKRIP };
@@ -60,22 +61,22 @@ export function rapikanJSON(s) {
 
 // editor({ nilai, bahasa: 'sql' | 'json' | 'teks', baris, jalankan, label }) memberi { el, area, nilai, isi(teks), fokus() }.
 // Teks biasa dilipat di tepi kotak dan tanpa nomor baris, karena satu paragraf panjang tidak enak digulir ke samping.
-export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label = 'Editor teks', bisaRapikan = bahasa !== 'teks' } = {}) {
+export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label = tj('Editor teks'), bisaRapikan = bahasa !== 'teks' } = {}) {
   const lipat = bahasa === 'teks';
   const area = h('textarea', { 'aria-label': label, spellcheck: 'false', autocapitalize: 'none', autocomplete: 'off', wrap: lipat ? 'soft' : 'off' });
   const lapis = h('pre.sunting-warna', { 'aria-hidden': 'true' }), nomor = h('pre.sunting-nomor', { 'aria-hidden': 'true' });
-  const letak = h('span'), temu = h('span.redup'), kolomCari = h('input', { type: 'search', placeholder: 'Cari', 'aria-label': 'Cari di editor', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
-  const kolomGanti = h('input', { type: 'text', placeholder: 'Ganti dengan', 'aria-label': 'Ganti dengan', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const letak = h('span'), temu = h('span.redup'), kolomCari = h('input', { type: 'search', placeholder: tj('Cari'), 'aria-label': tj('Cari di editor'), autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const kolomGanti = h('input', { type: 'text', placeholder: tj('Ganti dengan'), 'aria-label': tj('Ganti dengan'), autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
   const pitaCari = h('div.sunting-cari', { hidden: true }, kolomCari, temu,
-    h('button.bulat', { type: 'button', 'aria-label': 'Sebelumnya', title: 'Sebelumnya (Shift+Enter)', onclick: () => cari(-1) }, ikon('kiri')),
-    h('button.bulat', { type: 'button', 'aria-label': 'Berikutnya', title: 'Berikutnya (Enter)', onclick: () => cari(1) }, ikon('kanan')),
-    h('button.bulat', { type: 'button', 'aria-label': 'Tutup pencarian', onclick: () => bukaCari(false) }, ikon('tutup')),
-    h('div.sunting-ganti', null, kolomGanti, tombol('Ganti', () => ganti(false), { jenis: 'polos ringkas', title: 'Mengganti yang sedang terpilih, lalu ke temuan berikutnya' }), tombol('Semua', () => ganti(true), { jenis: 'polos ringkas', title: 'Mengganti semua temuan' })));
+    h('button.bulat', { type: 'button', 'aria-label': tj('Sebelumnya'), title: tj('Sebelumnya (Shift+Enter)'), onclick: () => cari(-1) }, ikon('kiri')),
+    h('button.bulat', { type: 'button', 'aria-label': tj('Berikutnya'), title: tj('Berikutnya (Enter)'), onclick: () => cari(1) }, ikon('kanan')),
+    h('button.bulat', { type: 'button', 'aria-label': tj('Tutup pencarian'), onclick: () => bukaCari(false) }, ikon('tutup')),
+    h('div.sunting-ganti', null, kolomGanti, tombol(tj('Ganti'), () => ganti(false), { jenis: 'polos ringkas', title: tj('Mengganti yang sedang terpilih, lalu ke temuan berikutnya') }), tombol(tj('Semua'), () => ganti(true), { jenis: 'polos ringkas', title: tj('Mengganti semua temuan') })));
   const gulir = h('div.sunting-gulir', null, !lipat && nomor, h('div.sunting-lapis', null, lapis, area));
   const el = h(lipat ? 'div.sunting.lipat' : 'div.sunting', { gaya: { '--baris': String(baris) } }, pitaCari, gulir,
     h('div.sunting-kaki', null, letak, h('span.sunting-aksi', null,
-      tombol('Cari', () => bukaCari(true), { jenis: 'polos ringkas', title: 'Cari dan ganti (Ctrl+F)' }),
-      bisaRapikan && tombol('Rapikan', () => rapikan(), { jenis: 'polos ringkas', title: 'Ctrl+Shift+F' }))));
+      tombol(tj('Cari'), () => bukaCari(true), { jenis: 'polos ringkas', title: tj('Cari dan ganti (Ctrl+F)') }),
+      bisaRapikan && tombol(tj('Rapikan'), () => rapikan(), { jenis: 'polos ringkas', title: tj('Ctrl+Shift+F') }))));
   let jumlahBaris = 0, lepasTab = false;
 
   // Lewat execCommand supaya perubahan dari sini ikut bisa dibatalkan dengan Ctrl+Z.
@@ -87,7 +88,7 @@ export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label
   };
   const posisi = () => {
     const a = area.value.slice(0, area.selectionStart), b = a.split('\n');
-    letak.textContent = `Baris ${b.length}, kolom ${b.at(-1).length + 1}` + (area.selectionEnd > area.selectionStart ? ` · ${area.selectionEnd - area.selectionStart} huruf dipilih` : '');
+    letak.textContent = tj`Baris ${b.length}, kolom ${b.at(-1).length + 1}` + (area.selectionEnd > area.selectionStart ? tj` · ${area.selectionEnd - area.selectionStart} huruf dipilih` : '');
   };
   const segar = () => {
     const v = area.value;
@@ -117,9 +118,9 @@ export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label
     try {
       const baru = bahasa === 'sql' ? rapikanSQL(area.value) : bahasa === 'json' ? rapikanJSON(area.value) : area.value;
       if (baru !== area.value) tulis(baru, 0, area.value.length);
-      letak.textContent = 'Sudah dirapikan';
+      letak.textContent = tj('Sudah dirapikan');
     } catch (e) {
-      letak.textContent = 'Tidak bisa dirapikan: ' + e.message;
+      letak.textContent = tj('Tidak bisa dirapikan: ') + e.message;
     }
   };
   function cari(arah) {
@@ -129,7 +130,7 @@ export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label
     for (let i = v.indexOf(k); i >= 0; i = v.indexOf(k, i + k.length)) n++;
     let i = arah > 0 ? v.indexOf(k, area.selectionEnd) : area.selectionStart > 0 ? v.lastIndexOf(k, area.selectionStart - 1) : -1;
     if (i < 0) i = arah > 0 ? v.indexOf(k) : v.lastIndexOf(k); // sampai ujung: lanjut dari ujung satunya
-    temu.textContent = n ? `${n} ditemukan` : 'tidak ada';
+    temu.textContent = n ? tj`${n} ditemukan` : tj('tidak ada');
     if (i < 0) return;
     area.setSelectionRange(i, i + k.length);
     // Baris yang ditemukan digulir ke tengah tanpa memindahkan fokus dari kolom cari.
@@ -153,7 +154,7 @@ export function editor({ nilai = '', bahasa = 'teks', baris = 8, jalankan, label
       n++;
     }
     if (n) tulis(hasil + v.slice(dari), 0, v.length);
-    temu.textContent = n ? `${n} diganti` : 'tidak ada';
+    temu.textContent = n ? tj`${n} diganti` : tj('tidak ada');
     kolomGanti.focus();
   }
   function bukaCari(ya) {

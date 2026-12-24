@@ -1,5 +1,6 @@
 // Alat kecil untuk menyusun halaman. Semua teks masuk sebagai teks biasa, tidak pernah sebagai HTML,
 // jadi nama container atau isi log tidak bisa menyisipkan skrip.
+import { lokal, tj, zonaTampil } from './bahasa.js';
 const NS = 'http://www.w3.org/2000/svg';
 const bagianSVG = new Set(['svg', 'path', 'g', 'line', 'circle', 'rect', 'text', 'use', 'polyline', 'title']);
 
@@ -77,7 +78,7 @@ export function tombol(teks, aksi, { ikon: i, jenis = '', ...sifat } = {}) {
 
 // ---- angka dan waktu ----
 
-export const angka = (n, d = 0) => Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: d });
+export const angka = (n, d = 0) => Number(n || 0).toLocaleString(lokal, { maximumFractionDigits: d });
 export const persen = (n) => angka(n, n < 10 ? 1 : 0) + '%';
 
 export function ukuran(b) {
@@ -90,23 +91,52 @@ export function ukuran(b) {
 export function lama(d) {
   d = Math.max(0, Math.round(d));
   const hari = Math.floor(d / 86400), jam = Math.floor(d / 3600) % 24, mnt = Math.floor(d / 60) % 60;
-  if (hari) return `${hari} hari` + (jam && hari < 30 ? ` ${jam} jam` : '');
-  if (jam) return `${jam} jam` + (mnt && jam < 6 ? ` ${mnt} menit` : '');
-  return mnt ? `${mnt} menit` : 'kurang dari semenit';
+  if (hari) return tj`${hari} hari` + (jam && hari < 30 ? tj` ${jam} jam` : '');
+  if (jam) return tj`${jam} jam` + (mnt && jam < 6 ? tj` ${mnt} menit` : '');
+  return mnt ? tj`${mnt} menit` : tj('kurang dari semenit');
 }
 
-export const jam = (t) => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-export const tanggal = (t) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+// Jam dan tanggal ditulis menurut bahasa panel dan zona waktu pilihan: perangkat ini, atau STB.
+// Pemformatnya disimpan, karena membuatnya jauh lebih mahal daripada memakainya.
+let zonaPakai, fJam, fTanggal, fPecah;
+function pemformat() {
+  const z = zonaTampil();
+  if (fJam && z === zonaPakai) return;
+  zonaPakai = z;
+  fJam = new Intl.DateTimeFormat(lokal, { hour: '2-digit', minute: '2-digit', timeZone: z });
+  fTanggal = new Intl.DateTimeFormat(lokal, { day: 'numeric', month: 'short', year: 'numeric', timeZone: z });
+  fPecah = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZone: z });
+}
+const tulisWaktu = (f, t) => { const w = new Date(t); return Number.isNaN(w.getTime()) ? '' : f.format(w); };
+export const jam = (t) => (pemformat(), tulisWaktu(fJam, t));
+// pukul menulis jam tanpa tanggal, misalnya jam cadangan harian: 02.00 dalam bahasa Indonesia, 02:00 dalam bahasa lain.
+export const pukul = (j, m = 0) => String(j).padStart(2, '0') + (lokal === 'id-ID' ? '.' : ':') + String(m).padStart(2, '0');
+export const tanggal = (t) => (pemformat(), tulisWaktu(fTanggal, t));
+// pecahWaktu memberi angka-angka sebuah waktu di zona tampilan: year, month, day, hour, minute, second (dua digit).
+export function pecahWaktu(t) {
+  pemformat();
+  const p = {};
+  for (const x of fPecah.formatToParts(new Date(t))) p[x.type] = x.value;
+  return p;
+}
+const hariKe = (t) => { const p = pecahWaktu(t); return `${p.year}-${p.month}-${p.day}`; };
+// bagianWaktu memberi tanggal dan jam di zona tampilan sebagai angka, untuk jam di bar menu dan widget.
+// bulan 0 sampai 11 dan hari 0 (Minggu) sampai 6, sama seperti Date.
+export function bagianWaktu(t = new Date()) {
+  const p = pecahWaktu(t), tahun = Number(p.year), bulan = p.month - 1, tgl = Number(p.day);
+  return { tahun, bulan, tanggal: tgl, hari: new Date(Date.UTC(tahun, bulan, tgl)).getUTCDay(), jam: p.hour % 24, menit: Number(p.minute) };
+}
 
 export function lalu(t) {
   const w = new Date(t), kini = new Date(), d = (kini - w) / 1000;
-  if (!t || w.getFullYear() < 2000) return 'belum pernah';
-  if (d < 60) return 'baru saja';
-  if (d < 3600) return `${Math.floor(d / 60)} menit lalu`;
-  if (d < 6 * 3600) return `${Math.floor(d / 3600)} jam lalu`;
-  const hariIni = new Date(kini).setHours(0, 0, 0, 0);
-  if (w >= hariIni) return 'hari ini ' + jam(t);
-  if (w >= hariIni - 86400000) return 'kemarin ' + jam(t);
+  if (!t || w.getFullYear() < 2000) return tj('belum pernah');
+  if (d < 60) return tj('baru saja');
+  if (d < 3600) return tj`${Math.floor(d / 60)} menit lalu`;
+  if (d < 6 * 3600) return tj`${Math.floor(d / 3600)} jam lalu`;
+  if (Number.isNaN(d)) return '';
+  const hari = hariKe(w);
+  if (hari === hariKe(kini)) return tj('hari ini ') + jam(t);
+  if (hari === hariKe(kini - 86400000)) return tj('kemarin ') + jam(t);
   return tanggal(t) + ' ' + jam(t);
 }
 

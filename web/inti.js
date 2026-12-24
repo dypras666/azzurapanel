@@ -1,13 +1,19 @@
 // Panggilan API, kabar, dialog, lembar samping, dan pemantau tugas.
+import { aturZonaSTB, tj, tjs } from './bahasa.js';
 import { h, ikon, tambal, tombol } from './dom.js';
 
 export const info = {};
+// isiInfo mencatat keterangan panel dari jawaban "saya", termasuk zona waktu STB yang dipakai untuk menulis jam.
+export function isiInfo(s) {
+  Object.assign(info, s);
+  aturZonaSTB(s.zona);
+}
 
 // Server menyebut isian dengan nama API-nya, sedangkan di halaman dipakai nama yang tertulis di formulir.
-const namaIsian = { host_tambahan: 'alamat', memori_mb: 'batas memori', cadangan_simpan: 'jumlah cadangan' };
+const namaIsian = { host_tambahan: tj('alamat'), memori_mb: tj('batas memori'), cadangan_simpan: tj('jumlah cadangan') };
 export class GalatAPI extends Error {
   constructor(status, pesan) {
-    const s = pesan.replace(/^[a-z_]+/, (n) => namaIsian[n] || n);
+    const s = tjs(pesan).replace(/^[a-z_]+/, (n) => namaIsian[n] || n);
     super(/^\S+\.\S/.test(s) ? s : s[0].toUpperCase() + s.slice(1)); // nama domain di awal kalimat dibiarkan
     this.status = status;
   }
@@ -31,13 +37,13 @@ export async function minta(metode, jalur, isi) {
     r = await fetch('/api/v1/' + jalur, o);
   } catch {
     tandai(false);
-    throw new GalatAPI(0, 'STB tidak bisa dihubungi. Pastikan masih menyala dan ada di jaringan yang sama.');
+    throw new GalatAPI(0, tj('STB tidak bisa dihubungi. Pastikan masih menyala dan ada di jaringan yang sama.'));
   }
   tandai(true);
   const data = await r.json().catch(() => ({}));
   if (r.ok) return data;
   if (r.status === 401) siarkan('keluar');
-  throw new GalatAPI(r.status, data.galat || `Permintaan gagal (kode ${r.status}).`);
+  throw new GalatAPI(r.status, data.galat || tj`Permintaan gagal (kode ${r.status}).`);
 }
 
 // ambil memakai lagi jawaban terakhir selama umurnya belum lewat, supaya STB tidak ditanya terus.
@@ -58,7 +64,7 @@ export function segarkan() {
 // kenali mengambil lagi keterangan panel, misalnya bagian mana yang menyala, lalu menu disusun ulang.
 let mengenali = null;
 export function kenali() {
-  return mengenali ||= minta('GET', 'saya').then((s) => { Object.assign(info, s); siarkan('menu'); }).catch(() => { /* menu lama dipakai dulu */ }).finally(() => { mengenali = null; });
+  return mengenali ||= minta('GET', 'saya').then((s) => { isiInfo(s); siarkan('menu'); }).catch(() => { /* menu lama dipakai dulu */ }).finally(() => { mengenali = null; });
 }
 
 // ---- kabar singkat ----
@@ -74,8 +80,8 @@ function buang(el) {
   if (!wadah.childElementCount && wadah.showPopover && wadah.matches(':popover-open')) wadah.hidePopover();
 }
 export function kabar(jenis, judul, ket, lama = 6000) {
-  const el = h('div.kabar.' + jenis, null, ikon({ selesai: 'cek', gagal: 'awas', jalan: 'ulang' }[jenis]), h('div', null, h('strong', null, judul), h('small', null, ket || '')),
-    h('button.bulat', { type: 'button', 'aria-label': 'Tutup kabar', onclick: () => buang(el) }, ikon('tutup')));
+  const el = h('div.kabar.' + jenis, null, ikon({ selesai: 'cek', gagal: 'awas', jalan: 'ulang' }[jenis]), h('div', null, h('strong', null, tjs(judul)), h('small', null, tjs(ket) || '')),
+    h('button.bulat', { type: 'button', 'aria-label': tj('Tutup kabar'), onclick: () => buang(el) }, ikon('tutup')));
   if (!ket) el.querySelector('small').remove();
   wadah.append(el);
   naikkan();
@@ -90,7 +96,7 @@ export async function kerjakan(t, f) {
   try {
     return await f();
   } catch (e) {
-    if (e.status !== 401) kabar('gagal', 'Tidak berhasil', e.message, 12000);
+    if (e.status !== 401) kabar('gagal', tj('Tidak berhasil'), e.message, 12000);
     return undefined;
   } finally {
     t?.removeAttribute('aria-busy');
@@ -113,7 +119,7 @@ export async function ikuti(id, lapor) {
       continue;
     }
     if (x.selesai) return x;
-    lapor(x.pesan.at(-1) || 'Menunggu giliran');
+    lapor(tjs(x.pesan.at(-1)) || tj('Menunggu giliran'));
     await jeda(1000);
   }
 }
@@ -122,12 +128,12 @@ const dipantau = new Set();
 export async function pantau(t, selesai) {
   if (!t?.id || dipantau.has(t.id)) return;
   dipantau.add(t.id);
-  const el = kabar('jalan', t.judul, 'Memulai', 0), ket = el.querySelector('small');
+  const el = kabar('jalan', t.judul, tj('Memulai'), 0), ket = el.querySelector('small');
   try {
     const x = await ikuti(t.id, (s) => { if (ket.textContent !== s) ket.textContent = s; });
     segarkan();
-    if (x.keadaan === 'gagal') kabar('gagal', x.judul + ' gagal', x.galat, 20000);
-    else kabar('selesai', x.judul + ' selesai', x.hasil?.pesan);
+    if (x.keadaan === 'gagal') kabar('gagal', tjs(x.judul) + tj(' gagal'), x.galat, 20000);
+    else kabar('selesai', tjs(x.judul) + tj(' selesai'), x.hasil?.pesan);
     selesai?.(x);
   } catch { /* tugasnya sudah tidak tercatat, atau sesinya habis */ }
   dipantau.delete(t.id);
@@ -157,7 +163,7 @@ function buatDialog(kelas, judulTeks, isi, beres, { keras, jaga } = {}) {
   };
   const mauTutup = async () => {
     const alasan = jaga?.();
-    if (!alasan || await tanya({ judul: 'Tutup tanpa menyimpan?', isi: alasan, ya: 'Tutup', jenis: 'bahaya' })) tutup();
+    if (!alasan || await tanya({ judul: tj('Tutup tanpa menyimpan?'), isi: alasan, ya: tj('Tutup'), jenis: 'bahaya' })) tutup();
   };
   const d = h('dialog.' + kelas, { 'aria-labelledby': id }, isi(h('h2', { id, tabindex: '-1' }, judulTeks), mauTutup));
   d.tutup = tutup;
@@ -179,7 +185,7 @@ function buatDialog(kelas, judulTeks, isi, beres, { keras, jaga } = {}) {
 export function lembar(judul, { tutup, keras, jaga } = {}) {
   const badan = h('div.badan');
   let jam;
-  const d = buatDialog('lembar', judul, (j, t) => [h('header', null, j, h('button.bulat', { type: 'button', 'aria-label': 'Tutup', onclick: t }, ikon('tutup'))), badan], () => { clearTimeout(jam); tutup?.(); }, { keras, jaga });
+  const d = buatDialog('lembar', judul, (j, t) => [h('header', null, j, h('button.bulat', { type: 'button', 'aria-label': tj('Tutup'), onclick: t }, ikon('tutup'))), badan], () => { clearTimeout(jam); tutup?.(); }, { keras, jaga });
   if (!keras) d.querySelector('h2').focus();
   const L = {
     badan,
@@ -215,14 +221,14 @@ export function lembar(judul, { tutup, keras, jaga } = {}) {
 }
 
 // tanya meminta kepastian. Untuk yang tidak bisa dibatalkan, namanya harus diketik ulang.
-export function tanya({ judul, isi, ya, tidak = 'Batal', jenis = 'utama', ketik, tambahan }) {
+export function tanya({ judul, isi, ya, tidak = tj('Batal'), jenis = 'utama', ketik, tambahan }) {
   return new Promise((jawab) => {
     let hasil = false;
     const kolom = ketik && h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', id: 'ketik-ulang' });
     const setuju = h('button.tombol.' + jenis, { type: 'submit', disabled: !!ketik }, ya);
     if (kolom) kolom.addEventListener('input', () => { setuju.disabled = kolom.value.trim() !== ketik; });
     const d = buatDialog('tanya', judul, (j, t) => [j, h('p.redup', null, isi), h('form.isian', { onsubmit: (e) => { e.preventDefault(); if (setuju.disabled) return; hasil = true; t(); } },
-      tambahan, kolom && h('div.ruang', null, h('label', { for: 'ketik-ulang' }, 'Ketik ', h('code', null, ketik), ' untuk melanjutkan'), kolom),
+      tambahan, kolom && h('div.ruang', null, h('label', { for: 'ketik-ulang' }, tj('Ketik '), h('code', null, ketik), tj(' untuk melanjutkan')), kolom),
       h('div.aksi', null, h('button.tombol', { type: 'button', onclick: t }, tidak), setuju))], () => jawab(hasil));
     (kolom || d.querySelector('.aksi .tombol')).focus();
   });
@@ -230,8 +236,8 @@ export function tanya({ judul, isi, ya, tidak = 'Batal', jenis = 'utama', ketik,
 
 // ---- potongan yang sering dipakai ----
 
-export const memuat = (teks = 'Memuat') => h('div.memuat', { role: 'status' }, ikon('ulang'), teks);
-export const kotakGalat = (pesan, ulangi) => h('div', null, h('div.galat', { role: 'alert' }, ikon('awas'), h('span', null, pesan)), ulangi && h('p', { gaya: { 'margin-top': '.75rem' } }, tombol('Coba lagi', ulangi, { ikon: 'ulang' })));
+export const memuat = (teks = tj('Memuat')) => h('div.memuat', { role: 'status' }, ikon('ulang'), teks);
+export const kotakGalat = (pesan, ulangi) => h('div', null, h('div.galat', { role: 'alert' }, ikon('awas'), h('span', null, tjs(pesan))), ulangi && h('p', { gaya: { 'margin-top': '.75rem' } }, tombol(tj('Coba lagi'), ulangi, { ikon: 'ulang' })));
 
 async function keClipboard(teks, dekat) {
   try {
@@ -247,11 +253,11 @@ async function keClipboard(teks, dekat) {
   dekat.focus();
   return ok;
 }
-export function salin(teks, label = 'Salin') {
+export function salin(teks, label = tj('Salin')) {
   const t = h('button.bulat', { type: 'button', 'aria-label': label, title: label, onclick: async () => {
     const ok = await keClipboard(teks, t);
     t.replaceChildren(ikon(ok ? 'cek' : 'awas'));
-    t.setAttribute('aria-label', ok ? 'Tersalin' : 'Gagal menyalin, pilih teksnya secara manual');
+    t.setAttribute('aria-label', ok ? tj('Tersalin') : tj('Gagal menyalin, pilih teksnya secara manual'));
     setTimeout(() => { t.replaceChildren(ikon('salin')); t.setAttribute('aria-label', label); }, 1600);
   } }, ikon('salin'));
   return h('div.salin', null, h('code', null, teks), t);
@@ -266,7 +272,7 @@ export const kolom = (sifat) => h('input', { type: 'text', autocomplete: 'off', 
 export function kolomSandi(sifat) {
   const k = h('input', { type: 'password', autocapitalize: 'none', spellcheck: 'false', ...sifat });
   k.dataset.samping = '1';
-  k.pasangan = h('button.bulat', { type: 'button', 'aria-label': 'Tampilkan sandi', 'aria-pressed': 'false', onclick: () => {
+  k.pasangan = h('button.bulat', { type: 'button', 'aria-label': tj('Tampilkan sandi'), 'aria-pressed': 'false', onclick: () => {
     const lihat = k.type === 'password';
     k.type = lihat ? 'text' : 'password';
     k.pasangan.setAttribute('aria-pressed', String(lihat));

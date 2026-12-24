@@ -180,6 +180,15 @@ func (d *demo) Ringkasan(context.Context) (*Ringkasan, error) {
 	}
 	return r, nil
 }
+func (d *demo) Zona() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.zona != "" {
+		return d.zona
+	}
+	return "Asia/Jakarta"
+}
+
 func (d *demo) AturZona(_ context.Context, zona string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

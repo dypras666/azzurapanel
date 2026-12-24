@@ -79,6 +79,7 @@ type Sistem interface {
 	Ringkasan(ctx context.Context) (*Ringkasan, error)
 	Daya(ctx context.Context, aksi string) error // reboot atau poweroff
 	AturZona(ctx context.Context, zona string) error
+	Zona() string // nama zona waktu STB, misalnya Asia/Jakarta
 	Layanan(ctx context.Context) ([]Layanan, error)
 	AksiLayanan(ctx context.Context, unit, aksi string) error
 	LogLayanan(ctx context.Context, unit string, baris int) (string, error)
@@ -391,6 +392,8 @@ func bacaZona() string {
 	}
 	return time.Now().Format("MST")
 }
+
+func (*sistemAsli) Zona() string { return bacaZona() }
 
 func (s *sistemAsli) AturZona(ctx context.Context, zona string) error {
 	l, err := time.LoadLocation(zona)

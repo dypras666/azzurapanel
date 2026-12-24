@@ -1,8 +1,9 @@
 // Kerangka panel: bar menu, dok, jendela halaman, perpindahan halaman, dan pembaruan berkala.
-import { h, ikon, tambal } from './dom.js';
+import { tj } from './bahasa.js';
+import { bagianWaktu, h, ikon, pukul, tambal } from './dom.js';
 import { hidup, kepala, kosong, menuBawah, terpasang } from './bagian.js';
 import { gerbang, halaman, keluar, menuTambahan } from './halaman.js';
-import { info, kotakGalat, memuat, minta, pantauYangJalan } from './inti.js';
+import { info, isiInfo, kotakGalat, memuat, minta, pantauYangJalan } from './inti.js';
 import { aturWidget, bukaLatar, ingat, ingatan, menuApung, menuMeja, pakaiTema, temaKini, warnaApp } from './meja.js';
 import { panduan } from './panduan.js';
 import { tawarkanPembaruan } from './plugin.js';
@@ -32,25 +33,25 @@ function gantiPenuh() {
 function menuPanel(e) {
   const t = temaKini();
   menuApung(e.currentTarget, [
-    `AzzuraPanel ${info.versi} di ${info.host}`,
+    tj`AzzuraPanel ${info.versi} di ${info.host}`,
     null,
-    ['Ganti latar…', bukaLatar, { ikon: 'latar' }],
-    ['Atur widget…', bukaAtur, { ikon: 'widget' }],
+    [tj('Ganti latar…'), bukaLatar, { ikon: 'latar' }],
+    [tj('Atur widget…'), bukaAtur, { ikon: 'widget' }],
     null,
-    'Tema',
-    ...[['', 'Ikuti perangkat'], ['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, nama]) => [nama, () => pakaiTema(k), { centang: k === t }]),
+    tj('Tema'),
+    ...[['', tj('Ikuti perangkat')], ['terang', tj('Terang')], ['gelap', tj('Gelap')]].map(([k, nama]) => [nama, () => pakaiTema(k), { centang: k === t }]),
     null,
-    ['Pengaturan', () => { location.hash = '#/pengaturan'; }, { ikon: 'pengaturan' }],
-    ['Keluar', () => keluar({ currentTarget: null }), { ikon: 'keluar' }],
+    [tj('Pengaturan'), () => { location.hash = '#/pengaturan'; }, { ikon: 'pengaturan' }],
+    [tj('Keluar'), () => keluar({ currentTarget: null }), { ikon: 'keluar' }],
   ]);
 }
 
-const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const HARI = [tj('Min'), tj('Sen'), tj('Sel'), tj('Rab'), tj('Kam'), tj('Jum'), tj('Sab')], BULAN = [tj('Jan'), tj('Feb'), tj('Mar'), tj('Apr'), tj('Mei'), tj('Jun'), tj('Jul'), tj('Agu'), tj('Sep'), tj('Okt'), tj('Nov'), tj('Des')];
 // Jam di bar menu digambar ulang semenit sekali, tepat saat menitnya berganti.
 function detak() {
   clearTimeout(jamDetak);
-  const t = new Date(), dua = (n) => String(n).padStart(2, '0');
-  jamBilah.replaceChildren(h('span.hari', null, `${HARI[t.getDay()]} ${t.getDate()} ${BULAN[t.getMonth()]}\u2002`), `${dua(t.getHours())}.${dua(t.getMinutes())}`);
+  const t = bagianWaktu();
+  jamBilah.replaceChildren(h('span.hari', null, `${HARI[t.hari]} ${t.tanggal} ${BULAN[t.bulan]}\u2002`), pukul(t.jam, t.menit));
   jamDetak = setTimeout(detak, 60000 - (Date.now() % 60000) + 50);
 }
 
@@ -62,29 +63,29 @@ function susunKerangka() {
   jamBilah = h('time.bilah-jam');
   rangka = h('div.kerangka' + (ingatan('jendela') === 'penuh' ? '.penuh' : ''), null,
     h('header.bilah', null,
-      h('button', { type: 'button', 'aria-label': 'Menu panel', title: 'Menu panel', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: menuPanel }, h('img', { src: '/ikon.svg', alt: '', width: 20, height: 20 })),
+      h('button', { type: 'button', 'aria-label': tj('Menu panel'), title: tj('Menu panel'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: menuPanel }, h('img', { src: '/ikon.svg', alt: '', width: 20, height: 20 })),
       judulBilah, h('span.bilah-host', null, info.host),
-      h('button', { type: 'button', 'aria-label': 'Ganti latar', title: 'Ganti latar', onclick: bukaLatar }, ikon('latar')),
+      h('button', { type: 'button', 'aria-label': tj('Ganti latar'), title: tj('Ganti latar'), onclick: bukaLatar }, ikon('latar')),
       jamBilah),
     pita,
     h('div.jendela', null,
       // Batang judul jendela: tutup dan kecilkan kembali ke meja, tombol hijau untuk layar penuh.
       h('div.batang-jendela', { ondblclick: (e) => { if (!e.target.closest('button')) gantiPenuh(); } },
         h('div.lampu', null,
-          h('button.l-tutup', { type: 'button', 'aria-label': 'Tutup jendela dan kembali ke meja', title: 'Tutup', onclick: keMeja }),
-          h('button.l-kecil', { type: 'button', 'aria-label': 'Kecilkan jendela ke dok', title: 'Kecilkan', onclick: keMeja }),
-          h('button.l-besar', { type: 'button', 'aria-label': 'Layar penuh', title: 'Layar penuh', onclick: gantiPenuh })),
+          h('button.l-tutup', { type: 'button', 'aria-label': tj('Tutup jendela dan kembali ke meja'), title: tj('Tutup'), onclick: keMeja }),
+          h('button.l-kecil', { type: 'button', 'aria-label': tj('Kecilkan jendela ke dok'), title: tj('Kecilkan'), onclick: keMeja }),
+          h('button.l-besar', { type: 'button', 'aria-label': tj('Layar penuh'), title: tj('Layar penuh'), onclick: gantiPenuh })),
         judulJendela),
       isi),
-    h('nav.dok.kaca', { 'aria-label': 'Menu utama', id: 'menu-dok' }),
-    h('nav.bawah.kaca', { 'aria-label': 'Menu utama', id: 'menu-bawah' }));
+    h('nav.dok.kaca', { 'aria-label': tj('Menu utama'), id: 'menu-dok' }),
+    h('nav.bawah.kaca', { 'aria-label': tj('Menu utama'), id: 'menu-bawah' }));
   akar.replaceChildren(rangka);
   detak();
   tandaiSambungan(true);
 }
 
 function tandaiSambungan(ok) {
-  pita?.replaceChildren(...[!ok && h('div.pita', { role: 'status' }, ikon('awas'), 'STB tidak bisa dihubungi. Mencoba lagi.'), info.demo && h('div.pita', null, 'Mode demo: semua data di sini hanya contoh.')].filter(Boolean));
+  pita?.replaceChildren(...[!ok && h('div.pita', { role: 'status' }, ikon('awas'), tj('STB tidak bisa dihubungi. Mencoba lagi.')), info.demo && h('div.pita', null, tj('Mode demo: semua data di sini hanya contoh.'))].filter(Boolean));
 }
 
 function pasangMenu(nama) {
@@ -109,10 +110,10 @@ async function perbarui(nomor) {
   clearTimeout(jam);
   const H = halaman[kini];
   if (!nyala(kini)) {
-    return void isi.replaceChildren(h('div', { 'data-isi': kini + '-mati' }, kepala(halaman[H.induk || kini].judul), kosong('Bagian ini sedang mati', 'Bagian yang mati tidak memakai RAM. Datanya tetap ada dan bisa dinyalakan lagi kapan saja.', h('a.tombol.utama', { href: '#/plugin' }, 'Buka halaman Plugin'))));
+    return void isi.replaceChildren(h('div', { 'data-isi': kini + '-mati' }, kepala(halaman[H.induk || kini].judul), kosong(tj('Bagian ini sedang mati'), tj('Bagian yang mati tidak memakai RAM. Datanya tetap ada dan bisa dinyalakan lagi kapan saja.'), h('a.tombol.utama', { href: '#/plugin' }, tj('Buka halaman Plugin')))));
   }
   if (!lengkap(kini)) {
-    return void isi.replaceChildren(h('div', { 'data-isi': kini + '-lepas' }, kepala(H.judul), kosong('Plugin halaman ini belum aktif', 'Halaman ini milik plugin yang belum dipasang atau sedang dimatikan. Selama begitu, ia tidak memakai apa pun di STB.', h('a.tombol.utama', { href: '#/katalog' }, 'Buka daftar plugin'))));
+    return void isi.replaceChildren(h('div', { 'data-isi': kini + '-lepas' }, kepala(H.judul), kosong(tj('Plugin halaman ini belum aktif'), tj('Halaman ini milik plugin yang belum dipasang atau sedang dimatikan. Selama begitu, ia tidak memakai apa pun di STB.'), h('a.tombol.utama', { href: '#/katalog' }, tj('Buka daftar plugin')))));
   }
   try {
     const data = await H.muat();
@@ -173,7 +174,7 @@ async function mulai() {
     akar.replaceChildren(h('main.isi', null, kotakGalat(e.message, mulai)));
     return void setTimeout(() => akar.querySelector('.galat') && mulai(), 4000);
   }
-  Object.assign(info, s);
+  isiInfo(s);
   menyiapkan = !s.siap || (s.masuk && (s.panduan || ulangPanduan));
   if (!s.masuk || menyiapkan) {
     clearTimeout(jam);
