@@ -513,13 +513,17 @@ func TestModul(t *testing.T) {
 		return l
 	}
 	// Mesin milik plugin (misalnya WiFi) tidak tampil di daftar bagian dan baru menyala lewat pluginnya.
-	tampak := 0
+	// Yang aktif sejak awal: semua kecuali yang baru menyala atas permintaan, termasuk mesin layar milik plugin.
+	tampak, awal := 0, 0
 	for _, m := range daftarModul {
 		if !m.dalam {
 			tampak++
 		}
+		if !m.pilihan {
+			awal++
+		}
 	}
-	if l := aktif(); len(l) != tampak-1 || slices.Contains(l, any("wifi")) || slices.Contains(l, any("waf")) {
+	if l := aktif(); len(l) != awal || slices.Contains(l, any("wifi")) || slices.Contains(l, any("waf")) {
 		t.Fatalf("bagian aktif di awal: %v", l)
 	}
 	r, isi := u.api("baca", "GET", "/api/v1/modul", nil)
@@ -565,7 +569,7 @@ func TestModul(t *testing.T) {
 	if x := u.tungguTugas(isi); x.Galat != "" {
 		t.Fatal(x.Galat)
 	}
-	if l := aktif(); len(l) != tampak {
+	if l := aktif(); len(l) != awal+1 || !slices.Contains(l, any("waf")) {
 		t.Errorf("setelah dinyalakan semua: %v", l)
 	}
 	if r, isi := u.api("baca", "GET", "/api/v1/alamat", nil); r.StatusCode != 200 {
@@ -601,7 +605,7 @@ func TestKatalog(t *testing.T) {
 		var m Manifes
 		d := json.NewDecoder(bytes.NewReader(b))
 		d.DisallowUnknownFields()
-		if err := d.Decode(&m); err != nil || m.ID != f.Name() || m.Berkas != nil {
+		if err := d.Decode(&m); err != nil || m.ID != f.Name() || m.Berkas != nil || m.Web != nil {
 			t.Errorf("%s: manifes.json tidak terbaca, id-nya beda dari nama folder, atau memuat \"berkas\" (itu diisi sendiri): %v", f.Name(), err)
 			continue
 		}
@@ -613,6 +617,23 @@ func TestKatalog(t *testing.T) {
 			}
 			h := sha256.Sum256(js)
 			m.Berkas = &BerkasPlugin{SHA256: hex.EncodeToString(h[:]), Ukuran: len(js)}
+		}
+		if m.Jenis == "layar" {
+			web, err := os.ReadDir(filepath.Join(akar, f.Name(), "web"))
+			if err != nil {
+				t.Errorf("%s: folder web tidak ada: %v", f.Name(), err)
+				continue
+			}
+			m.Web = map[string]BerkasPlugin{}
+			for _, w := range web {
+				b, err := os.ReadFile(filepath.Join(akar, f.Name(), "web", w.Name()))
+				if err != nil || bytes.Contains(b, []byte("\r")) {
+					t.Errorf("%s: %s tidak terbaca atau memakai akhir baris Windows: %v", f.Name(), w.Name(), err)
+					continue
+				}
+				h := sha256.Sum256(b)
+				m.Web[w.Name()] = BerkasPlugin{SHA256: hex.EncodeToString(h[:]), Ukuran: len(b)}
+			}
 		}
 		if err := u.p.periksaManifes(&m); err != nil {
 			t.Error(err)

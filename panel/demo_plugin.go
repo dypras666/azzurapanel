@@ -62,6 +62,17 @@ func (d *pluginDemo) Pasang(ctx context.Context, id []string, lapor func(string)
 }
 
 // Jalankan tidak menjalankan skripnya: di mode demo tidak ada Bun dan tidak ada yang boleh dikirim keluar.
+func (d *pluginDemo) Copot(ctx context.Context, id string, lapor func(string)) error {
+	for _, paket := range cariModul(id).Paket {
+		lapor("Mencopot " + paket)
+		tidur(ctx, 350*time.Millisecond)
+	}
+	d.mu.Lock()
+	d.belum[id], d.mati[id] = true, true
+	d.mu.Unlock()
+	return ctx.Err()
+}
+
 func (d *pluginDemo) Jalankan(ctx context.Context, id string) error {
 	tidur(ctx, 1200*time.Millisecond)
 	if ctx.Err() != nil {

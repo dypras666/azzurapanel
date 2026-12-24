@@ -23,7 +23,12 @@ const akibatMati = {
   waf: 'Permintaan ke alamat publik langsung diteruskan ke aplikasi tanpa disaring.',
   pembaruan: 'Tambalan keamanan Debian tidak lagi dipasang sendiri.',
 };
+const akibatCopot = {
+  database: 'Isi semua database tetap ada di STB dan dipakai lagi saat MariaDB dinyalakan.',
+  container: 'Container, image, dan datanya tetap ada di STB.',
+};
 const sedang = new Set(); // bagian yang sedang dipasang atau dinyalakan
+const dicopot = new Set();
 
 export async function nyalakanBagian(id) {
   const t = await minta('POST', 'modul', { modul: id });
@@ -43,6 +48,22 @@ async function gantiBagian(e, m) {
   });
 }
 
+// copotBagian membuang paket Debian bagian yang sedang mati. Namanya tetap ada di daftar.
+async function copotBagian(e, m) {
+  const t = e.currentTarget;
+  if (!(await tanya({ judul: `Copot ${m.nama}?`, isi: `Paketnya dibuang dari STB, jadi penyimpanan lega sekitar ${mega(m.disk_mb)}. ${akibatCopot[m.id] || ''} Saat dinyalakan lagi, paketnya diunduh ulang.`, ya: 'Copot', jenis: 'bahaya' }))) return;
+  await kerjakan(t, async () => {
+    const tugas = await minta('POST', `modul/${m.id}/copot`);
+    dicopot.add(m.id);
+    segarkan();
+    try { await pantau(tugas); } finally { dicopot.delete(m.id); segarkan(); }
+  });
+}
+const sibukBagian = (m) => sedang.has(m.id) || dicopot.has(m.id);
+// keadaanBagian menyebut apakah paketnya ada di STB, untuk bagian yang butuh paket Debian.
+const keadaanBagian = (m) => (dicopot.has(m.id) ? status('sibuk', 'Sedang dicopot') : sedang.has(m.id) ? status('sibuk', 'Sedang dinyalakan') : m.aktif ? status('jalan', 'Menyala')
+  : m.disk_mb > 0 && (m.terpasang ? status('berhenti', 'Terpasang, sedang mati') : status('mati', 'Belum diunduh')));
+
 const plugin = {
   judul: 'Plugin', ikon: 'plugin', jeda: 15000,
   muat: async () => {
@@ -51,13 +72,14 @@ const plugin = {
     return l;
   },
   tampil: (l) => [
-    kepala('Plugin', null, 'Nyalakan yang dipakai saja. Yang mati hilang dari menu dan tidak memakai RAM.'),
+    kepala('Plugin', null, 'Nyalakan yang dipakai saja. Yang mati hilang dari menu dan tidak memakai RAM. Paketnya baru diunduh saat dinyalakan, dan bisa dicopot lagi supaya penyimpanan lega.'),
     pilahPlugin('plugin'),
     kelompokBagian.map(([k, judul], i) => h('section' + (i ? '.bagian' : ''), { kunci: k }, h(i ? 'div.judul' : 'div', null, h('h2', i ? null : { gaya: { 'margin-bottom': '.625rem' } }, judul)),
       h('ul.daftar.kotak.bagian-panel', null, l.filter((m) => m.kelompok === k).map((m) => h('li', { kunci: m.id }, h('div.utama-baris', null, h('span.nama', null, m.nama), h('p.uraian', null, m.ket),
-        h('div.ket', null, sedang.has(m.id) ? status('sibuk', 'Sedang dinyalakan') : m.aktif && status('jalan', 'Menyala'), m.aktif && m.rinci && h('span', null, m.rinci), biayaBagian(m) && h('span', null, biayaBagian(m))),
-        m.atur && h('div.deret', null, h('a.tombol.ringkas', { href: '#/plugin/' + m.id, 'aria-label': 'Atur ' + m.nama }, ikon('pengaturan'), 'Atur'))),
-        h('div.kanan', null, saklar(m.aktif, m.nama, (e) => gantiBagian(e, m), { disabled: sedang.has(m.id) }))))))),
+        h('div.ket', null, keadaanBagian(m), m.aktif && m.rinci && h('span', null, m.rinci), biayaBagian(m) && h('span', null, biayaBagian(m))),
+        (m.atur || m.bisa_copot) && h('div.deret', null, m.atur && h('a.tombol.ringkas', { href: '#/plugin/' + m.id, 'aria-label': 'Atur ' + m.nama }, ikon('pengaturan'), 'Atur'),
+          m.bisa_copot && tombol('Copot', (e) => copotBagian(e, m), { ikon: 'hapus', jenis: 'ringkas', disabled: sibukBagian(m), 'aria-label': 'Copot ' + m.nama }))),
+        h('div.kanan', null, saklar(m.aktif, m.nama, (e) => gantiBagian(e, m), { disabled: sibukBagian(m), 'aria-label': m.aktif ? m.nama : m.terpasang ? 'Nyalakan ' + m.nama : 'Unduh dan nyalakan ' + m.nama }))))))),
   ],
   lembar: (kunci, tutup) => {
     const f = { firewall: lembarFirewall, waf: lembarWAF, pembaruan: lembarKeamanan }[kunci];
@@ -220,14 +242,15 @@ function lembarPlugin(id, tutup) {
       x.aktif && halangan && h('div', { gaya: { 'margin-top': '1rem' } }, halangan),
       x.versi_usang && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(`${x.versi_program ? 'Versi ' + x.versi_program : 'Versi yang terpasang'} sudah tidak ada di katalog, jadi tidak diperbarui lagi. Untuk pindah versi: cadangkan datanya, hapus plugin ini beserta datanya, lalu pasang lagi.`, null, 'awas')),
       x.ada_pembaruan && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(imageBaru && imageBaru !== x.image ? `Pembaruan sudah tersedia: ${imagePendek(imageBaru)}.` : `Versi ${x.versi} sudah tersedia.`, tombol('Perbarui', (e) => kerja(e.currentTarget, () => minta('POST', 'plugin/' + id, { setelan: {} }), x), { jenis: 'ringkas utama', ikon: 'unduh' }))),
-      h('div', { gaya: { 'margin-top': '.875rem' } }, barisSaklar('Aktif', x.jenis === 'alat' ? 'Selama dimatikan, plugin ini tidak pernah dijalankan. Setelannya tetap ada.' : x.jenis === 'halaman' ? 'Selama dimatikan, halamannya hilang dari menu dan operasinya hilang dari API dan MCP.' : 'Selama dimatikan, container-nya tidak ada dan tidak memakai RAM. Datanya tetap ada.', x.aktif, (e) => kerja(e.currentTarget, () => minta('PUT', `plugin/${id}/aktif`, { aktif: !x.aktif }), x))),
+      h('div', { gaya: { 'margin-top': '.875rem' } }, barisSaklar('Aktif', x.jenis === 'alat' ? 'Selama dimatikan, plugin ini tidak pernah dijalankan. Setelannya tetap ada.' : x.jenis === 'halaman' ? 'Selama dimatikan, halamannya hilang dari menu dan operasinya hilang dari API dan MCP.' : x.jenis === 'layar' ? 'Selama dimatikan, layar HDMI kembali menampilkan tulisan login dan browsernya tidak memakai RAM.' : 'Selama dimatikan, container-nya tidak ada dan tidak memakai RAM. Datanya tetap ada.', x.aktif, (e) => kerja(e.currentTarget, () => minta('PUT', `plugin/${id}/aktif`, { aktif: !x.aktif }), x))),
       h('div.deret', { gaya: { 'margin-top': '.875rem' } }, x.buka && x.aktif && x.port > 0 && h('a.tombol.utama', { href: `http://${alamatDB()}:${x.port}`, target: '_blank', rel: 'noopener' }, ikon('luar'), 'Buka'),
         x.halaman && x.aktif && !x.butuh.length && h('a.tombol.utama', { href: '#/' + x.halaman }, 'Buka'),
         (x.tombol || []).map((b) => tombol(b.judul, (e) => kerja(e.currentTarget, () => minta('POST', `plugin/${id}/jalankan`, { tombol: b.id })), { ikon: 'mulai', disabled: !x.aktif, title: b.ket })),
+        x.jenis === 'layar' && !x.aktif && x.mesin_terpasang && tombol('Copot browser', (e) => copotBrowser(e, x, kerja), { ikon: 'hapus', title: 'Membuang paket browsernya dari STB. Pluginnya tetap terpasang.' }),
         x.jenis !== 'halaman' && tombol('Catatan', () => catatanPlugin(x), { ikon: 'log' }), tombol('Hapus', (e) => hapusPlugin(e, x, r, L, () => { kotor = false; }), { ikon: 'hapus', jenis: 'hapus' })),
       h('dl.rinci', null, h('dt', null, 'Keadaan'), h('dd', null, statusPlugin(x), x.memori > 0 && h('div.kecil.redup', null, ukuran(x.memori) + ' RAM')),
         t && [h('dt', null, 'Terakhir'), h('dd', null, status(t.berhasil ? 'jalan' : 'gagal', t.berhasil ? 'Berhasil' : 'Gagal'), ' ', waktu(t.waktu), t.pemicu && ', ' + pemicu(t.pemicu), t.pesan && h('div.kecil.redup', null, t.pesan))],
-        kapanJalan(x), x.versi_program && [h('dt', null, 'Versi'), h('dd', null, x.versi_program, x.pilihan_versi?.length > 1 && h('div.kecil.redup', null, 'Versi lain hanya bisa dipilih saat memasang.'))], h('dt', null, x.versi_program ? 'Versi plugin' : 'Versi'), h('dd', null, x.versi_terpasang), h('dt', null, 'Kebutuhan'), h('dd', null, biayaPlugin(x)),
+        kapanJalan(x), x.versi_program && [h('dt', null, 'Versi'), h('dd', null, x.versi_program, x.pilihan_versi?.length > 1 && h('div.kecil.redup', null, 'Versi lain hanya bisa dipilih saat memasang.'))], h('dt', null, x.versi_program ? 'Versi plugin' : 'Versi'), h('dd', null, x.versi_terpasang), h('dt', null, 'Kebutuhan'), h('dd', null, biayaPlugin(x), x.jenis === 'layar' && !x.mesin_terpasang && h('div.kecil.redup', null, 'Browsernya sedang dicopot. Diunduh lagi saat plugin ini diaktifkan.')),
         x.port > 0 && [h('dt', null, 'Port'), h('dd', null, x.port)], r.db && [h('dt', null, 'Database'), h('dd', null, r.db)], x.image && [h('dt', null, 'Image'), h('dd', null, imagePendek(x.image))], tautanSitus(x)),
       r.info.length > 0 && h('section.bagian', null, h('div.judul', null, h('h3', null, 'Cara memakai'), r.info.some((i) => i.isi.includes('••••')) && tombol('Lihat sandi', (e) => { const b = e.currentTarget; return kerjakan(b, async () => { isiCara((await minta('GET', `plugin/${id}/rahasia`)).info); b.remove(); }); }, { ikon: 'mata', jenis: 'ringkas' })), cara),
       setelan && h('section.bagian', null, h('div.judul', null, h('h3', null, 'Setelan')), setelan),
@@ -242,9 +265,15 @@ function catatanPlugin(x) {
   const L = lembar('Catatan ' + x.nama);
   L.hidupkan(async () => h('section.bagian', { gaya: { 'margin-top': '0' } }, kotakLog((await minta('GET', `plugin/${x.id}/log?baris=300`)).log, 'Catatan ' + x.nama)), 5000);
 }
+// copotBrowser membuang paket browser plugin layar yang sedang dimatikan. Plugin dan setelannya tetap ada.
+async function copotBrowser(e, x, kerja) {
+  const t = e.currentTarget;
+  if (!(await tanya({ judul: 'Copot browsernya?', isi: `Paket browser untuk layar HDMI dibuang dari STB, jadi penyimpanan lega sekitar ${mega(x.ukuran_mb)}. ${x.nama} dan setelannya tetap ada. Saat diaktifkan lagi, paketnya diunduh ulang.`, ya: 'Copot', jenis: 'bahaya' }))) return;
+  await kerja(t, () => minta('POST', 'modul/desktop/copot'));
+}
 async function hapusPlugin(e, x, r, L, lepas) {
   const t = e.currentTarget, data = radio('data', 'Datanya', [['simpan', 'Simpan datanya', 'Masih bisa dipakai lagi kalau plugin ini dipasang ulang.'], ['hapus', 'Hapus datanya juga', r.db ? `Folder data dan database ${r.db} dihapus. Database-nya dicadangkan dulu.` : 'Folder datanya dihapus untuk selamanya.']], 'simpan');
-  if (!(await tanya({ judul: `Hapus ${x.nama}?`, isi: 'Plugin berhenti dan dihapus dari STB, termasuk setelannya.', ya: 'Hapus plugin', jenis: 'bahaya', tambahan: data }))) return;
+  if (!(await tanya({ judul: `Hapus ${x.nama}?`, isi: 'Plugin berhenti dan dihapus dari STB, termasuk setelannya.' + (x.jenis === 'layar' ? ' Paket browsernya ikut dicopot.' : ''), ya: 'Hapus plugin', jenis: 'bahaya', tambahan: data }))) return;
   await kerjakan(t, async () => {
     const tugas = await minta('DELETE', `plugin/${en(x.id)}?hapus_data=${data.querySelector(':checked').value === 'hapus'}`);
     lepas();

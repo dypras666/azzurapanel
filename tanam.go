@@ -11,9 +11,9 @@ import "embed"
 //go:embed web
 var Web embed.FS
 
-// Plugin adalah katalog plugin bawaan beserta skrip plugin jenis alat, dari folder plugin/.
+// Plugin adalah katalog plugin bawaan beserta skrip plugin jenis alat dan halaman plugin jenis layar, dari folder plugin/.
 //
-//go:embed plugin/daftar.json plugin/*/index.js
+//go:embed plugin/daftar.json plugin/*/index.js plugin/*/web
 var Plugin embed.FS
 
 // Contoh adalah contoh aplikasi yang bisa dipasang dari panel, isi folder contoh/.

@@ -50,6 +50,7 @@ Panel ini modular. Tiap bagian bisa dinyalakan dan dimatikan dari halaman **Plug
 | MariaDB | database, pengguna, cadangan harian, pulihkan, impor `.sql`, dan beberapa versi MariaDB berdampingan | 200 MB | sekitar 71 MB |
 | Container | program siap pakai dari Docker Hub, dijalankan Podman (bukan Docker) | 110 MB | 0 selama tidak ada container yang jalan |
 | Domain dan SSL | membuka aplikasi ke internet lewat Cloudflare Tunnel, mengatur DNS di Cloudflare, dan sertifikat Let's Encrypt | cloudflared diunduh saat pertama dipakai | sesuai pemakaian |
+| Mode Desktop (plugin dari katalog) | layar HDMI menjadi desktop ringan (menu Mulai, dok, aplikasi dibuka sebagai jendela) atau menampilkan satu aplikasi layar penuh, dipakai dengan keyboard dan mouse USB. Hanya satu browser ringan (cage dan cog), tanpa desktop lengkap, dan data browsernya di RAM supaya microSD awet | 494 MB | sekitar 240 MB selama menyala, 0 saat mati |
 | Optimasi STB | setelan kernel supaya CPU, penyimpanan, dan RAM dipakai sebaik mungkin di perangkat kecil | 0 | 0 |
 | Firewall | hanya port yang perlu yang terbuka, dengan nftables | 1 MB | 0 |
 | WAF | menyaring permintaan ke alamat publik sebelum sampai ke aplikasi | 0 | di dalam panel |

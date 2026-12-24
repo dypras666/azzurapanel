@@ -559,6 +559,54 @@
 			]
 		},
 		{
+			"id": "desktop",
+			"nama": "Mode Desktop",
+			"versi": "1.0.0",
+			"ket": "Layar HDMI menjadi desktop ringan: menu Mulai, dok, klik kanan, dan aplikasi di STB dibuka sebagai jendela, untuk dipakai dengan keyboard dan mouse USB. Bisa juga menampilkan satu aplikasi layar penuh. Hanya satu browser ringan (cage dan cog), tanpa desktop lengkap, dan tidak menulis ke microSD.",
+			"kelompok": "alat",
+			"jenis": "layar",
+			"ukuran_mb": 494,
+			"ram_mb": 240,
+			"setelan": [
+				{
+					"nama": "alamat",
+					"judul": "Halaman yang ditampilkan di HDMI",
+					"jenis": "teks",
+					"ket": "Kosongkan untuk beranda: meja berisi jam dan ikon semua aplikasi di STB. Isi alamat sebuah aplikasi, misalnya http://127.0.0.1:3000/, supaya aplikasi itu tampil layar penuh, cocok untuk kasir atau papan informasi.",
+					"contoh": "http://127.0.0.1:3000/",
+					"pola": "^https?://[^\\s\"'\\\\$`@]+$"
+				}
+			],
+			"web": {
+				"index.html": {
+					"sha256": "d86a1f7ceb56818f6bbf29890c86a773c0a0b40cd1f52c8f90d2d497865c11de",
+					"ukuran": 2945
+				},
+				"layar.css": {
+					"sha256": "676d42873d98c6fef7381afbba3c7a11221f540286a2adc7cd3d7577ac45805f",
+					"ukuran": 11233
+				},
+				"layar.js": {
+					"sha256": "f7d38d1beb69486be9a0b94bdf9d9df80d5745ef903460f85a3253b7251816f6",
+					"ukuran": 19249
+				}
+			},
+			"info": [
+				{
+					"judul": "Cara memakai",
+					"isi": "Colok TV ke HDMI, lalu keyboard dan mouse USB ke STB. Tekan F1 di layar untuk melihat pintasan keyboard, dan klik kanan untuk menu."
+				},
+				{
+					"judul": "Login di layar",
+					"isi": "Login panel di layar diulang setelah STB dinyalakan ulang, karena data browser disimpan di RAM supaya microSD awet."
+				},
+				{
+					"judul": "Penyimpanan",
+					"isi": "Paket browsernya diunduh dari Debian saat plugin pertama kali diaktifkan, sekitar 494 MB. Selama plugin dimatikan, browsernya tidak berjalan dan tidak memakai RAM."
+				}
+			]
+		},
+		{
 			"id": "mosquitto",
 			"nama": "Mosquitto",
 			"versi": "1.0.0",

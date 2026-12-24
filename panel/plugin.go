@@ -26,6 +26,7 @@ import (
 //   - container: resep untuk Podman. Selama dimatikan container-nya tidak ada, datanya tetap di folder plugin;
 //   - alat: satu skrip kecil yang dijalankan Bun hanya saat ada pemicu atau tombol ditekan, lalu berhenti;
 //   - halaman: menyalakan satu halaman bawaan panel beserta operasinya, tanpa proses apa pun. Lihat halaman.go.
+//   - layar: halaman web untuk layar HDMI (mode desktop). Browsernya hanya berjalan selama plugin itu aktif. Lihat desktop.go.
 
 const (
 	FolderPlugin = "/srv/plugin"             // data tiap plugin
@@ -119,26 +120,27 @@ type InfoPlugin struct {
 
 // Manifes menjelaskan satu plugin. Isinya data saja: yang menggambar halamannya tetap panel.
 type Manifes struct {
-	ID         string          `json:"id"`
-	Nama       string          `json:"nama"`
-	Versi      string          `json:"versi"`
-	Ket        string          `json:"ket"`
-	Kelompok   string          `json:"kelompok"`
-	Jenis      string          `json:"jenis"`           // container, alat, atau halaman
-	Panel      string          `json:"panel,omitempty"` // versi panel paling rendah
-	Ukuran     int             `json:"ukuran_mb"`       // yang ditambahkan ke penyimpanan
-	RAM        int             `json:"ram_mb"`          // selama bekerja. Plugin jenis alat tidak memakai RAM saat diam
-	Situs      string          `json:"situs,omitempty"`
-	Setelan    []SetelanPlugin `json:"setelan,omitempty"`
-	Tombol     []TombolPlugin  `json:"tombol,omitempty"`
-	Pemicu     []string        `json:"pemicu,omitempty"`      // kapan skripnya dijalankan sendiri oleh panel
-	Operasi    []string        `json:"operasi,omitempty"`     // operasi panel yang boleh dipanggil skripnya
-	BatasMenit int             `json:"batas_menit,omitempty"` // lama terpanjang satu kali jalan, bawaannya 10
-	Berkas     *BerkasPlugin   `json:"berkas,omitempty"`
-	Container  *WadahPlugin    `json:"container,omitempty"`
-	Database   bool            `json:"database,omitempty"` // dibuatkan database MariaDB
-	Halaman    string          `json:"halaman,omitempty"`  // kunci halaman bawaan panel yang dinyalakan plugin jenis halaman
-	Info       []InfoPlugin    `json:"info,omitempty"`
+	ID         string                  `json:"id"`
+	Nama       string                  `json:"nama"`
+	Versi      string                  `json:"versi"`
+	Ket        string                  `json:"ket"`
+	Kelompok   string                  `json:"kelompok"`
+	Jenis      string                  `json:"jenis"`           // container, alat, layar, atau halaman
+	Panel      string                  `json:"panel,omitempty"` // versi panel paling rendah
+	Ukuran     int                     `json:"ukuran_mb"`       // yang ditambahkan ke penyimpanan
+	RAM        int                     `json:"ram_mb"`          // selama bekerja. Plugin jenis alat tidak memakai RAM saat diam
+	Situs      string                  `json:"situs,omitempty"`
+	Setelan    []SetelanPlugin         `json:"setelan,omitempty"`
+	Tombol     []TombolPlugin          `json:"tombol,omitempty"`
+	Pemicu     []string                `json:"pemicu,omitempty"`      // kapan skripnya dijalankan sendiri oleh panel
+	Operasi    []string                `json:"operasi,omitempty"`     // operasi panel yang boleh dipanggil skripnya
+	BatasMenit int                     `json:"batas_menit,omitempty"` // lama terpanjang satu kali jalan, bawaannya 10
+	Berkas     *BerkasPlugin           `json:"berkas,omitempty"`
+	Web        map[string]BerkasPlugin `json:"web,omitempty"` // halaman plugin layar, menurut nama berkasnya
+	Container  *WadahPlugin            `json:"container,omitempty"`
+	Database   bool                    `json:"database,omitempty"` // dibuatkan database MariaDB
+	Halaman    string                  `json:"halaman,omitempty"`  // kunci halaman bawaan panel yang dinyalakan plugin jenis halaman
+	Info       []InfoPlugin            `json:"info,omitempty"`
 }
 
 // PluginTerpasang disimpan satu berkas per plugin di folder data panel.
@@ -269,7 +271,7 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 			return salah("halaman %q tidak ada di panel ini", potong(m.Halaman, 40))
 		}
 	case "alat":
-		if m.Berkas == nil || !polaHash.MatchString(m.Berkas.SHA256) || m.Berkas.Ukuran <= 0 || m.Berkas.Ukuran > maksSkrip || m.Container != nil || m.Database {
+		if m.Berkas == nil || !polaHash.MatchString(m.Berkas.SHA256) || m.Berkas.Ukuran <= 0 || m.Berkas.Ukuran > maksSkrip || m.Container != nil || m.Database || m.Web != nil {
 			return salah("keterangan skripnya tidak sah")
 		}
 		for _, x := range m.Pemicu {
@@ -284,7 +286,7 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 		}
 	case "container":
 		c := m.Container
-		if c == nil || m.Berkas != nil || len(m.Pemicu)+len(m.Operasi)+len(m.Tombol) > 0 {
+		if c == nil || m.Berkas != nil || m.Web != nil || len(m.Pemicu)+len(m.Operasi)+len(m.Tombol) > 0 {
 			return salah("plugin container hanya berisi resep container")
 		}
 		// Tanpa tag, isi image bisa berubah diam-diam.
@@ -340,6 +342,13 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 			if err := resep(c.resep(v)); err != nil {
 				return err
 			}
+		}
+	case "layar":
+		if m.Berkas != nil || m.Container != nil || m.Database || len(m.Pemicu)+len(m.Operasi)+len(m.Tombol) > 0 {
+			return salah("plugin layar hanya berisi halaman web")
+		}
+		if err := periksaWeb(m); err != nil {
+			return salah("%v", err)
 		}
 	default:
 		return salah("jenis %q tidak dikenal", potong(m.Jenis, 20))
@@ -861,6 +870,21 @@ func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, minta string, sete
 		if err := errorPertama(tulisUtuh(f, b), os.Chmod(f, 0o644)); err != nil {
 			return nil, err
 		}
+	case "layar":
+		lapor("Mengambil halaman " + m.Nama)
+		if err := p.pasangWeb(ctx, m); err != nil {
+			return nil, err
+		}
+		if err := p.simpanPlugin(x); err != nil { // tercatat dulu, supaya halamannya sudah bisa dibuka saat browser menyala
+			return nil, err
+		}
+		if x.Aktif {
+			if err := p.nyalakanLayar(ctx, x, lapor); err != nil {
+				x.Aktif = false
+				_ = p.simpanPlugin(x)
+				return nil, fmt.Errorf("%s terpasang, tetapi layarnya belum bisa dinyalakan. Coba aktifkan lagi dari halaman Plugin: %w", m.Nama, err)
+			}
+		}
 	case "container":
 		dbBaru := false
 		buang := func() {
@@ -924,6 +948,19 @@ func (p *Panel) hapusPlugin(ctx context.Context, x *PluginTerpasang, hapusData b
 	m, pesan := &x.Manifes, "Plugin "+x.Manifes.Nama+" dihapus"
 	if err := p.matikanHalaman(ctx, m, lapor); err != nil {
 		return nil, err
+	}
+	if m.Jenis == "layar" {
+		if x.Aktif {
+			lapor("Mematikan layar")
+			if err := p.matikanLayar(ctx); err != nil {
+				return nil, err
+			}
+		}
+		_ = os.Remove(filepath.Join(p.folder, berkasDesktop))
+		// Browsernya hanya dipakai plugin ini, jadi ikut dibuang supaya penyimpanannya lega.
+		if err := p.copotBagian(ctx, "desktop", lapor); err != nil {
+			pesan += ", tetapi paket browsernya belum tercopot: " + err.Error()
+		}
 	}
 	if m.Jenis == "container" && p.modulAktif("container") {
 		if err := p.lepasTujuan(ctx, "container", awalanPlugin+m.ID); err != nil {
@@ -1278,6 +1315,9 @@ func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]C
 	}
 	out["setelan"], out["tombol"], out["pemicu"] = t.Setelan, t.Tombol, t.Pemicu
 	out["aktif"], out["port"], out["dipasang"], out["terakhir"] = x.Aktif, x.Port, x.Dipasang, x.Terakhir
+	if t.Jenis == "layar" { // paket browsernya bisa dicopot selama plugin ini dimatikan, lihat modul_copot
+		out["mesin_terpasang"], _ = p.mesinPlugin.Modul(cariModul("desktop"))
+	}
 	keadaan := map[bool]string{true: "siap", false: "mati"}[x.Aktif]
 	if c, ada := wadah[awalanPlugin+t.ID]; t.Jenis == "container" && x.Aktif {
 		if keadaan = "hilang"; ada {
@@ -1419,7 +1459,7 @@ func (p *Panel) opsPlugin() []*Operasi {
 			}},
 		{ID: "plugin_aktif", Judul: "Aktifkan atau matikan plugin", Metode: "PUT", Jalur: "/plugin/{id}/aktif", Izin: IzinKelola,
 			Param: []Param{id, {Nama: "aktif", Jenis: "boolean", Ket: "true untuk mengaktifkan, false untuk mematikan", Wajib: true}},
-			Ket:   "Plugin yang dimatikan tidak menjalankan apa pun: container-nya dibuang dan skripnya tidak dipanggil. Data dan setelannya tetap ada. Berjalan sebagai tugas.",
+			Ket:   "Plugin yang dimatikan tidak menjalankan apa pun: container-nya dibuang, skripnya tidak dipanggil, dan layar HDMI kembali ke tulisan login. Data dan setelannya tetap ada. Berjalan sebagai tugas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				x, err := p.bacaPlugin(a.S("id"))
 				if err != nil {
@@ -1439,6 +1479,17 @@ func (p *Panel) opsPlugin() []*Operasi {
 					}
 					if m.Jenis == "halaman" && !aktif {
 						err = p.matikanHalaman(ctx, m, lapor)
+					} else if m.Jenis == "layar" && aktif {
+						x.Aktif = true
+						if err = p.simpanPlugin(x); err == nil {
+							if err = p.nyalakanLayar(ctx, x, lapor); err != nil {
+								x.Aktif = false
+								_ = p.simpanPlugin(x)
+							}
+						}
+					} else if m.Jenis == "layar" {
+						lapor("Mematikan layar")
+						err = p.matikanLayar(ctx)
 					} else if m.Jenis == "container" && aktif {
 						err = p.nyalakanWadah(ctx, x, lapor)
 					} else if m.Jenis == "container" && p.modulAktif("container") {
@@ -1453,7 +1504,7 @@ func (p *Panel) opsPlugin() []*Operasi {
 				})
 			}},
 		{ID: "plugin_setel", Judul: "Ubah setelan plugin", Metode: "PUT", Jalur: "/plugin/{id}/setelan", Izin: IzinKelola, Param: []Param{id, setelan},
-			Ket: "Menyimpan setelan plugin. Plugin container yang sedang aktif dibuat ulang supaya memakai setelan baru; datanya tidak hilang. Berjalan sebagai tugas.",
+			Ket: "Menyimpan setelan plugin. Plugin container yang sedang aktif dibuat ulang supaya memakai setelan baru; datanya tidak hilang. Plugin layar yang aktif langsung menampilkan halaman barunya. Berjalan sebagai tugas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				x, err := p.bacaPlugin(a.S("id"))
 				if err != nil {
@@ -1475,6 +1526,11 @@ func (p *Panel) opsPlugin() []*Operasi {
 					}
 					if m.Jenis == "container" && x.Aktif {
 						if err := p.nyalakanWadah(ctx, x, lapor); err != nil {
+							return nil, err
+						}
+					}
+					if m.Jenis == "layar" && x.Aktif {
+						if err := p.nyalakanLayar(ctx, x, lapor); err != nil {
 							return nil, err
 						}
 					}
@@ -1525,7 +1581,7 @@ func (p *Panel) opsPlugin() []*Operasi {
 			}},
 		{ID: "plugin_hapus", Judul: "Hapus plugin", Metode: "DELETE", Jalur: "/plugin/{id}", Izin: IzinPenuh,
 			Param: []Param{id, {Nama: "hapus_data", Jenis: "boolean", Ket: "true: folder data dan database plugin ikut dihapus selamanya (database dicadangkan dulu). false: datanya dibiarkan", Bawaan: false}},
-			Ket:   "Menghapus plugin beserta container, skrip, dan alamat publiknya. Datanya hanya ikut dihapus kalau diminta. Berjalan sebagai tugas.",
+			Ket:   "Menghapus plugin beserta container, skrip, dan alamat publiknya. Paket browser milik plugin layar ikut dicopot. Datanya hanya ikut dihapus kalau diminta. Berjalan sebagai tugas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				x, err := p.bacaPlugin(a.S("id"))
 				if err != nil {

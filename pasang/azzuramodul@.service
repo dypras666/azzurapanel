@@ -1,7 +1,8 @@
 # Memasang paket Debian untuk satu atau beberapa bagian panel, misalnya "database-container".
+# Nama berawalan "copot-", misalnya "copot-database", membuang paket satu bagian.
 # Dijalankan AzzuraPanel sebagai root, di luar kotak pasirnya.
 [Unit]
-Description=AzzuraPanel: memasang bagian %i
+Description=AzzuraPanel: memasang atau mencopot bagian %i
 After=network-online.target
 Wants=network-online.target
 

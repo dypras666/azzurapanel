@@ -228,10 +228,15 @@ func (p *Panel) catat(c Catatan, err error) {
 func (p *Panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("X-Frame-Options", "DENY")
+	// Hanya beranda di layar STB sendiri yang boleh menaruh panel dan aplikasi lokal di dalam jendela (iframe).
+	bingkai, sumberBingkai := "DENY", "frame-ancestors 'none'"
+	if dariLayar(r) {
+		bingkai, sumberBingkai = "SAMEORIGIN", "frame-src 'self' http://127.0.0.1:*; frame-ancestors 'self'"
+	}
+	h.Set("X-Frame-Options", bingkai)
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "+sumberBingkai)
 	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
 	defer func() {
 		if x := recover(); x != nil {
@@ -259,6 +264,8 @@ func (p *Panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.layaniAPI(w, r)
 	case jalur == "/sambutan" || strings.HasPrefix(jalur, "/sambutan/"):
 		p.layaniSambutan(w, r)
+	case jalur == "/layar.json" || strings.HasPrefix(jalur, "/layar/"):
+		p.layaniLayar(w, r)
 	case jalur == "/sehat":
 		h.Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "ok\n")

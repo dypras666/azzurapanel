@@ -1,0 +1,44 @@
+# Mode desktop: satu halaman web layar penuh di HDMI. Dinyalakan dan dimatikan lewat plugin "Mode Desktop" di AzzuraPanel.
+# Yang berjalan hanya cage (penampil untuk satu program) dan cog (WPE WebKit), sebagai pengguna tanpa hak apa pun.
+[Unit]
+Description=AzzuraPanel: mode desktop di HDMI
+After=systemd-user-sessions.service azzurapanel.service
+
+[Service]
+User=azzura-layar
+# Layar ke-7 dipakai supaya tulisan login di layar pertama tidak terganggu.
+# Sesi login di sini yang memberi izin memakai layar, keyboard, dan mouse, tanpa hak root.
+PAMName=login
+TTYPath=/dev/tty7
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+# Pesan galat masuk ke log layanan, bukan ke layar.
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty7
+UtmpMode=user
+# Profil dan cache browser ada di RAM, supaya microSD tidak ditulisi. Isinya hilang saat layanan ini berhenti.
+RuntimeDirectory=azzuradesktop
+Environment=HOME=/run/azzuradesktop XDG_CACHE_HOME=/run/azzuradesktop/cache XDG_DATA_HOME=/run/azzuradesktop/data XDG_CONFIG_HOME=/run/azzuradesktop/config
+# Tetap menyala walau keyboard dan mouse belum dicolok.
+Environment=WLR_LIBINPUT_NO_DEVICES=1
+# Pindah ke layar ke-7 saat menyala, dan kembali ke tulisan login saat dimatikan (tanda + berarti dijalankan sebagai root).
+ExecStartPre=+-/usr/bin/chvt 7
+ExecStopPost=+-/usr/bin/chvt 1
+# Alamat yang ditampilkan ditulis panel. Kalau belum ada, beranda plugin yang tampil.
+# Folder data panel hanya bisa dibaca root, jadi alamatnya disalin dulu.
+ExecStartPre=+/bin/sh -c 'install -m 644 /var/lib/azzurapanel/desktop.alamat /run/azzuradesktop/alamat 2>/dev/null || true'
+ExecStart=/bin/sh -c 'exec cage -s -- cog --platform=wl "$$(cat /run/azzuradesktop/alamat 2>/dev/null || echo http://127.0.0.1:8088/layar/)"'
+# cage baru berhenti setelah browsernya ditutup, jadi browsernya yang diminta berhenti lebih dulu.
+ExecStop=-/usr/bin/pkill -u azzura-layar -x cog
+TimeoutStopSec=10
+Restart=always
+RestartSec=15
+# Layar tidak boleh mengganggu aplikasi dan database: saat RAM habis, ia yang lebih dulu dihentikan kernel.
+OOMScoreAdjust=600
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

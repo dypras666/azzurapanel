@@ -19,7 +19,7 @@ for u in $(systemctl list-units --all --plain --no-legend 'azzura-app@*' 'azzura
 	systemctl -q disable --now "$u" 2>/dev/null || systemctl -q stop "$u" 2>/dev/null || true
 done
 # Menghentikan firewall melepas aturannya, menghentikan optimasi mengembalikan setelan kernel yang semula.
-for u in azzurawifi.service azzurakeamanan.timer azzurakeamanan.service azzuraperbarui.service azzurapanel-tunnel.service azzurapanel-tunnel-cepat.service \
+for u in azzuradesktop.service azzurawifi.service azzurakeamanan.timer azzurakeamanan.service azzuraperbarui.service azzurapanel-tunnel.service azzurapanel-tunnel-cepat.service \
 	azzurapanel.service azzurapanel.socket azzurafirewall.service azzuraoptimasi.service; do
 	systemctl -q disable --now $u 2>/dev/null || true
 done
@@ -35,7 +35,7 @@ fi
 cd /etc/systemd/system
 rm -f azzurapanel.socket azzurapanel.service azzura-app@.service azzura-siap@.service azzura-bun@.service azzura-plugin@.service \
 	azzuramodul@.service azzuraoptimasi.service azzuraperbarui.service azzurafirewall.service azzurakeamanan.service \
-	azzurakeamanan.timer azzurawifi.service azzurawifi-pindai.service azzurapanel-tunnel.service azzurapanel-tunnel-cepat.service
+	azzurakeamanan.timer azzuradesktop.service azzurawifi.service azzurawifi-pindai.service azzurapanel-tunnel.service azzurapanel-tunnel-cepat.service
 rm -rf /etc/systemd/system/azzura-.service.d /etc/systemd/system/azzurapanel-.service.d
 rm -f /etc/systemd/system/podman.service.d/azzurapanel.conf
 rmdir /etc/systemd/system/podman.service.d 2>/dev/null || true
@@ -50,7 +50,7 @@ systemctl reset-failed 'azzura*' 2>/dev/null || true
 if [ "$hapus" = 1 ]; then
 	echo "Menghapus data panel, kode aplikasi, dan data plugin"
 	rm -rf /var/lib/azzurapanel /srv/aplikasi /srv/plugin
-	for p in azzura-app azzura-tunnel; do
+	for p in azzura-app azzura-tunnel azzura-layar; do
 		if getent passwd $p >/dev/null; then userdel $p 2>/dev/null || true; fi
 	done
 fi

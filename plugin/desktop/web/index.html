@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Beranda</title>
+<link rel="icon" href="/ikon.svg">
+<link rel="stylesheet" href="/layar/layar.css">
+</head>
+<body>
+<div id="meja">
+  <div id="latar">
+    <ul id="ikon" aria-label="Aplikasi di meja"></ul>
+  </div>
+  <div id="jendela"></div>
+  <div id="bayang" hidden></div>
+  <p id="kabar" role="status" hidden></p>
+</div>
+<nav id="mulai" aria-label="Menu Mulai" hidden>
+  <input id="cari" type="search" placeholder="Ketik untuk mencari aplikasi" aria-label="Cari aplikasi" autocomplete="off">
+  <p class="bagian">Aplikasi</p>
+  <ul id="menu"></ul>
+  <p id="kosong" hidden>Tidak ada aplikasi dengan nama itu.</p>
+  <div id="kaki">
+    <span id="nama"></span>
+    <button id="tombol-pintasan" type="button">Pintasan keyboard</button>
+  </div>
+</nav>
+<ul id="konteks" role="menu" hidden></ul>
+<ul id="pindah" aria-label="Pindah jendela" hidden></ul>
+<dialog id="bantuan" aria-labelledby="judul-bantuan">
+  <h2 id="judul-bantuan">Pintasan keyboard</h2>
+  <dl>
+    <dt><kbd>Super</kbd> atau <kbd>Ctrl</kbd>+<kbd>Esc</kbd></dt><dd>Buka menu Mulai, lalu ketik untuk mencari</dd>
+    <dt><kbd>Alt</kbd>+<kbd>Tab</kbd></dt><dd>Pindah ke jendela lain</dd>
+    <dt><kbd>Alt</kbd>+<kbd>F4</kbd></dt><dd>Tutup jendela</dd>
+    <dt><kbd>Super</kbd>+<kbd>D</kbd></dt><dd>Tampilkan meja, tekan lagi untuk mengembalikan jendela</dd>
+    <dt><kbd>Super</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>Layar penuh / pulihkan, lalu kecilkan</dd>
+    <dt><kbd>Super</kbd>+<kbd>←</kbd> / <kbd>→</kbd></dt><dd>Tempel jendela ke kiri / kanan</dd>
+    <dt><kbd>Super</kbd>+<kbd>1</kbd> sampai <kbd>9</kbd></dt><dd>Jendela ke-1 sampai ke-9 di taskbar</dd>
+    <dt>Panah, <kbd>Enter</kbd></dt><dd>Pilih dan buka ikon di meja atau di menu</dd>
+    <dt><kbd>Ctrl</kbd>+<kbd>C</kbd></dt><dd>Salin alamat ikon yang dipilih</dd>
+    <dt>Klik kanan, <kbd>Menu</kbd>, atau <kbd>Shift</kbd>+<kbd>F10</kbd></dt><dd>Menu untuk meja, ikon, jendela, dan taskbar</dd>
+    <dt><kbd>F5</kbd></dt><dd>Segarkan daftar aplikasi</dd>
+  </dl>
+  <p>Selama kursor ada di dalam aplikasi selain panel, tombol diterima aplikasinya. Klik taskbar atau batang judul dulu, lalu pintasan bekerja lagi.</p>
+  <button id="tutup-bantuan" type="button">Tutup</button>
+</dialog>
+<footer id="dok">
+  <button id="tombol-mulai" type="button" aria-label="Mulai" title="Mulai (tombol Super)" aria-expanded="false" aria-controls="mulai"><img src="/ikon.svg" alt=""></button>
+  <ul id="tugas" aria-label="Jendela yang terbuka"></ul>
+  <div id="baki"><span id="jam">--.--</span><span id="tanggal"></span></div>
+  <button id="tombol-meja" type="button" aria-label="Tampilkan meja" title="Tampilkan meja (Super+D)"></button>
+</footer>
+<script src="/klik.js"></script>
+<script type="module" src="/layar/layar.js"></script>
+</body>
+</html>

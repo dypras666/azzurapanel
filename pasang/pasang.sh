@@ -58,7 +58,7 @@ for u in azzurapanel.socket azzurapanel.service; do
 done
 for u in azzura-app@.service azzura-siap@.service azzura-bun@.service azzura-plugin@.service azzuramodul@.service \
 	azzuraoptimasi.service azzuraperbarui.service azzurafirewall.service azzurakeamanan.service azzurakeamanan.timer \
-	azzurawifi.service azzurawifi-pindai.service; do
+	azzurawifi.service azzurawifi-pindai.service azzuradesktop.service; do
 	salin $u "/etc/systemd/system/$u" 644 && unit=ya
 done
 salin pasir.conf /etc/systemd/system/azzura-.service.d/pasir.conf 644 && unit=ya
@@ -85,6 +85,9 @@ install -d -o root -g azzura-app -m 2750 /srv/aplikasi /srv/plugin
 install -d -m 755 /opt/azzurapanel/bun /opt/azzurapanel/cloudflared /opt/azzurapanel/plugin
 # cloudflared punya pengguna sendiri, supaya hanya ia yang bisa memakai soket khusus ke panel.
 getent passwd azzura-tunnel >/dev/null || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin azzura-tunnel
+
+# Mode desktop berjalan sebagai pengguna sendiri yang tidak punya hak apa pun selain memakai layar.
+getent passwd azzura-layar >/dev/null || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin azzura-layar
 
 # Alamat panel ditampilkan di layar TV, di atas tulisan login.
 antarmuka=$(ip -o -4 route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)

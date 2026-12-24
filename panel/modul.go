@@ -18,6 +18,7 @@ import (
 
 // Modul adalah bagian panel yang bisa dimatikan. Yang mati hilang dari menu, API, dan MCP, dan layanannya tidak berjalan.
 // Paket Debian-nya baru dipasang saat pertama kali dinyalakan, jadi panel yang baru dipasang tetap kecil.
+// Bagian yang sedang mati bisa dicopot lagi supaya penyimpanannya lega. Namanya tetap ada di daftar, datanya tidak disentuh.
 type Modul struct {
 	ID       string   `json:"id"`
 	Nama     string   `json:"nama"`
@@ -55,6 +56,8 @@ var daftarModul = []Modul{
 	{ID: "domain", Kelompok: "utama", Nama: "Domain dan SSL", Ket: "Membuka aplikasi ke internet lewat Cloudflare, mengatur DNS, dan sertifikat SSL.", Paket: []string{}},
 	{ID: "wifi", Kelompok: "utama", Nama: "WiFi", Ket: "Hotspot dan sambungan WiFi untuk plugin AzzWifi Manager.", Disk: 3, RAM: 4, Paket: []string{"hostapd", "wpasupplicant", "iw", "nftables"},
 		unit: []string{unitWifi}, program: "/usr/sbin/hostapd", tanda: folderNyala + unitWifi, pilihan: true, dalam: true},
+	{ID: "desktop", Kelompok: "utama", Nama: "Layar HDMI", Ket: "Browser ringan di HDMI untuk plugin jenis layar, misalnya Mode Desktop.", Disk: 494, RAM: 240, Paket: []string{"cage", "cog"},
+		unit: []string{unitDesktop}, program: "/usr/bin/cog", tanda: folderNyala + unitDesktop, dalam: true},
 	{ID: "optimasi", Kelompok: "keamanan", Nama: "Optimasi STB", Ket: "CPU selalu di kecepatan penuh, penyimpanan lebih tanggap saat sibuk, dan RAM yang dipakai program lebih kecil.", Paket: []string{},
 		unit: []string{unitOptimasi}, tanda: folderNyala + unitOptimasi},
 	{ID: "firewall", Kelompok: "keamanan", Nama: "Firewall", Ket: "Hanya port yang perlu yang bisa dimasuki dari jaringan. Aturannya dijalankan kernel, jadi tidak ada proses tambahan dan tidak memakai RAM.", Disk: 1, Paket: []string{"nftables"}, Atur: true,
@@ -66,6 +69,9 @@ var daftarModul = []Modul{
 
 var polaModul = regexp.MustCompile(`^(?:aplikasi|database|container|domain|optimasi|firewall|waf|pembaruan)$`)
 
+// polaCopot: bagian yang paketnya besar dan hanya dipakai panel. nftables milik Firewall hanya 1 MB dan sering dipakai sistem, jadi dibiarkan.
+var polaCopot = regexp.MustCompile(`^(?:database|container|desktop)$`)
+
 func cariModul(id string) *Modul {
 	if i := slices.IndexFunc(daftarModul, func(m Modul) bool { return m.ID == id }); i >= 0 {
 		return &daftarModul[i]
@@ -74,7 +80,7 @@ func cariModul(id string) *Modul {
 }
 
 // modulOperasi menentukan operasi mana yang ikut mati bersama bagiannya, menurut awalan ID operasi.
-var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", "container": "container", "image": "container",
+var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", "berkas": "aplikasi", "container": "container", "image": "container",
 	"database": "database", "mariadb": "database", "cadangan": "database", "domain": "domain", "dns": "domain", "alamat": "domain", "tunnel": "domain", "ssl": "domain"}
 
 // MesinPlugin mengerjakan yang tidak bisa dilakukan panel dari dalam kotak pasirnya: memasang paket Debian,
@@ -82,6 +88,7 @@ var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", 
 type MesinPlugin interface {
 	Modul(m *Modul) (terpasang, nyala bool)
 	Pasang(ctx context.Context, id []string, lapor func(string)) error
+	Copot(ctx context.Context, id string, lapor func(string)) error // membuang paket Debian satu bagian. Datanya tetap ada
 	Unit(ctx context.Context, unit []string, nyala bool) error
 	Jalankan(ctx context.Context, id string) error                // skrip plugin, sampai selesai
 	Catatan(id string) string                                     // keluaran skrip yang terakhir dijalankan
@@ -223,6 +230,21 @@ func (p *Panel) nyalakanModul(ctx context.Context, id []string, lapor func(strin
 	return nil
 }
 
+// copotBagian membuang paket Debian satu bagian yang sedang mati. Aman diulang: yang sudah tidak terpasang dilewati.
+func (p *Panel) copotBagian(ctx context.Context, id string, lapor func(string)) error {
+	p.kunciModul.Lock()
+	defer p.kunciModul.Unlock()
+	m := cariModul(id)
+	if p.modulAktif(id) {
+		return galat(409, "%s masih menyala. Matikan dulu", m.Nama)
+	}
+	if ada, _ := p.mesinPlugin.Modul(m); !ada {
+		return nil
+	}
+	lapor("Mencopot " + m.Nama)
+	return p.mesinPlugin.Copot(ctx, id, lapor)
+}
+
 // setelahModul menyesuaikan yang bergantung pada bagian yang baru dinyalakan atau dimatikan.
 func (p *Panel) setelahModul(ctx context.Context, id string) error {
 	if id == "waf" { // alamat publik diarahkan lewat WAF, atau dikembalikan langsung ke programnya
@@ -315,7 +337,7 @@ func (p *Panel) opsModul() []*Operasi {
 	pilihan := "aplikasi, database, container, domain, optimasi, firewall, waf, atau pembaruan"
 	return []*Operasi{
 		{ID: "modul_daftar", Judul: "Daftar bagian panel", Metode: "GET", Jalur: "/modul", Izin: IzinBaca,
-			Ket: "Bagian panel yang bisa dinyalakan atau dimatikan. Kelompok utama: aplikasi, database, container, domain. Kelompok keamanan: optimasi, firewall, waf, dan pembaruan (tambalan keamanan Debian otomatis). Yang mati tidak memakai RAM atau CPU, dan alatnya tidak tersedia.",
+			Ket: "Bagian panel yang bisa dinyalakan atau dimatikan. Kelompok utama: aplikasi, database, container, domain. Kelompok keamanan: optimasi, firewall, waf, dan pembaruan (tambalan keamanan Debian otomatis). Yang mati tidak memakai RAM atau CPU, dan alatnya tidak tersedia. terpasang: paket Debian-nya ada di STB. bisa_copot: paketnya bisa dibuang dengan modul_copot.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				out := []map[string]any{}
 				for i := range daftarModul {
@@ -326,6 +348,7 @@ func (p *Panel) opsModul() []*Operasi {
 					ada, _ := p.mesinPlugin.Modul(m)
 					x := map[string]any{"id": m.ID, "nama": m.Nama, "ket": m.Ket, "kelompok": m.Kelompok, "disk_mb": m.Disk, "ram_mb": m.RAM, "paket": m.Paket,
 						"atur": m.Atur, "terpasang": ada, "aktif": p.modulAktif(m.ID), "rinci": ""}
+					x["bisa_copot"] = ada && x["aktif"] == false && polaCopot.MatchString(m.ID)
 					if x["aktif"] == true {
 						x["rinci"] = p.rinciModul(m.ID)
 					}
@@ -395,6 +418,21 @@ func (p *Panel) opsModul() []*Operasi {
 				}
 				return beres("%s dimatikan", m.Nama), nil
 			}},
+		{ID: "modul_copot", Judul: "Copot paket bagian panel", Metode: "POST", Jalur: "/modul/{id}/copot", Izin: IzinPenuh,
+			Param: []Param{{Nama: "id", Jenis: "string", Ket: "database, container, atau desktop (browser untuk layar HDMI)", Wajib: true, Pola: polaCopot, PolaKet: "pilih database, container, atau desktop"}},
+			Ket:   "Membuang paket Debian satu bagian yang sedang mati, supaya penyimpanan STB lega. Bagiannya tetap ada di daftar dan paketnya diunduh lagi saat dinyalakan. Isi database, container, image, dan setelan tidak dihapus. Ditolak kalau bagiannya masih menyala. Berjalan sebagai tugas.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				m := cariModul(a.S("id"))
+				if p.modulAktif(m.ID) {
+					return nil, galat(409, "%s masih menyala. Matikan dulu", m.Nama)
+				}
+				if ada, _ := p.mesinPlugin.Modul(m); !ada {
+					return nil, galat(409, "%s memang belum terpasang", m.Nama)
+				}
+				return p.tugas.Mulai("Mencopot "+m.Nama, 45*time.Minute, func(ctx context.Context, lapor func(string)) (any, error) {
+					return map[string]any{"pesan": m.Nama + " dicopot dari STB", "modul": m.ID}, p.copotBagian(ctx, m.ID, lapor)
+				})
+			}},
 	}
 }
 
@@ -424,7 +462,16 @@ func (mesinPluginAsli) Unit(ctx context.Context, unit []string, nyala bool) erro
 }
 
 func (mesinPluginAsli) Pasang(ctx context.Context, id []string, lapor func(string)) error {
-	unit := "azzuramodul@" + strings.Join(id, "-") + ".service"
+	return mulaiModul(ctx, strings.Join(id, "-"), lapor)
+}
+
+func (mesinPluginAsli) Copot(ctx context.Context, id string, lapor func(string)) error {
+	return mulaiModul(ctx, awalanCopot+id, lapor)
+}
+
+// mulaiModul menjalankan azzuramodul@.service sampai selesai dan meneruskan kemajuannya.
+func mulaiModul(ctx context.Context, nama string, lapor func(string)) error {
+	unit := "azzuramodul@" + nama + ".service"
 	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", unit)
 	selesai := ikutiBerkas(logModul, lapor)
 	_, err := jalankan(ctx, nil, "systemctl", "start", unit)
@@ -541,8 +588,14 @@ func ikutiBerkas(berkas string, lapor func(string)) (selesai func() string) {
 
 // ---- dijalankan azzuramodul@.service sebagai root, di luar kotak pasir panel ----
 
+const awalanCopot = "copot-"
+
 // pasangModul memasang paket Debian satu atau beberapa bagian sekaligus, misalnya "database-container".
+// Nama berawalan "copot-" berarti sebaliknya: paket satu bagian dibuang.
 func pasangModul(nama string) error {
+	if id, ya := strings.CutPrefix(nama, awalanCopot); ya {
+		return copotModul(id)
+	}
 	paket, unit := []string{}, []string{}
 	for _, id := range strings.Split(nama, "-") {
 		m := cariModul(id)
@@ -581,6 +634,7 @@ func pasangModul(nama string) error {
 		if err := pasang(); err != nil {
 			return err
 		}
+		_ = jalankanApt("clean") // berkas .deb yang baru diunduh tidak dipakai lagi
 	}
 	jalan := func(arg ...string) error {
 		b, err := exec.Command("systemctl", arg...).CombinedOutput()
@@ -597,6 +651,90 @@ func pasangModul(nama string) error {
 		return jalan("restart", unitMaria)
 	}
 	return nil
+}
+
+// copotModul membuang paket satu bagian beserta paket yang ikut terpasang hanya karena bagian itu.
+// Yang dibuang dihitung sendiri, bukan dengan "apt autoremove" begitu saja: paket yang sudah tidak terpakai sebelum ini,
+// dan paket yang dipasang orang sendiri, bukan urusan panel dan tidak disentuh.
+func copotModul(id string) error {
+	m := cariModul(id)
+	if m == nil || !polaCopot.MatchString(id) {
+		return fmt.Errorf("bagian %q tidak bisa dicopot", id)
+	}
+	if len(m.unit) > 0 { // unit yang berkasnya sudah tidak ada dilewati saja
+		_ = exec.Command("systemctl", append([]string{"--quiet", "disable", "--now"}, m.unit...)...).Run()
+	}
+	dipakai, mesin := []string{}, mesinPluginAsli{}
+	for i := range daftarModul {
+		if x := &daftarModul[i]; x.ID != id && len(x.Paket) > 0 {
+			if _, nyala := mesin.Modul(x); nyala {
+				dipakai = append(dipakai, x.Paket...)
+			}
+		}
+	}
+	kurang, paket := paketKurang(m.Paket), []string{}
+	for _, x := range m.Paket {
+		if !slices.Contains(kurang, x) && !slices.Contains(dipakai, x) {
+			paket = append(paket, x)
+		}
+	}
+	if len(paket) == 0 {
+		fmt.Println("Tidak ada paket yang perlu dicopot")
+		return nil
+	}
+	dasar, err := simulasiApt("autoremove")
+	if err != nil {
+		return err
+	}
+	semua, err := simulasiApt(append([]string{"remove", "--auto-remove"}, paket...)...)
+	if err != nil {
+		return err
+	}
+	sendiri, _ := exec.Command("apt-mark", "showmanual").Output()
+	manual, buang := strings.Fields(string(sendiri)), []string{}
+	for _, x := range semua {
+		switch {
+		case slices.Contains(dasar, x) && !slices.Contains(paket, x):
+		case slices.Contains(dipakai, x):
+			return fmt.Errorf("paket %s masih dipakai bagian lain yang menyala, jadi tidak ada yang dicopot", x)
+		case slices.Contains(manual, x) && !slices.Contains(paket, x):
+			return fmt.Errorf("paket %s yang dipasang sendiri di STB ini membutuhkan %s, jadi tidak ada yang dicopot", x, strings.Join(paket, ", "))
+		default:
+			buang = append(buang, x)
+		}
+	}
+	if len(buang) == 0 {
+		fmt.Println("Tidak ada paket yang perlu dicopot")
+		return nil
+	}
+	fmt.Printf("Mencopot %d paket: %s\n", len(buang), potong(strings.Join(buang, ", "), 150))
+	if err := jalankanApt(append([]string{"-y", "remove"}, buang...)...); err != nil {
+		return err
+	}
+	_ = jalankanApt("clean")
+	return nil
+}
+
+// simulasiApt memberi nama paket yang akan dibuang sebuah perintah apt-get, tanpa mengubah apa pun.
+func simulasiApt(arg ...string) ([]string, error) {
+	c := exec.Command("apt-get", append([]string{"-s", "-q"}, arg...)...)
+	c.Env = append(os.Environ(), "LC_ALL=C.UTF-8")
+	b, err := c.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("apt-get tidak bisa menghitung paket yang dicopot: %s", potong(barisAkhir(string(b)), 300))
+	}
+	return paketDibuang(string(b)), nil
+}
+
+// paketDibuang membaca baris "Remv nama [versi]" dari keluaran apt-get -s.
+func paketDibuang(s string) []string {
+	out := []string{}
+	for _, l := range strings.Split(s, "\n") {
+		if f := strings.Fields(l); len(f) > 1 && f[0] == "Remv" {
+			out = append(out, f[1])
+		}
+	}
+	return out
 }
 
 func paketKurang(paket []string) []string {
@@ -650,6 +788,8 @@ func terjemahApt(l string) string {
 		return "Membuka " + strings.Split(f[1], ":")[0]
 	case strings.HasPrefix(l, "Setting up ") && len(f) > 2:
 		return "Menyiapkan " + strings.Split(f[2], ":")[0]
+	case strings.HasPrefix(l, "Removing ") && len(f) > 1:
+		return "Mencopot " + strings.Split(f[1], ":")[0]
 	}
 	return ""
 }
