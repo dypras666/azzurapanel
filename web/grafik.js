@@ -2,8 +2,6 @@
 import { tj } from './bahasa.js';
 import { h, angka, jam } from './dom.js';
 
-const T = 188;
-
 // batasRapi memilih puncak sumbu yang enak dibaca, misalnya 100 KB/d, bukan 97,3 KB/d.
 function batasRapi(maks, dasar) {
   if (maks <= 0) return dasar;
@@ -12,9 +10,10 @@ function batasRapi(maks, dasar) {
   return dasar * p;
 }
 
-export function grafik({ judul, seri, puncak, dasar = 10, tulis }) {
+// tinggi dalam piksel. Yang lebih tinggi dipakai di halaman yang lega.
+export function grafik({ judul, seri, puncak, dasar = 10, tulis, tinggi: T = 188 }) {
   const legenda = h('ul.legenda');
-  const kanvas = h('svg.lukisan', { role: 'img', tabindex: '0', 'aria-label': judul });
+  const kanvas = h('svg.lukisan', { role: 'img', tabindex: '0', 'aria-label': judul, gaya: { height: T + 'px' } });
   const petunjuk = h('div.petunjuk', { hidden: true });
   const badanTabel = h('div.gulir', { tabindex: '0' });
   const tabel = h('details', { ontoggle: () => tabel.open && isiTabel() }, h('summary', null, tj('Lihat sebagai tabel')), badanTabel);

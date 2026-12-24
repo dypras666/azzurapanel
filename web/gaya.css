@@ -427,6 +427,10 @@ dialog.bening::backdrop { background: rgb(8 20 36 / .12); }
 .meter-kisi + .kecil { margin-top: .5rem; }
 
 /* ---- grafik ---- */
+.lalin { display: grid; gap: 1rem; margin-top: 1rem; }
+.lalin > * { min-width: 0; }
+@media (min-width: 900px) { .lalin { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lalin > .lebar { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .daftar .tombol.boleh-hilang { display: none; } }
 .grafik { position: relative; padding: .875rem 1rem .5rem; }
 .grafik figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .125rem 1rem; margin-bottom: .5rem; }
 .legenda { display: flex; flex-wrap: wrap; gap: .125rem 1rem; font-size: .8125rem; color: var(--redup); }
@@ -434,7 +438,7 @@ dialog.bening::backdrop { background: rgb(8 20 36 / .12); }
 .legenda b { color: var(--teks); font-weight: 600; font-variant-numeric: tabular-nums; }
 .kunci-seri { width: 14px; height: 3px; border-radius: 2px; background: var(--seri-1); flex: none; }
 .kunci-seri.s2 { background: var(--seri-2); }
-.lukisan { display: block; width: 100%; height: 188px; touch-action: pan-y; }
+.lukisan { display: block; width: 100%; touch-action: pan-y; }
 .lukisan .kisi { stroke: var(--kisi); stroke-width: 1; }
 .lukisan text { fill: var(--redup); font: 400 11px var(--huruf); font-variant-numeric: tabular-nums; }
 .lukisan .garis { fill: none; stroke: var(--seri-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
