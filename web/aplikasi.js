@@ -52,7 +52,7 @@ function lembarApp(nama, tutup) {
     const a = await minta('GET', 'aplikasi/' + en(nama));
     // Selama belum pernah jalan, yang berguna adalah catatan pemasangannya.
     const di = bagian || (a.keadaan === 'belum dipasang' || (a.sibuk && a.keadaan !== 'jalan') ? 'pasang' : 'jalan');
-    const [log, d] = await Promise.all([coba(minta('GET', `aplikasi/${en(nama)}/log?bagian=${di}&baris=200`)), coba(ambil('alamat', 15000))]), luar = info.dari_internet && d.alamat?.find((x) => x.tujuan === 'aplikasi' && x.nama === nama), env = Object.keys(a.env || {}), siap = a.keadaan !== 'belum dipasang', r = a.hasil || {};
+    const [log, d] = await Promise.all([coba(minta('GET', `aplikasi/${en(nama)}/` + (di === 'perintah' ? 'perintah?baris=200' : `log?bagian=${di}&baris=200`))), coba(ambil('alamat', 15000))]), luar = info.dari_internet && d.alamat?.find((x) => x.tujuan === 'aplikasi' && x.nama === nama), env = Object.keys(a.env || {}), siap = a.keadaan !== 'belum dipasang', r = a.hasil || {};
     const aksi = async (e, x) => { await aksiApp(e, nama, x); L.segarkan(); };
     return [
       a.sibuk ? memuat(tj('Sedang dikerjakan')) : h('div.deret', null,
@@ -81,12 +81,24 @@ function lembarApp(nama, tutup) {
         h('p.antara', null, a.github ? [tj('Diambil dari '), h('a', { href: a.github, target: '_blank', rel: 'noopener' }, a.github.replace(/^https:\/\/github\.com\//, '')), '. '] : null, tj('Foldernya '), h('code', null, '/srv/aplikasi/' + nama), '.'),
         h('div.deret', null, tombol(tj('Lihat berkas'), () => berkasApp(nama, a.jenis, L), { ikon: 'log' }), tombol(tj('Unggah'), () => unggahApp(nama, a.jenis), { ikon: 'unggah' }),
           a.github ? tombol(tj('Ambil yang terbaru'), (e) => pasangApp(e, nama, true), { ikon: 'unduh' }) : siap && tombol(tj('Pasang ulang'), (e) => pasangApp(e, nama), { ikon: 'ulang' }))),
-      h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Log')), h('div.pilah', { role: 'group', 'aria-label': tj('Isi log') }, [['jalan', tj('Aplikasi')], ['pasang', tj('Pemasangan')]].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === di), onclick: () => { bagian = k; L.segarkan(); } }, t)))),
+      a.mesin?.azzuraphp && bagianPerintah(a, () => { bagian = 'perintah'; L.segarkan(); }, () => L.hidup && L.segarkan()),
+      h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Log')), h('div.pilah', { role: 'group', 'aria-label': tj('Isi log') }, [['jalan', tj('Aplikasi')], ['pasang', tj('Pemasangan')], a.mesin?.azzuraphp && ['perintah', tj('Perintah')]].filter(Boolean).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === di), onclick: () => { bagian = k; L.segarkan(); } }, t)))),
         log.gagal ? kotakGalat(log.gagal) : kotakLog(log.log, tj('Log aplikasi'))),
     ];
   }, 4000);
   return L;
 }
+
+// Hanya untuk aplikasi PHP. Kolomnya diganti yang baru saat sarannya muncul dan setelah dipakai. Selain itu ketikannya dibiarkan.
+const bagianPerintah = (a, mulai, selesai) => h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Perintah'))),
+  h('p.antara', null, a.saran_perintah ? tj('Proyek Laravel ini belum punya kunci enkripsi dan tabel database, jadi situsnya belum bisa dibuka. Perintah di bawah membuat keduanya.')
+    : tj('Dijalankan di folder aplikasi dengan PHP dan variabelnya, paling lama 10 menit. Tidak ada yang bisa menjawab pertanyaannya, jadi pakai pilihan seperti --force.')),
+  h('form.samping', { onsubmit: (e) => {
+    e.preventDefault();
+    const perintah = e.target.elements.perintah.value.trim();
+    if (perintah) kerjakan(e.submitter, async () => { pantau(await minta('POST', `aplikasi/${en(a.nama)}/perintah`, { perintah }), selesai); mulai(); });
+  } }, kolom({ name: 'perintah', kunci: a.saran_perintah ? 'saran' : 'perintah', nilai: a.saran_perintah || '', placeholder: 'php artisan migrate --force', 'aria-label': tj('Perintah'), maxlength: 2000 }),
+  h('button.tombol', { type: 'submit', disabled: a.sibuk }, tj('Jalankan'))));
 
 async function hapusApp(e, nama, L) {
   const t = e.currentTarget, ikut = h('input', { type: 'checkbox' });
@@ -108,7 +120,7 @@ function unggahApp(nama, jenis) {
   const L = lembar(tj('Unggah kode ') + nama, { keras: true }), berkas = h('input', { type: 'file', accept: '.zip,.tar.gz,.tgz', name: 'berkas' }), next = jenis === 'next';
   L.isi(formulir([next && petunjukNext(), ruang(tj('Berkas'), berkas, next ? tj('Build lama diganti seluruhnya. Situs mati beberapa detik saat dinyalakan ulang.')
     : jenis === 'go' ? tj('Arsip .zip atau .tar.gz berisi proyeknya, termasuk go.mod dan go.sum. Kode Go yang lama diganti, berkas lain dibiarkan.')
-    : jenis === 'php' ? tj('Arsip .zip atau .tar.gz berisi proyeknya, beserta folder vendor kalau memakai Composer. Berkas yang bernama sama akan ditimpa.')
+    : jenis === 'php' ? tj('Arsip .zip atau .tar.gz berisi proyeknya. Folder vendor boleh tidak ikut, nanti dipasang Composer di STB. Berkas yang bernama sama akan ditimpa.')
     : tj('Arsip .zip atau .tar.gz berisi proyeknya, tanpa node_modules. Berkas yang bernama sama akan ditimpa, lalu aplikasi dipasang ulang.'))], async (f, t) => {
     if (!berkas.files[0]) throw new Error(tj('Pilih berkasnya dulu.'));
     pantau(await kirimKode(nama, berkas.files[0], t));
@@ -238,7 +250,7 @@ async function siapkanAppBaru(L) {
     rBerkas.hidden = !diunggah();
     rNext.hidden = rBerkas.hidden || !next;
     rBerkas.querySelector('.bantu').textContent = { next: tj('Berkas situs.tar.gz tadi. Paling besar 512 MB.'), go: tj('Arsip proyek Go-nya, termasuk go.mod dan go.sum. Bangun pertama di STB bisa beberapa menit.'),
-      php: tj('Arsip .zip atau .tar.gz berisi proyeknya, beserta folder vendor kalau memakai Composer. Paling besar 512 MB.') }[o.jenis.value] || tj('Isi proyeknya, tanpa node_modules. Paling besar 512 MB.');
+      php: tj('Arsip .zip atau .tar.gz berisi proyeknya. Folder vendor boleh tidak ikut, nanti dipasang Composer di STB. Paling besar 512 MB.') }[o.jenis.value] || tj('Isi proyeknya, tanpa node_modules. Paling besar 512 MB.');
     rDB.hidden = sumber === 'web' || sumber === 'api-sqlite' || sumber === 'cbt-offline';
     db.options[0].hidden = db.options[0].disabled = sumber === 'api-mariadb';
     if (sumber === 'api-mariadb' && !db.value && server.length) db.value = server[0].nama;

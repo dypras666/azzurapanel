@@ -17,13 +17,16 @@ import (
 
 // ---- mesin ----
 
-// TestPaketPHP memeriksa daftar paket yang ikut di dalam panel.
-var azzuraphpAsli = azzuraphpTeruji // sebelum diganti tiruannya di init
+var azzuraphpAsli, composerAsli = azzuraphpTeruji, composerTeruji // sebelum diganti tiruannya di init
 
+// TestPaketPHP memeriksa daftar paket yang ikut di dalam panel.
 func TestPaketPHP(t *testing.T) {
 	t.Parallel()
 	polaCap := regexp.MustCompile(`^[0-9a-f]{64}$`)
 	if r := azzuraphpAsli["arm64"]; r.versi == "" || r.ukuran <= 0 || !polaCap.MatchString(r.cap) || !strings.HasSuffix(r.alamat, "/v"+r.versi+"/azzuraphp-linux-arm64") {
+		t.Errorf("%+v", r)
+	}
+	if r := composerAsli; r.versi == "" || r.ukuran <= 0 || !polaCap.MatchString(r.cap) || !strings.HasSuffix(r.alamat, "/"+r.versi+"/composer.phar") {
 		t.Errorf("%+v", r)
 	}
 	m := map[string]map[string]rilisPHP{}
@@ -110,7 +113,7 @@ func TestMesinPHP(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 	folder := filepath.Join(u.p.folderPHP, "8.3")
-	if l, mau := bukaUji(t, folder), []string{"bin/azzuraphp", "bin/php", "bin/php-fpm", "lib/libxml2.so.16", "modul/mysqlnd.so", "modul/pdo.so", "modul/pdo_mysql.so", "php", "php-fpm", "php.ini", "versi.json"}; !slices.Equal(l, mau) {
+	if l, mau := bukaUji(t, folder), []string{"bin/azzuraphp", "bin/php", "bin/php-fpm", "composer", "lib/libxml2.so.16", "modul/mysqlnd.so", "modul/pdo.so", "modul/pdo_mysql.so", "php", "php-fpm", "php.ini", "versi.json"}; !slices.Equal(l, mau) {
 		t.Errorf("isi mesin: %v", l)
 	}
 	ini, _ := os.ReadFile(filepath.Join(folder, "php.ini"))
@@ -129,7 +132,7 @@ func TestMesinPHP(t *testing.T) {
 		}
 	}
 	hanya("8.3")
-	if l := daftar(); l[1].Versi != "8.3.38" || l[1].Azzuraphp != "0.1.0" || l[1].Ukuran < 1_300_000 || l[1].Usang {
+	if l := daftar(); l[1].Versi != "8.3.38" || l[1].Azzuraphp != "0.1.0" || l[1].Ukuran < 1_500_000 || l[1].Usang {
 		t.Errorf("%+v", l)
 	}
 	if x := u.selesai("POST", alamat, map[string]any{"seri": "8.3"}); x.Keadaan != "selesai" || len(x.Pesan) != 0 {
@@ -162,19 +165,21 @@ func TestMesinPHP(t *testing.T) {
 		t.Errorf("%+v", x)
 	}
 	hanya("8.3")
-	// Kalau yang berganti hanya azzuraphp, paket PHP-nya tidak diunduh lagi.
+	// Kalau yang berganti hanya azzuraphp atau Composer, paket PHP-nya tidak diunduh lagi.
 	utuh, ukuran := bukaUji(t, folder), u.p.versiPHP("8.3").Ukuran
 	b, _ := os.ReadFile(filepath.Join(folder, "versi.json"))
 	b = bytes.Replace(b, []byte(`"sidik":"`), []byte(`"sidik":"x`), 1)
-	if err := errorPertama(os.WriteFile(filepath.Join(folder, "versi.json"), b, 0o644), os.WriteFile(filepath.Join(folder, "bin", "azzuraphp"), []byte("lama"), 0o755)); err != nil {
+	if err := errorPertama(os.WriteFile(filepath.Join(folder, "versi.json"), b, 0o644), os.WriteFile(filepath.Join(folder, "bin", "azzuraphp"), []byte("lama"), 0o755), os.WriteFile(filepath.Join(folder, "composer"), []byte("lama"), 0o755)); err != nil {
 		t.Fatal(err)
 	}
 	x := u.selesai("POST", alamat, map[string]any{"seri": "8.3"})
-	if pesan := strings.Join(x.Pesan, "|"); x.Keadaan != "selesai" || strings.Contains(pesan, "Mengunduh PHP") || !strings.Contains(pesan, "Mengunduh azzuraphp") || !strings.Contains(pesan, "Menguji PHP") {
+	if pesan := strings.Join(x.Pesan, "|"); x.Keadaan != "selesai" || strings.Contains(pesan, "Mengunduh PHP") || !strings.Contains(pesan, "Mengunduh azzuraphp") || !strings.Contains(pesan, "Mengunduh Composer 2.11.4") || !strings.Contains(pesan, "Menguji PHP") {
 		t.Errorf("%+v", x)
 	}
-	if st, err := os.Stat(filepath.Join(folder, "bin", "azzuraphp")); err != nil || st.Size() != azzuraphpTeruji[runtime.GOARCH].ukuran {
-		t.Errorf("azzuraphp tidak terganti: %v %v", st, err)
+	for _, a := range daftarAlatPHP() {
+		if st, err := os.Stat(filepath.Join(folder, filepath.FromSlash(a.tempat))); err != nil || st.Size() != a.ukuran {
+			t.Errorf("%s tidak terganti: %v %v", a.nama, st, err)
+		}
 	}
 	if l := daftar(); l[1].Usang || l[1].Ukuran != ukuran || !slices.Equal(bukaUji(t, folder), utuh) {
 		t.Errorf("%+v", l)
@@ -277,22 +282,6 @@ func TestFolderWebPHP(t *testing.T) {
 			t.Errorf("%v %q: galat %v, harusnya memuat %q", x.isi, x.jalankan, err, x.galat)
 		}
 	}
-	for isi, galat := range map[string]string{
-		`{"require":{"php":">=8.2","ext-pdo":"*"}}`: "",
-		`{"name":"toko/kasir"}`:                     "",
-		`{"require":{"monolog/monolog":"^3"}}`:      "folder vendor belum ada",
-		`{rusak`:                                    "composer.json tidak terbaca",
-	} {
-		f := petaUji("public/index.php", "composer.json")
-		f["composer.json"].Data = []byte(isi)
-		if err := cekComposer(f); (galat == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), galat) {
-			t.Errorf("%s: %v", isi, err)
-		}
-		f["vendor/autoload.php"] = f["public/index.php"]
-		if err := cekComposer(f); err != nil {
-			t.Errorf("%s: pustakanya sudah ikut, tetapi %v", isi, err)
-		}
-	}
 }
 
 func TestArgPHP(t *testing.T) {
@@ -350,10 +339,24 @@ func TestAplikasiPHP(t *testing.T) {
 	if x := kirim(map[string]string{"src/a.php": "<?php"}); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "tidak ketemu index.php") {
 		t.Errorf("%+v", x)
 	}
-	if x := kirim(map[string]string{"public/index.php": "<?php", "composer.json": `{"require":{"slim/slim":"^4"}}`}); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "folder vendor belum ada") {
+	if x := kirim(map[string]string{"public/index.php": "<?php", "composer.json": "{rusak"}); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "composer.json tidak terbaca") {
 		t.Errorf("%+v", x)
 	}
-	x := kirim(map[string]string{"public/index.php": "<?php", "vendor/autoload.php": "<?php", "vendor/slim/slim/a.php": "<?php"})
+	// Pustakanya dipasang Composer kalau tidak ikut di arsipnya, dan tidak disentuh lagi selama daftarnya tidak berganti.
+	for _, y := range []struct {
+		isi        map[string]string
+		ada, tidak string
+	}{
+		{map[string]string{"composer.json": `{"require":{"slim/slim":"^4"}}`, "composer.lock": `{"packages":[{"name":"slim/slim","version":"4.15.1"}]}`}, "Installing slim/slim (4.15.1)", "disusun"},
+		{map[string]string{"src/a.php": "<?php // baru"}, "tidak berubah", "Installing"},
+		{map[string]string{"composer.lock": `{"packages":[{"name":"slim/slim","version":"4.16.0"}]}`}, "Installing slim/slim (4.16.0)", "tidak berubah"},
+		{map[string]string{"composer.json": `{"require":{"slim/slim":"^5"}}`, "vendor/autoload.php": "<?php // dari PC"}, "sudah ikut", "Installing"},
+	} {
+		if x := kirim(y.isi); x.Keadaan != "selesai" || !strings.Contains(strings.Join(x.Pesan, "|"), y.ada) || strings.Contains(strings.Join(x.Pesan, "|"), y.tidak) {
+			t.Errorf("%v: %+v", y.isi, x)
+		}
+	}
+	x := kirim(map[string]string{"public/index.php": "<?php", "vendor/slim/slim/a.php": "<?php"})
 	if pesan := strings.Join(x.Pesan, "|"); x.Keadaan != "selesai" || !strings.Contains(pesan, "Folder web: public") || !strings.Contains(pesan, "Membuka halaman depan") || strings.Contains(pesan, "Mengunduh") {
 		t.Fatalf("%+v", x) // mesinnya sudah terpasang sejak unggahan pertama
 	}
@@ -388,8 +391,11 @@ func TestAplikasiPHP(t *testing.T) {
 			t.Errorf("%s: %d %s", isi, r.StatusCode, b)
 		}
 	}
-	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "dari-github", "jenis": "php", "sumber": "github", "github": "https://github.com/contoh/toko"}); x.Keadaan != "selesai" {
+	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "dari-github", "jenis": "php", "sumber": "github", "github": "https://github.com/contoh/toko", "database": serverUtama}); x.Keadaan != "selesai" {
 		t.Errorf("%+v", x)
+	}
+	if s, err := u.p.spekApp("dari-github"); err != nil || !strings.HasSuffix(s.Env["DB_URL"], "/dari_github") || s.Env["DB_URL"] != s.Env["DATABASE_URL"] || s.Env["DB_CONNECTION"] != "mysql" {
+		t.Errorf("%v %+v", err, s)
 	}
 	if x := u.selesai("PUT", "/api/v1/aplikasi/dari-github", map[string]any{"jenis": "bun", "bun": "1.5.0"}); x.Keadaan != "gagal" { // kodenya PHP, jadi Bun tidak menemukan berkas utamanya
 		t.Errorf("%+v", x)
@@ -406,7 +412,7 @@ func TestUjiPHPTidakSah(t *testing.T) {
 			t.Errorf("%q: %v", x, err)
 		}
 	}
-	if h := (rilisPHP{Paket: []paketPHP{{Cap: "a"}, {Cap: "b"}}}).sidik(""); len(h) != 12 || h == (rilisPHP{Paket: []paketPHP{{Cap: "b"}, {Cap: "a"}}}).sidik("") {
+	if h := (rilisPHP{Paket: []paketPHP{{Cap: "a"}, {Cap: "b"}}}).sidik(); len(h) != 12 || h == (rilisPHP{Paket: []paketPHP{{Cap: "b"}, {Cap: "a"}}}).sidik() {
 		t.Error("sidik harus berganti kalau paketnya berganti")
 	} else if _, err := hex.DecodeString(h); err != nil {
 		t.Error(err)

@@ -166,7 +166,7 @@ func TestAlurAplikasi(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 	s, err := u.p.spekApp("toko-api")
-	if err != nil || s.Port != 3000 || s.Bun != "1.5.0" || s.MemoriMB != 256 || !s.Otomatis || s.Env["PORT"] != "" || !strings.HasPrefix(s.Env["DATABASE_URL"], "mysql://toko_api:") || !strings.HasSuffix(s.Env["DATABASE_URL"], "@127.0.0.1:3306/toko_api") {
+	if err != nil || s.Port != 3000 || s.Bun != "1.5.0" || s.MemoriMB != 256 || !s.Otomatis || s.Env["PORT"] != "" || s.Env["DB_URL"] != "" || !strings.HasPrefix(s.Env["DATABASE_URL"], "mysql://toko_api:") || !strings.HasSuffix(s.Env["DATABASE_URL"], "@127.0.0.1:3306/toko_api") {
 		t.Fatalf("%v %+v", err, s)
 	}
 	sandi := strings.Split(strings.Split(s.Env["DATABASE_URL"], ":")[2], "@")[0]

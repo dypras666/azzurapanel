@@ -69,7 +69,7 @@ func main() {
 		fmt.Println(Versi)
 	case "sehat": // dipakai pemasang untuk menunggu panel siap
 		err = cekSehat(*alamat)
-	case "app": // dipanggil layanan azzura-app@, azzura-siap@, dan azzura-bun@
+	case "app": // dipanggil layanan azzura-app@, azzura-siap@, azzura-perintah@, dan azzura-bun@
 		if f.NArg() != 2 {
 			err = errors.New("perintah ini hanya untuk dipakai systemd")
 			break
