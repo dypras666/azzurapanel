@@ -1,5 +1,7 @@
 # AzzuraPanel
 
+**Bahasa Indonesia** · [English](README.en.md)
+
 Panel server yang ringan untuk STB dan server kecil berprosesor arm64. Satu program tanpa ketergantungan: halaman web yang nyaman di HP, API, dan MCP ada di dalamnya. Panelnya sendiri memakai 15 sampai 20 MB RAM.
 
 ![Ringkasan](docs/layar-ringkasan.png)
