@@ -42,7 +42,7 @@ type bagianNext struct {
 // nextTeruji sudah dicoba di STB, dengan sidik jari dari halaman rilisnya masing-masing.
 var nextTeruji = map[string][]bagianNext{
 	"arm64": {
-		{"azzuranext", "azzuranext", rilisProgram{"0.2.1", "https://github.com/dypras666/azzuranext/releases/download/v0.2.1/azzuranext-linux-arm64", "b22016e89c6f35b5107a14c627f15541ba449f383835000e82d48733db4b3991", 4153992}, ""},
+		{"azzuranext", "azzuranext", rilisProgram{"0.2.2", "https://github.com/dypras666/azzuranext/releases/download/v0.2.2/azzuranext-linux-arm64", "4c1813a3ce0a7880a16c13cbf894f8a09482617104e16dad7b3a48ad1c8892a1", 4154696}, ""},
 		{"node", "Node", rilisProgram{"24.24.0", "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.gz", "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8", 58151492}, "node-v24.24.0-linux-arm64/bin/node"},
 	},
 }
