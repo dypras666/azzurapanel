@@ -159,7 +159,7 @@ func panelSitus(folder string) (*Panel, *http.Cookie, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if _, err := p.pasangPlugin(contextLatar, m, "", nil, func(string) {}); err != nil {
+		if _, err := p.pasangPlugin(contextLatar, m, "", "", nil, func(string) {}); err != nil {
 			return nil, nil, err
 		}
 	}
