@@ -84,6 +84,7 @@ func luncurkan(mode, nama string) error {
 		if err != nil {
 			return err
 		}
+		buangBasi(folder, path.Join(folder, situs))
 		return fmt.Errorf("menjalankan azzuranext: %w", gantiProses(FolderNext+"/azzuranext", []string{"azzuranext", path.Join(folder, situs)}, env))
 	}
 	arg, err := argJalan(s, folder)

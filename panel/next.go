@@ -377,22 +377,39 @@ func sisihkanLama(folder, sub string) error {
 }
 
 // bawaSimpanan memindahkan simpanan azzuranext ke hasil build yang baru. Gambar di sana masih berlaku, dan halamannya masih
-// cukup untuk bot, jadi tidak semuanya disusun lagi. azzuranext mengenali build dari nomornya. Kalau nomornya sama, halaman
-// lama akan dikira milik build ini, jadi simpanannya ditinggal.
+// cukup untuk bot, jadi tidak semuanya disusun lagi. Tanpa berkasHasil, folder ini sisa aplikasi yang sudah dihapus, dan
+// simpanannya bisa milik situs lain.
 func bawaSimpanan(folder, situs string) {
-	lama := os.DirFS(filepath.Join(folder, filepath.FromSlash(folderLama)))
-	kini, _ := os.ReadFile(filepath.Join(situs, ".next", "BUILD_ID"))
-	l, _ := fs.Glob(lama, "*/cache/azzuranext")
+	if _, err := os.Stat(filepath.Join(folder, filepath.FromSlash(berkasHasil))); err != nil || nomorSama(folder, situs) {
+		return
+	}
+	l, _ := fs.Glob(os.DirFS(filepath.Join(folder, filepath.FromSlash(folderLama))), "*/cache/azzuranext")
 	for _, x := range l {
-		dulu, _ := fs.ReadFile(lama, path.Join(path.Dir(path.Dir(x)), "BUILD_ID"))
-		if bytes.Equal(bytes.TrimSpace(dulu), bytes.TrimSpace(kini)) {
-			continue
-		}
 		a, b := filepath.Join(folder, filepath.FromSlash(folderLama), filepath.FromSlash(x)), filepath.Join(situs, ".next", "cache", "azzuranext")
 		// Kalau gagal, situsnya hanya mulai dari simpanan kosong.
 		if errorPertama(os.RemoveAll(b), os.MkdirAll(filepath.Dir(b), 0o755), os.Rename(a, b)) == nil {
 			return
 		}
+	}
+}
+
+// nomorSama benar kalau hasil build yang baru saja diganti bernomor sama dengan yang sekarang. azzuranext mengenali build dari
+// nomornya, jadi halaman lama akan dikira milik build ini.
+func nomorSama(folder, situs string) bool {
+	kini, _ := os.ReadFile(filepath.Join(situs, ".next", "BUILD_ID"))
+	lama := os.DirFS(filepath.Join(folder, filepath.FromSlash(folderLama)))
+	l, _ := fs.Glob(lama, "*/BUILD_ID")
+	return slices.ContainsFunc(l, func(x string) bool {
+		dulu, err := fs.ReadFile(lama, x)
+		return err == nil && bytes.Equal(bytes.TrimSpace(dulu), bytes.TrimSpace(kini))
+	})
+}
+
+// buangBasi dipanggil tepat sebelum azzuranext dijalankan. Selama build ditukar, pelayan lama masih melayani dan bisa menyimpan
+// halamannya di folder yang baru. Hasil build yang lama baru dihapus buangLama sesudah ini, jadi keadaan itu masih terlihat.
+func buangBasi(folder, situs string) {
+	if nomorSama(folder, situs) {
+		_ = os.RemoveAll(filepath.Join(situs, ".next", "cache", "azzuranext"))
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"maps"
 	"net/http"
@@ -220,7 +221,7 @@ func TestSimpananNext(t *testing.T) {
 		}
 		monorepo[n] = s
 	}
-	bawaan := situsNextDemo("empat")
+	dulu, bawaan := "", situsNextDemo("empat")
 	bawaan[".next/standalone"+simpanan+"dariPC/aa/x"] = "simpanan dari PC"
 	for _, x := range []struct {
 		build, situs string
@@ -232,7 +233,13 @@ func TestSimpananNext(t *testing.T) {
 		{"tiga", "apps/web", monorepo, true}, // letak situsnya berganti
 		{"tiga", "apps/web", monorepo, false},
 		{"empat", ".", bawaan, true},
+		{"lima", ".", situsNextDemo("lima"), false}, // aplikasinya pernah dihapus, jadi simpanannya milik situs lain
 	} {
+		if x.build == "lima" {
+			if err := os.Remove(filepath.Join(d, filepath.FromSlash(berkasHasil))); err != nil {
+				t.Fatal(err)
+			}
+		}
 		taruh(berkasUnggahan, string(tarDemo(x.isi)))
 		h, err := siapkanNext(contextUji, SpekAplikasi{Nama: "a", Jenis: appNext}, d, func(string, ...any) {})
 		if err != nil || h.Build != x.build || h.Berkas != x.situs {
@@ -250,6 +257,14 @@ func TestSimpananNext(t *testing.T) {
 		if harus := []string{awalan + "aaaaaaaaaaaa/bb/gambar"}; x.ikut && !slices.Equal(ada, harus) || !x.ikut && len(ada) > 0 {
 			t.Errorf("%s: simpanannya %v", x.build, ada)
 		}
+		// Pelayan lama masih sempat menyimpan halaman sebelum yang baru dijalankan.
+		taruh(awalan+"cccccccccccc/dd/halaman", "halaman")
+		buangBasi(d, filepath.Join(d, x.situs))
+		_, err = os.Stat(filepath.Join(d, filepath.FromSlash(awalan+"cccccccccccc/dd/halaman")))
+		if sama := x.build == dulu; errors.Is(err, os.ErrNotExist) != sama {
+			t.Errorf("%s sesudah %q: %v", x.build, dulu, err)
+		}
+		dulu = x.build
 		if err := os.RemoveAll(filepath.Join(d, filepath.FromSlash(awalan))); err != nil {
 			t.Fatal(err)
 		}
