@@ -1,0 +1,62 @@
+{
+	"id": "azzrmysqlrust",
+	"nama": "AzzrMySqlRust",
+	"versi": "1.0.0",
+	"ket": "Database berbahasa MySQL 8 yang ditulis dengan Rust (Wodenbase 1.1.5), dengan setelan khusus supaya muat di STB. Memakai RAM lebih sedikit dan menulis lebih cepat dari MariaDB, sedangkan membacanya setara. Masih baru dan pembuatnya menyarankan mulai dari data yang tidak penting, jadi pakai untuk mencoba saja.",
+	"kelompok": "database",
+	"jenis": "container",
+	"ukuran_mb": 370,
+	"ram_mb": 55,
+	"situs": "https://github.com/yzsind/wodenbase",
+	"container": {
+		"image": "docker.io/library/busybox:1.38.0-glibc@sha256:e4d2621adcb9d3faccbe09f959971a16c1b34e1fdeafa8b62d37f8b139abf67b",
+		"port": 3306,
+		"env": {
+			"SANDI": "{sandi}",
+			"WB_ROOT_PASSWORD": "{sandi}",
+			"WB_CLI_PASSWORD": "{sandi}",
+			"CACHE_MB": "{setelan.cache_mb}",
+			"SIDIK": "d92354fdaa8d96d72352283141ac3bc5c96f90447dd7f7b81ab2437ee01db2a3",
+			"WB_MAX_CONNECTIONS": "{setelan.koneksi}",
+			"WB_PERFORMANCE_SCHEMA": "off",
+			"WB_TOKIO_WORKERS": "1",
+			"WB_EVENT_WORKERS": "1",
+			"WB_BUFFER_POOL_IO_THREADS": "1",
+			"WB_PARALLEL_DEGREE": "1",
+			"WB_WORKLOAD_PRIORITY_ENABLED": "OFF",
+			"WB_BLOCKING_STACK_MB": "4",
+			"WB_BTREE_PAGE_LATCH_COUNT": "64",
+			"WB_UNDO_WRITE_SHARDS": "1",
+			"WB_UNDO_BUFFER_BYTES": "262144",
+			"WB_UNDO_MEM_CACHE_BYTES": "4194304",
+			"WB_WAL_SEGMENT_BYTES": "33554432",
+			"WB_DISK_RECOVERY_RESERVE_BYTES": "134217728",
+			"MIMALLOC_PURGE_DELAY": "0"
+		},
+		"volume": [
+			"data:/data"
+		],
+		"perintah": [
+			"sh",
+			"-c",
+			"eval \"$*\"",
+			"azzr",
+			"set -e; ln -sf libc.so.6 /lib/libdl.so.2; cd /data; N=wodenbase-1.1.5-linux-arm64; if [ ! -x $N/wodenbase ]; then echo 'Mengunduh Wodenbase 1.1.5'; rm -rf sementara; mkdir sementara; wget -qO sementara/w.tgz https://github.com/yzsind/wodenbase/releases/download/v1.1.5/$N.tar.gz; echo \"$SIDIK  sementara/w.tgz\" | sha256sum -c;",
+			"tar xzf sementara/w.tgz -C sementara $N/wodenbase $N/wodenbase-cli $N/LICENSE; rm -rf wodenbase-*; mv sementara/$N .; rm -rf sementara; fi;",
+			"export WB_BUFFER_POOL_PAGES=$((CACHE_MB*64)) WB_MEMORY_TARGET=$((CACHE_MB+48)); D='--port 3306 --data-dir /data/isi'; cli() { $N/wodenbase-cli --no-config --port 3306 \"$@\"; };",
+			"if [ ! -e akun-siap ]; then $N/wodenbase --host 127.0.0.1 $D & P=$!; T=0; until cli -e 'select 1' >/dev/null 2>&1; do T=$((T+1)); kill -0 $P; [ $T -lt 90 ]; sleep 1; done;",
+			"cli -e \"CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '$SANDI'\"; cli -e \"GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION\"; kill $P; wait $P || true; touch akun-siap; fi;",
+			"exec $N/wodenbase --host 0.0.0.0 $D"
+		],
+		"memori_mb": 256
+	},
+	"info": [
+		{"judul": "Alamat dari aplikasi di STB", "isi": "mysql://root:{sandi}@127.0.0.1:{port}/test"},
+		{"judul": "Alamat dari container lain", "isi": "mysql://root:{sandi}@host.containers.internal:{port}/test"},
+		{"judul": "Dari perangkat lain di rumah", "isi": "Server {ip}, port {port}, pengguna root, sandi {sandi}, database test. Jangan buka port ini ke internet."}
+	],
+	"setelan": [
+		{"nama": "koneksi", "judul": "Sambungan paling banyak", "jenis": "angka", "bawaan": "20", "min": 5, "maks": 50, "ket": "Jumlah sambungan aplikasi pada saat yang sama. Makin banyak yang aktif, makin besar RAM-nya."},
+		{"nama": "cache_mb", "judul": "RAM untuk cache data (MB)", "jenis": "angka", "bawaan": "16", "min": 8, "maks": 64, "ket": "Cukup 16 MB untuk aplikasi kecil. Naikkan kalau datanya besar dan sering dibaca."}
+	]
+}
