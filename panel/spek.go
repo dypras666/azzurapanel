@@ -37,10 +37,10 @@ var (
 // SpekAplikasi adalah setelan satu aplikasi. Disimpan di folder data panel, hanya bisa dibaca root.
 type SpekAplikasi struct {
 	Nama       string            `json:"nama"`
-	Jenis      string            `json:"jenis,omitempty"` // kosong: kode yang dijalankan Bun. appBiner: program jadi. appNext: situs Next.js
+	Jenis      string            `json:"jenis,omitempty"` // kosong: kode yang dijalankan Bun. appBiner: program jadi. appNext: situs Next.js. appGo: kode Go yang dibangun di STB
 	Bun        string            `json:"bun"`
 	Port       int               `json:"port"`
-	Jalankan   string            `json:"jalankan"` // berkas seperti index.ts, nama skrip di package.json, programnya, atau folder situs Next.js. Kosong: dicari sendiri
+	Jalankan   string            `json:"jalankan"` // berkas seperti index.ts, nama skrip di package.json, programnya, folder situs Next.js, atau folder package main. Kosong: dicari sendiri
 	Env        map[string]string `json:"env"`
 	MemoriMB   int               `json:"memori_mb"`
 	Kompilasi  bool              `json:"kompilasi"`

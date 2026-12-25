@@ -1,0 +1,20 @@
+# Membangun satu aplikasi Go. Terpisah dari azzura-siap@ karena hanya layanan ini yang boleh menulis simpanan bangun yang
+# dipakai bersama: perintah go tidak menjalankan kode aplikasi, sedangkan skrip pemasangan paket Bun bisa.
+[Unit]
+Description=Pembangunan aplikasi Go %i
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel app siap %i
+LoadCredential=spek:/var/lib/azzurapanel/aplikasi/%i.json
+BindPaths=/srv/aplikasi/%i
+ReadWritePaths=/opt/azzurapanel/go/simpanan
+TimeoutStartSec=30min
+Nice=10
+CPUWeight=30
+IOWeight=50
+MemoryMax=900M
+MemorySwapMax=600M
+OOMScoreAdjust=500
+IOAccounting=yes

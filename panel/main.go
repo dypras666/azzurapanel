@@ -132,7 +132,7 @@ func tampilkanKode(folder string, hapus bool) error {
 
 func layani(folder, alamat, aman, soket string, demo bool) error {
 	w := buatPodman(soket)
-	x := alat{sistem: &sistemAsli{akar: "/"}, wadah: w, maria: &mariaPodman{podman: w}, mesin: buatMesin(), tunnel: buatCloudflared(FolderCloudflared, folder), folderApp: FolderAplikasi, folderBun: FolderBun, folderNext: FolderNext,
+	x := alat{sistem: &sistemAsli{akar: "/"}, wadah: w, maria: &mariaPodman{podman: w}, mesin: buatMesin(), tunnel: buatCloudflared(FolderCloudflared, folder), folderApp: FolderAplikasi, folderBun: FolderBun, folderNext: FolderNext, folderGo: FolderGo,
 		mesinPlugin: mesinPluginAsli{}, folderPlugin: FolderPlugin, folderSkrip: FolderSkrip, folderSistem: "/", shell: bukaShell}
 	if demo {
 		// Mode demo tidak pernah dibuka ke jaringan.

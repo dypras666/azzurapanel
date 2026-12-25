@@ -33,6 +33,7 @@ type alat struct {
 	mesinPlugin          MesinPlugin
 	folderApp, folderBun string
 	folderNext           string // azzuranext dan Node
+	folderGo             string // alat bangun Go dan simpanannya
 	folderPlugin         string // data tiap plugin
 	folderSkrip          string // skrip plugin jenis alat
 	shell                func(ctx context.Context, kolom, baris int) (Shell, error)
@@ -93,7 +94,7 @@ func buatPanel(folder string, x alat) (*Panel, error) {
 	p.daftarkan()
 	p.muatSertifikat()
 	// Sisa berkas yang terputus saat STB mati mendadak.
-	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
+	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(p.folderGo, ".unduh-*"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
 		l, _ := filepath.Glob(pola)
 		for _, f := range l {
 			_ = os.RemoveAll(f)

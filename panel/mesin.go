@@ -29,7 +29,7 @@ type KeadaanApp struct {
 // Mesin menjalankan aplikasi sebagai layanan systemd.
 type Mesin interface {
 	Keadaan(ctx context.Context, nama []string) (map[string]KeadaanApp, error)
-	Siapkan(ctx context.Context, nama string) error
+	Siapkan(ctx context.Context, nama, jenis string) error
 	Atur(ctx context.Context, s SpekAplikasi) error
 	Aksi(ctx context.Context, nama, aksi string) error
 	Lepas(ctx context.Context, nama string) error
@@ -128,8 +128,11 @@ func (m *mesinSystemd) urai(nama, blok string) KeadaanApp {
 }
 
 // Siapkan memasang paket dan membangun aplikasi di layanan terpisah, dan menunggu sampai selesai.
-func (m *mesinSystemd) Siapkan(ctx context.Context, nama string) error {
+func (m *mesinSystemd) Siapkan(ctx context.Context, nama, jenis string) error {
 	unit := "azzura-siap@" + nama + ".service"
+	if jenis == appGo {
+		unit = "azzura-go@" + nama + ".service"
+	}
 	_, err := jalankan(ctx, nil, "systemctl", "start", unit)
 	if ctx.Err() != nil {
 		c, batal := context.WithTimeout(context.Background(), 30*time.Second)
@@ -189,7 +192,7 @@ func (m *mesinSystemd) Lepas(ctx context.Context, nama string) error {
 	if _, err := jalankan(ctx, nil, "systemctl", "--quiet", "disable", "--now", u); err != nil {
 		return err
 	}
-	_, _ = jalankan(ctx, nil, "systemctl", "stop", "azzura-siap@"+nama+".service")
+	_, _ = jalankan(ctx, nil, "systemctl", "stop", "azzura-siap@"+nama+".service", "azzura-go@"+nama+".service")
 	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", u)
 	_, err := jalankan(ctx, nil, "systemctl", "revert", u)
 	return err

@@ -29,7 +29,7 @@ const sandiUji = "kucing-lompat-42"
 
 func init() {
 	cepatDemo, putaranSandi = true, 1000
-	alamatRegistri, nextTeruji, _ = registriDemo()
+	alamatRegistri, nextTeruji, goTeruji, _ = registriDemo()
 	alamatCloudflare, alamatACME, _ = cloudflareDemo()
 	jedaTunnel, jedaPindai, jedaACME, jedaSebar = time.Millisecond, time.Millisecond, time.Millisecond, []time.Duration{0, 0}
 }
@@ -43,7 +43,12 @@ func buatUji(t *testing.T) *uji {
 		t.Fatal(err)
 	}
 	u := &uji{T: t, p: p, s: httptest.NewServer(p), token: map[string]string{}}
-	t.Cleanup(u.s.Close)
+	t.Cleanup(func() {
+		u.s.Close()
+		// Panel mencatat riwayat di latar setelah tugas selesai. Kuncinya ditahan seterusnya, supaya catatan yang terlambat
+		// tidak membuat berkas baru saat folder ujinya sedang dihapus.
+		p.riwayat.mu.Lock()
+	})
 	kode, _ := p.kodeAwal()
 	r, isi := u.minta("POST", "/api/v1/siapkan", map[string]any{"kode": kode, "sandi": sandiUji}, tajukWeb)
 	if r.StatusCode != 200 || len(r.Cookies()) != 1 {

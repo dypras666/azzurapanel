@@ -77,6 +77,8 @@ func luncurkan(mode, nama string) error {
 			return err
 		}
 		return fmt.Errorf("menjalankan %s: %w", program, gantiProses(folder+"/"+program, []string{program}, env))
+	case appGo:
+		return fmt.Errorf("menjalankan %s: %w", nama, gantiProses(folder+"/"+berkasProgram, []string{nama}, env))
 	case appNext:
 		situs, err := folderNext(os.DirFS(folder), s.Jalankan)
 		if err != nil {
@@ -127,8 +129,9 @@ func envAplikasi(s SpekAplikasi, folder string) []string {
 		m["TZ"] = tz
 	}
 	switch s.Jenis {
-	case appBiner:
+	case appBiner, appGo:
 		m["PATH"] = "/usr/local/bin:/usr/bin:/bin"
+		hematGo(m, s.MemoriMB)
 	case appNext:
 		m["PATH"] = FolderNext + ":/usr/local/bin:/usr/bin:/bin" // azzuranext mencari Node di sini
 	}
@@ -198,9 +201,15 @@ func siapkanAplikasi(s SpekAplikasi, folder, bun string, env []string, catatan *
 		b, _ := json.Marshal(h)
 		return os.WriteFile(berkasHasil, b, 0o644)
 	}
+	var susun susunan
+	if s.Jenis == appGo {
+		susun = susunGo(folder)
+	} else {
+		_ = os.Remove(berkasProgram)
+	}
 	if _, err := os.Stat(berkasUnggahan); err == nil {
 		lapor("Membuka berkas unggahan")
-		n, err := bukaArsip(berkasUnggahan, folder, nil)
+		n, err := bukaArsip(berkasUnggahan, folder, susun)
 		_ = os.Remove(berkasUnggahan)
 		if err != nil {
 			return err
@@ -208,12 +217,21 @@ func siapkanAplikasi(s SpekAplikasi, folder, bun string, env []string, catatan *
 		lapor("%d berkas dibuka", n)
 	} else if _, err := os.Stat(tandaAmbil); err == nil && s.GitHub != "" {
 		lapor("Mengambil kode dari %s", s.GitHub)
-		n, err := ambilGitHub(s.GitHub, folder)
+		n, err := ambilGitHub(s.GitHub, folder, susun)
 		if err != nil {
 			return err
 		}
 		lapor("%d berkas dibuka", n)
 		_ = os.Remove(tandaAmbil)
+	}
+	if s.Jenis == appGo {
+		h, err := pembangunGo{program: FolderGo + "/alat/bin/go", simpanan: FolderGo + "/simpanan", tmp: "/tmp", folder: folder, catatan: catatan}.siapkan(s.Jalankan)
+		if err != nil {
+			return err
+		}
+		_ = os.Remove(berkasAOT)
+		b, _ := json.Marshal(h)
+		return os.WriteFile(berkasHasil, b, 0o644)
 	}
 	if s.Jenis == appBiner {
 		program, err := programBiner(os.DirFS(folder), s.Jalankan)
@@ -334,7 +352,7 @@ const (
 	maksBerkasArsip = 100000
 )
 
-func ambilGitHub(alamat, folder string) (int, error) {
+func ambilGitHub(alamat, folder string, susun susunan) (int, error) {
 	m := polaGitHub.FindStringSubmatch(alamat)
 	if m == nil {
 		return 0, galat(400, "alamat GitHub tidak sah")
@@ -357,7 +375,7 @@ func ambilGitHub(alamat, folder string) (int, error) {
 	if resp.StatusCode != 200 {
 		return 0, fmt.Errorf("GitHub menjawab kode %d. Pastikan alamatnya benar dan repositorinya terbuka untuk umum", resp.StatusCode)
 	}
-	return bukaTar(resp.Body, folder, nil)
+	return bukaTar(resp.Body, folder, susun)
 }
 
 // penulisArsip menulis isi arsip ke folder aplikasi. Nama yang mencoba keluar dari folder itu ditolak.

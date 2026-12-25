@@ -46,7 +46,7 @@ type demo struct {
 // alatDemo menyiapkan seluruh tiruan mode demo, termasuk npm, Cloudflare, dan Let's Encrypt tiruan.
 func alatDemo(folder string) (alat, error) {
 	var err error
-	if alamatRegistri, nextTeruji, err = registriDemo(); err != nil {
+	if alamatRegistri, nextTeruji, goTeruji, err = registriDemo(); err != nil {
 		return alat{}, err
 	}
 	if alamatCloudflare, alamatACME, err = cloudflareDemo(); err != nil {
@@ -58,7 +58,7 @@ func alatDemo(folder string) (alat, error) {
 
 func (d *demo) alat(folder string) alat {
 	d.data = folder
-	return alat{sistem: d, wadah: wadahDemo{d}, maria: mariaDemo{d}, mesin: mesinDemo{d}, tunnel: &tunnelDemo{mulai: map[bool]time.Time{}, tanya: map[string]time.Time{}}, folderApp: filepath.Join(folder, "contoh-aplikasi"), folderBun: filepath.Join(folder, "contoh-bun"), folderNext: filepath.Join(folder, "contoh-next"),
+	return alat{sistem: d, wadah: wadahDemo{d}, maria: mariaDemo{d}, mesin: mesinDemo{d}, tunnel: &tunnelDemo{mulai: map[bool]time.Time{}, tanya: map[string]time.Time{}}, folderApp: filepath.Join(folder, "contoh-aplikasi"), folderBun: filepath.Join(folder, "contoh-bun"), folderNext: filepath.Join(folder, "contoh-next"), folderGo: filepath.Join(folder, "contoh-go"),
 		mesinPlugin:  &pluginDemo{mati: map[string]bool{}, belum: map[string]bool{}, catatan: map[string]string{}},
 		folderPlugin: filepath.Join(folder, "contoh-plugin"), folderSkrip: filepath.Join(folder, "contoh-skrip"), shell: bukaShellDemo}
 }
@@ -160,6 +160,7 @@ func (p *Panel) isiDemo() error {
 		{SpekAplikasi{Nama: "bot-pesan", Bun: "1.4.5", MemoriMB: 128, Otomatis: true, Env: map[string]string{"BOT_TOKEN": "contoh-saja"}}, "api-sqlite", KeadaanApp{Keadaan: "gagal", KodeKeluar: 1}},
 		{SpekAplikasi{Nama: "catatan", Bun: "1.5.0", Port: 3002, MemoriMB: 128, Otomatis: true, Kompilasi: true}, "api-sqlite", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-6 * time.Hour), Memori: 23 * mb, CPU: 0.2, PakaiProgram: PakaiProgram{128 * mb, 9, 31 * mb, 2 * mb, 0, 0, true, false}}},
 		{SpekAplikasi{Nama: "portal-berita", Jenis: appNext, Port: 3003, MemoriMB: memoriNext, Otomatis: true, Env: map[string]string{"ALAMAT_API": "http://127.0.0.1:3000"}}, "", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-20 * time.Hour), Memori: 103 * mb, CPU: 1.9, PakaiProgram: PakaiProgram{memoriNext * mb, 24, 118 * mb, 36 * mb, 214 * mb, 1310 * mb, true, true}}},
+		{SpekAplikasi{Nama: "stok-gudang", Jenis: appGo, Port: 3004, MemoriMB: memoriGo, Otomatis: true, Env: map[string]string{}}, "", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-9 * time.Hour), Memori: 9 * mb, CPU: 0.1, PakaiProgram: PakaiProgram{memoriGo * mb, 7, 6 * mb, 1 * mb, 12 * mb, 88 * mb, true, true}}},
 	} {
 		s := x.SpekAplikasi
 		d.app[s.Nama] = x.k
@@ -170,10 +171,12 @@ func (p *Panel) isiDemo() error {
 		err := p.buatFolderApp(s.Nama)
 		if s.Jenis == appNext {
 			err = errorPertama(err, p.pasangNext(contextLatar, func(string) {}), p.tulisBerkasApp(s.Nama, berkasUnggahan, tarDemo(situsNextDemo("kX3fT9wQbL2v"))))
+		} else if s.Jenis == appGo {
+			err = errorPertama(err, p.pasangGo(contextLatar, func(string) {}), p.tulisBerkasApp(s.Nama, "go.mod", []byte("module stok-gudang\n\ngo 1.27\n")), p.tulisBerkasApp(s.Nama, "main.go", []byte("package main\n\nfunc main() {}\n")))
 		} else {
 			err = errorPertama(err, p.pasangBun(contextLatar, s.Bun, func(string) {}), p.tulisContoh(s.Nama, x.contoh))
 		}
-		if err := errorPertama(err, p.simpanSpek(&s), mesinDemo{d}.Siapkan(contextLatar, s.Nama)); err != nil {
+		if err := errorPertama(err, p.simpanSpek(&s), mesinDemo{d}.Siapkan(contextLatar, s.Nama, s.Jenis)); err != nil {
 			return err
 		}
 	}
@@ -542,7 +545,7 @@ func (d mesinDemo) spek(nama string) (s SpekAplikasi, err error) {
 }
 
 // Siapkan meniru peluncur: membuka unggahan, lalu menulis catatan pemasangan dan hasilnya di folder aplikasi.
-func (d mesinDemo) Siapkan(ctx context.Context, nama string) error {
+func (d mesinDemo) Siapkan(ctx context.Context, nama, _ string) error {
 	folder := filepath.Join(d.data, "contoh-aplikasi", nama)
 	s, err := d.spek(nama)
 	if err != nil {
@@ -567,7 +570,11 @@ func (d mesinDemo) Siapkan(ctx context.Context, nama string) error {
 	}
 	if u := filepath.Join(folder, filepath.FromSlash(berkasUnggahan)); adaBerkas(os.DirFS(folder), berkasUnggahan) {
 		fmt.Fprintln(f, "Membuka berkas unggahan")
-		n, err := bukaArsip(u, folder, nil)
+		var susun susunan
+		if s.Jenis == appGo {
+			susun = susunGo(folder)
+		}
+		n, err := bukaArsip(u, folder, susun)
 		_ = os.Remove(u)
 		if err != nil {
 			return gagal(err)
@@ -581,6 +588,16 @@ func (d mesinDemo) Siapkan(ctx context.Context, nama string) error {
 		if err := os.WriteFile(filepath.Join(folder, "index.ts"), []byte("console.log(\"contoh dari GitHub\");\n"), 0o644); err != nil {
 			return err
 		}
+	}
+	if s.Jenis == appGo {
+		modul, err := folderModul(os.DirFS(folder))
+		if err != nil {
+			return gagal(err)
+		}
+		fmt.Fprintln(f, "Membangun program Go. Yang pertama kali bisa beberapa menit")
+		jeda(ctx, 900)
+		b, _ := json.Marshal(HasilSiap{Jenis: appGo, Berkas: path.Join(modul, s.Jalankan)})
+		return os.WriteFile(filepath.Join(folder, filepath.FromSlash(berkasHasil)), b, 0o644)
 	}
 	if s.Jenis == appBiner {
 		program, err := programBiner(os.DirFS(folder), s.Jalankan)
@@ -669,10 +686,10 @@ func tarDemo(isi map[string]string) []byte {
 
 // registriDemo meniru npm dan tempat unduhan azzuranext dan Node di komputer ini, supaya mode demo dan uji tidak mengunduh
 // yang sebenarnya.
-func registriDemo() (string, map[string][]bagianNext, error) {
+func registriDemo() (string, map[string][]bagianNext, map[string]rilisProgram, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	alamat := "http://" + l.Addr().String()
 	arsip, dist := map[string][]byte{}, map[string]any{}
@@ -699,6 +716,9 @@ func registriDemo() (string, map[string][]bagianNext, error) {
 		arsip["/unduh/"+b.berkas] = isi
 		b.alamat, b.cap, b.ukuran = alamat+"/unduh/"+b.berkas, hex.EncodeToString(h[:]), int64(len(isi))
 	}
+	isiGo := tarDemo(map[string]string{"go/bin/go": strings.Repeat("bukan Go sungguhan\n", 20000), "go/bin/gofmt": "tidak dipakai", "go/VERSION": "go1.27.5"})
+	capGo := sha256.Sum256(isiGo)
+	arsip["/unduh/go"] = isiGo
 	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		v, ada := strings.CutPrefix(r.URL.Path, "/"+paketBun())
 		switch {
@@ -714,7 +734,7 @@ func registriDemo() (string, map[string][]bagianNext, error) {
 			http.NotFound(w, r)
 		}
 	}))
-	return alamat, map[string][]bagianNext{runtime.GOARCH: mesin}, nil
+	return alamat, map[string][]bagianNext{runtime.GOARCH: mesin}, map[string]rilisProgram{runtime.GOARCH: {"1.27.5", alamat + "/unduh/go", hex.EncodeToString(capGo[:]), int64(len(isiGo))}}, nil
 }
 
 type dbDemo struct {
