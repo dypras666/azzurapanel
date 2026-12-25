@@ -1,5 +1,5 @@
-# Mencoba satu versi Bun di prosesor ini sebelum dipakai aplikasi. %i adalah nomor versinya, atau "next" untuk mencoba
-# azzuranext dan Node yang melayani situs Next.js.
+# Mencoba satu versi Bun di prosesor ini sebelum dipakai aplikasi. %i adalah nomor versinya, "php-8.3" untuk mencoba PHP,
+# atau "next" untuk mencoba azzuranext dan Node yang melayani situs Next.js.
 [Unit]
 Description=Uji mesin aplikasi %i
 

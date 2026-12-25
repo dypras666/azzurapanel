@@ -1,4 +1,4 @@
-// Halaman Aplikasi (kode yang dijalankan Bun, aplikasi Go, program jadi, dan situs Next.js), versi Bun, mesin Next.js, dan alat bangun Go.
+// Halaman Aplikasi (kode yang dijalankan Bun, aplikasi PHP dan Go, program jadi, dan situs Next.js), versi Bun dan PHP, mesin Next.js, dan alat bangun Go.
 import { tj, tjs } from './bahasa.js';
 import { angka, h, ikon, lalu, persen, tombol, ukuran, waktu } from './dom.js';
 import { alamatDB, bagianPakai, barisGanda, bukaPort, coba, en, kepala, kirimBerkas, kosong, kotakLog, pakaiRAM, pilahan, status } from './bagian.js';
@@ -12,10 +12,10 @@ export function statusApp(a) {
   if (a.keadaan !== 'gagal') return status(a.keadaan.replace(' ', '-'), kataApp[a.keadaan] || a.keadaan);
   return status('gagal', a.kehabisan_memori ? tj('Kehabisan memori') : a.kode_keluar ? tj`Gagal, kode ${a.kode_keluar}` : tj('Terus berhenti'));
 }
-const jenisApp = (a) => (a.jenis === 'next' ? 'Next.js' : a.jenis === 'go' ? 'Go' : a.jenis === 'biner' ? tj('Program jadi') : tj('Bun ') + a.bun);
+const jenisApp = (a) => (a.jenis === 'next' ? 'Next.js' : a.jenis === 'go' ? 'Go' : a.jenis === 'php' ? 'PHP ' + (a.mesin?.php || a.php) : a.jenis === 'biner' ? tj('Program jadi') : tj('Bun ') + a.bun);
 const versiNext = (v) => `azzuranext ${v.azzuranext}, Node ${v.node}`;
 export const urutApp = (a) => ({ gagal: 0, jalan: 1, berhenti: 2 }[a.keadaan] ?? 3);
-const pilahApp = (di) => pilahan(tj('Bagian aplikasi'), [['aplikasi', tj('Aplikasi')], ['bun', tj('Versi Bun')]], di);
+const pilahApp = (di) => pilahan(tj('Bagian aplikasi'), [['aplikasi', tj('Aplikasi')], ['bun', tj('Bun dan PHP')]], di);
 
 const aksiApp = (e, nama, aksi) => kerjakan(e.currentTarget, async () => {
   try { await minta('POST', `aplikasi/${en(nama)}/aksi`, { aksi }); } finally { segarkan(); }
@@ -69,16 +69,17 @@ function lembarApp(nama, tutup) {
         h('dt', null, tj('Keadaan')), h('dd', null, statusApp(a)),
         a.keadaan === 'jalan' && [h('dt', null, tj('Menyala', 'sejak')), h('dd', null, waktu(a.mulai))],
         a.jenis ? [h('dt', null, tj('Jenis')), h('dd', null, jenisApp(a))] : [h('dt', null, tj('Versi Bun')), h('dd', null, a.bun, r.kompilasi && tj(', dikompilasi'))],
-        a.mesin?.node && [h('dt', null, tj('Dilayani')), h('dd', null, versiNext(a.mesin))],
+        (a.mesin?.node || a.mesin?.azzuraphp) && [h('dt', null, tj('Dilayani')), h('dd', null, a.mesin.node ? versiNext(a.mesin) : 'azzuraphp ' + a.mesin.azzuraphp)],
+        a.pekerja > 0 && [h('dt', null, tj('Pekerja')), h('dd', null, a.pekerja)],
         r.build && [h('dt', null, tj('Nomor build')), h('dd', null, h('code', null, r.build))],
         a.port > 0 && [h('dt', null, tj('Port')), h('dd', null, a.keadaan === 'jalan' ? bukaPort(a.port) : a.port), siap && barisInternet(d, 'aplikasi', nama)],
-        r.berkas && r.berkas !== '.' && [h('dt', null, a.jenis === 'next' ? tj('Folder situs') : a.jenis === 'go' ? tj('Folder program') : tj('Berkas utama')), h('dd', null, h('code', null, r.berkas))],
+        r.berkas && r.berkas !== '.' && [h('dt', null, { next: tj('Folder situs'), go: tj('Folder program'), php: tj('Folder web') }[a.jenis] || tj('Berkas utama')), h('dd', null, h('code', null, r.berkas))],
         env.length > 0 && [h('dt', null, tj('Variabel')), h('dd', null, h('ul', null, env.map((k) => h('li', null, h('code', null, `${k}=${a.env[k]}`)))))],
         h('dt', null, tj('Saat STB menyala')), h('dd', null, a.otomatis ? tj('ikut menyala sendiri') : tj('tidak ikut menyala')),
         r.catatan && [h('dt', null, tj('Catatan', 'keterangan')), h('dd', null, tjs(r.catatan))]),
       h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Kode'))),
         h('p.antara', null, a.github ? [tj('Diambil dari '), h('a', { href: a.github, target: '_blank', rel: 'noopener' }, a.github.replace(/^https:\/\/github\.com\//, '')), '. '] : null, tj('Foldernya '), h('code', null, '/srv/aplikasi/' + nama), '.'),
-        h('div.deret', null, tombol(tj('Lihat berkas'), () => berkasApp(nama, L), { ikon: 'log' }), tombol(tj('Unggah'), () => unggahApp(nama, a.jenis), { ikon: 'unggah' }),
+        h('div.deret', null, tombol(tj('Lihat berkas'), () => berkasApp(nama, a.jenis, L), { ikon: 'log' }), tombol(tj('Unggah'), () => unggahApp(nama, a.jenis), { ikon: 'unggah' }),
           a.github ? tombol(tj('Ambil yang terbaru'), (e) => pasangApp(e, nama, true), { ikon: 'unduh' }) : siap && tombol(tj('Pasang ulang'), (e) => pasangApp(e, nama), { ikon: 'ulang' }))),
       h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Log')), h('div.pilah', { role: 'group', 'aria-label': tj('Isi log') }, [['jalan', tj('Aplikasi')], ['pasang', tj('Pemasangan')]].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === di), onclick: () => { bagian = k; L.segarkan(); } }, t)))),
         log.gagal ? kotakGalat(log.gagal) : kotakLog(log.log, tj('Log aplikasi'))),
@@ -107,6 +108,7 @@ function unggahApp(nama, jenis) {
   const L = lembar(tj('Unggah kode ') + nama, { keras: true }), berkas = h('input', { type: 'file', accept: '.zip,.tar.gz,.tgz', name: 'berkas' }), next = jenis === 'next';
   L.isi(formulir([next && petunjukNext(), ruang(tj('Berkas'), berkas, next ? tj('Build lama diganti seluruhnya. Situs mati beberapa detik saat dinyalakan ulang.')
     : jenis === 'go' ? tj('Arsip .zip atau .tar.gz berisi proyeknya, termasuk go.mod dan go.sum. Kode Go yang lama diganti, berkas lain dibiarkan.')
+    : jenis === 'php' ? tj('Arsip .zip atau .tar.gz berisi proyeknya, beserta folder vendor kalau memakai Composer. Berkas yang bernama sama akan ditimpa.')
     : tj('Arsip .zip atau .tar.gz berisi proyeknya, tanpa node_modules. Berkas yang bernama sama akan ditimpa, lalu aplikasi dipasang ulang.'))], async (f, t) => {
     if (!berkas.files[0]) throw new Error(tj('Pilih berkasnya dulu.'));
     pantau(await kirimKode(nama, berkas.files[0], t));
@@ -129,41 +131,44 @@ export function pilihanBun({ terpasang, tersedia }, kini) {
   l.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
   return l.map((v) => [v, ada.includes(v) ? v + tj(', sudah terpasang') : v]);
 }
-function isianApp(a, bun) {
+function pilihanPHP(l, kini) {
+  const isi = l.map((m) => [m.seri, `PHP ${m.versi || m.tersedia}` + (m.versi ? tj(', sudah terpasang') : '')]);
+  return !kini || l.some((m) => m.seri === kini) ? isi : [[kini, 'PHP ' + kini], ...isi];
+}
+function isianApp(a, bun, php) {
   const memori = batasMemori.some(([v]) => v === a.memori_mb) ? batasMemori : [...batasMemori.slice(0, -1), [a.memori_mb, a.memori_mb + ' MB'], batasMemori.at(-1)].sort((x, y) => (x[0] || 1e9) - (y[0] || 1e9));
   const o = {
-    jenis: pilih({ name: 'jenis' }, [['bun', tj('Kode JavaScript atau TypeScript (Bun)')], ['next', tj('Situs Next.js yang sudah dibangun di PC')], ['go', tj('Kode Go, dibangun di STB (AzzrGo)')], ['biner', tj('Program jadi untuk Linux arm64')]], a.jenis || 'bun'),
-    bun: pilih({ name: 'bun' }, pilihanBun(bun, a.bun), a.bun), memori: pilih({ name: 'memori' }, memori, a.memori_mb),
-    port: kolom({ name: 'port', inputmode: 'numeric', maxlength: 5, nilai: a.port ?? '', placeholder: tj('dipilihkan otomatis') }), jalankan: kolom({ name: 'jalankan', nilai: !['next', 'go'].includes(a.jenis) && a.jalankan || '', placeholder: tj('dicari sendiri') }),
+    jenis: pilih({ name: 'jenis' }, [['bun', tj('Kode JavaScript atau TypeScript (Bun)')], ['php', tj('Situs atau API PHP')], ['next', tj('Situs Next.js yang sudah dibangun di PC')], ['go', tj('Kode Go, dibangun di STB (AzzrGo)')], ['biner', tj('Program jadi untuk Linux arm64')]], a.jenis || 'bun'),
+    bun: pilih({ name: 'bun' }, pilihanBun(bun, a.bun), a.bun), php: pilih({ name: 'php' }, pilihanPHP(php, a.php), a.php || '8.3'), memori: pilih({ name: 'memori' }, memori, a.memori_mb),
+    port: kolom({ name: 'port', inputmode: 'numeric', maxlength: 5, nilai: a.port ?? '', placeholder: tj('dipilihkan otomatis') }), jalankan: kolom({ name: 'jalankan', nilai: !['next', 'php', 'go'].includes(a.jenis) && a.jalankan || '', placeholder: tj('dicari sendiri') }),
     situs: kolom({ name: 'situs', nilai: a.jenis === 'next' && a.jalankan || '', placeholder: tj('dicari sendiri') }),
     paket: kolom({ name: 'paket', nilai: a.jenis === 'go' && a.jalankan || '', placeholder: tj('dicari sendiri') }),
-    env: barisGanda(tj('Variabel'), tj('Dibaca kode lewat process.env. Sandi yang sudah tersimpan tampil sebagai (disembunyikan) dan tidak berubah kalau dibiarkan.'), [tj('Nama variabel'), 'KUNCI_API'], [tj('Nilai'), ''], '='),
+    web: kolom({ name: 'web', nilai: a.jenis === 'php' && a.jalankan || '', placeholder: tj('dicari sendiri') }), pekerja: kolom({ name: 'pekerja', inputmode: 'numeric', maxlength: 2, nilai: a.pekerja || 4 }),
+    env: barisGanda(tj('Variabel'), tj('Dibaca kode lewat process.env, atau getenv() di PHP. Sandi yang sudah tersimpan tampil sebagai (disembunyikan) dan tidak berubah kalau dibiarkan.'), [tj('Nama variabel'), 'KUNCI_API'], [tj('Nilai'), ''], '='),
   };
   o.env.atur(Object.entries(a.env || {}));
   const rJalankan = ruang(tj('Berkas atau skrip utama'), o.jalankan, tj('Misalnya src/index.ts, atau nama skrip di package.json.')), rSitus = ruang(tj('Folder situs'), o.situs, tj('Hanya untuk monorepo yang berisi beberapa situs, misalnya apps/web.')), rPaket = ruang(tj('Folder program'), o.paket, tj('Folder yang berisi package main, misalnya cmd/server.'));
-  o.lanjut = [ruang(tj('Port'), o.port, tj('Diberikan ke kode sebagai process.env.PORT. Isi 0 untuk aplikasi tanpa halaman, misalnya bot.')), rJalankan, rSitus, rPaket, o.env.el];
+  const rWeb = ruang(tj('Folder web'), o.web, tj('Folder yang dibuka ke pengunjung. Bawaannya public, atau folder utamanya kalau public tidak ada. Aturan di .htaccess ikut dijalankan.')), rPekerja = ruang(tj('Pekerja'), o.pekerja, tj('Berapa permintaan yang dikerjakan bersamaan, sisanya antre. Tiap pekerja memakai RAM sendiri selama sibuk.')), rPort = ruang(tj('Port'), o.port, ' ');
+  o.lanjut = [rPort, rJalankan, rSitus, rPaket, rWeb, rPekerja, o.env.el];
   const kompilasi = h('label.centang', null, h('input', { type: 'checkbox', name: 'kompilasi', checked: a.kompilasi }), h('span', null, tj('Kompilasi supaya lebih cepat menyala'), h('small', null, tj('Fitur percobaan Bun 1.5. Kalau gagal, dijalankan dengan cara biasa.'))));
   o.lanjut.push(kompilasi);
   o.rJenis = ruang(tj('Jenis aplikasi'), o.jenis, tj('Program jadi dan situs Next.js dibangun di luar STB, lalu diunggah sebagai arsip. Bun tidak dipakai.'));
-  // Versi Bun dan kompilasi hanya berlaku untuk kode yang dijalankan Bun.
   let memoriSendiri = !!a.nama;
   o.memori.addEventListener('change', () => { memoriSendiri = true; });
-  o.aturJenis = () => {
-    const bukanBun = o.jenis.value !== 'bun', next = o.jenis.value === 'next', go = o.jenis.value === 'go', r = o.bun.closest('.ruang');
-    if (r) r.hidden = bukanBun;
-    kompilasi.hidden = bukanBun;
-    rJalankan.hidden = next || go;
-    rPaket.hidden = !go;
-    rSitus.hidden = !next;
-    if (!memoriSendiri) o.memori.value = next ? '512' : go ? '128' : '256';
+  o.aturJenis = () => { // hanya isian milik jenis yang dipilih yang tampil
+    const jenis = o.jenis.value;
+    for (const [el, ...milik] of [[o.bun.closest('.ruang'), 'bun'], [o.php.closest('.ruang'), 'php'], [kompilasi, 'bun'], [rJalankan, 'bun', 'biner'], [rSitus, 'next'], [rPaket, 'go'], [rWeb, 'php'], [rPekerja, 'php']]) if (el) el.hidden = !milik.includes(jenis);
+    rPort.querySelector('.bantu').textContent = jenis === 'php' ? tj('Aplikasi dibuka lewat port ini.') : tj('Diberikan ke kode sebagai process.env.PORT. Isi 0 untuk aplikasi tanpa halaman, misalnya bot.');
+    if (!memoriSendiri) o.memori.value = { next: '512', go: '128' }[jenis] || '256';
   };
   o.jenis.addEventListener('change', o.aturJenis);
   o.otomatis = h('label.centang', null, h('input', { type: 'checkbox', name: 'otomatis', checked: a.otomatis }), tj('Ikut menyala saat STB menyala'));
   o.nilai = (f) => {
     const port = o.port.value.trim();
     if (port && !/^\d+$/.test(port)) throw new Error(tj('Port harus berupa angka.'));
-    const jenis = o.jenis.value, bun = jenis === 'bun';
-    return { jenis, bun: bun ? o.bun.value || undefined : undefined, memori_mb: Number(o.memori.value), port: port === '' ? undefined : Number(port), jalankan: (jenis === 'next' ? o.situs : jenis === 'go' ? o.paket : o.jalankan).value.trim(), env: Object.fromEntries(o.env.nilai()), otomatis: f.has('otomatis'), kompilasi: bun && f.has('kompilasi') };
+    const jenis = o.jenis.value, bun = jenis === 'bun', php = jenis === 'php', pekerja = Number(o.pekerja.value);
+    if (php && !(pekerja >= 1 && pekerja <= 32)) throw new Error(tj('Pekerja harus berupa angka 1 sampai 32.'));
+    return { jenis, bun: bun ? o.bun.value || undefined : undefined, ...(php && { php: o.php.value || undefined, pekerja }), memori_mb: Number(o.memori.value), port: port === '' ? undefined : Number(port), jalankan: ({ next: o.situs, go: o.paket, php: o.web }[jenis] || o.jalankan).value.trim(), env: Object.fromEntries(o.env.nilai()), otomatis: f.has('otomatis'), kompilasi: bun && f.has('kompilasi') };
   };
   return o;
 }
@@ -172,8 +177,8 @@ async function ubahApp(nama, induk) {
   const L = lembar(tj('Setelan ') + nama, { keras: true });
   L.isi(memuat());
   try {
-    const [a, bun] = await Promise.all([minta('GET', 'aplikasi/' + en(nama)), ambil('bun', 60000)]), o = isianApp(a, bun), github = a.github && kolom({ name: 'github', nilai: a.github });
-    L.isi(formulir([o.rJenis, ruang(tj('Versi Bun'), o.bun, tj('Versi yang belum ada diunduh sendiri. Aplikasi dengan versi yang sama berbagi RAM.')), ruang(tj('Batas memori'), o.memori, tj('Aplikasi dimulai ulang kalau melewati batas, supaya STB tidak ikut macet.')), github && ruang(tj('Alamat GitHub'), github), o.lanjut, o.otomatis], async (f) => {
+    const [a, bun, { php }] = await Promise.all([minta('GET', 'aplikasi/' + en(nama)), ambil('bun', 60000), ambil('php', 60000)]), o = isianApp(a, bun, php), github = a.github && kolom({ name: 'github', nilai: a.github });
+    L.isi(formulir([o.rJenis, ruang(tj('Versi Bun'), o.bun, tj('Versi yang belum ada diunduh sendiri. Aplikasi dengan versi yang sama berbagi RAM.')), ruang(tj('Versi PHP'), o.php, tj('Versi yang belum ada diunduh sendiri.')), ruang(tj('Batas memori'), o.memori, tj('Aplikasi dimulai ulang kalau melewati batas, supaya STB tidak ikut macet.')), github && ruang(tj('Alamat GitHub'), github), o.lanjut, o.otomatis], async (f) => {
       const isi = o.nilai(f);
       if (isi.port === undefined) delete isi.port;
       pantau(await minta('PUT', 'aplikasi/' + en(nama), github ? { ...isi, github: isi.jenis === 'next' ? '' : github.value.trim() } : isi), () => induk.hidup && induk.segarkan());
@@ -190,6 +195,7 @@ const sumberApp = [
   { id: 'api-sqlite', nama: 'catatan', label: tj('API dan SQLite'), ket: tj('Paling hemat, datanya satu berkas') },
   { id: 'api-mariadb', nama: 'toko', label: tj('API dan MariaDB'), ket: tj('Database dan sandinya dibuatkan') },
   { id: 'cbt-offline', nama: 'ujian', label: tj('Ujian (CBT)'), ket: tj('Dikerjakan tanpa jaringan, unduh dan kirim lewat antrean') },
+  { id: 'php', nama: '', label: tj('Aplikasi PHP'), ket: tj('Unggah kodenya, tanpa container') },
   { id: 'next', nama: '', label: tj('Situs Next.js'), ket: tj('Dibangun di PC, hemat RAM di STB') },
   { id: 'go', nama: '', label: tj('Aplikasi Go'), ket: tj('Dibangun di STB, paling hemat RAM') },
   { id: 'github', nama: '', label: tj('Dari GitHub'), ket: tj('Repositori yang terbuka untuk umum') },
@@ -205,9 +211,9 @@ function lembarAppBaru(tutup) {
   return L;
 }
 async function siapkanAppBaru(L) {
-  const [bun, maria] = await Promise.all([ambil('bun', 60000), coba(ambil('mariadb', 10000))]);
+  const [bun, { php }, maria] = await Promise.all([ambil('bun', 60000), ambil('php', 60000), coba(ambil('mariadb', 10000))]);
   if (!L.hidup) return;
-  const server = (maria.server || []).filter((s) => s.keadaan === 'jalan'), o = isianApp({ memori_mb: 256, otomatis: true, bun: bun.terpasang[0]?.versi || bun.tersedia[0] || '' }, bun);
+  const server = (maria.server || []).filter((s) => s.keadaan === 'jalan'), o = isianApp({ memori_mb: 256, otomatis: true, bun: bun.terpasang[0]?.versi || bun.tersedia[0] || '' }, bun, php);
   let sumber = 'web', terisi = 'situs', sudah = '';
   const nama = kolom({ name: 'nama', nilai: terisi, maxlength: 32 }), github = kolom({ name: 'github', placeholder: 'https://github.com/nama/proyek', inputmode: 'url' }), berkas = h('input', { type: 'file', accept: '.zip,.tar.gz,.tgz', name: 'berkas' });
   const db = pilih({ name: 'database' }, [['', tj('Tidak perlu')], ...server.map((s) => [s.nama, tj`MariaDB ${s.versi || s.seri}, server ${s.nama}`])], '');
@@ -221,31 +227,32 @@ async function siapkanAppBaru(L) {
     isiNama(s.nama);
     susun();
   }, 'data-id': s.id }, h('strong', null, s.label), h('small', null, s.ket))));
+  const diunggah = () => ['unggah', 'next', 'php', 'go'].includes(sumber);
   const susun = () => {
     // Contoh bawaan semuanya aplikasi Bun. Program jadi hanya masuk lewat unggahan, GitHub, atau folder kosong.
     o.rJenis.hidden = !['github', 'unggah', 'kosong'].includes(sumber);
-    if (sumber === 'next' || sumber === 'go') o.jenis.value = sumber; else if (o.rJenis.hidden) o.jenis.value = 'bun';
+    if (['next', 'php', 'go'].includes(sumber)) o.jenis.value = sumber; else if (o.rJenis.hidden) o.jenis.value = 'bun';
     o.aturJenis();
-    const next = o.jenis.value === 'next', go = o.jenis.value === 'go';
+    const next = o.jenis.value === 'next';
     rGithub.hidden = sumber !== 'github';
-    rBerkas.hidden = !['unggah', 'next', 'go'].includes(sumber);
+    rBerkas.hidden = !diunggah();
     rNext.hidden = rBerkas.hidden || !next;
-    rBerkas.querySelector('.bantu').textContent = next ? tj('Berkas situs.tar.gz tadi. Paling besar 512 MB.') : go ? tj('Arsip proyek Go-nya, termasuk go.mod dan go.sum. Bangun pertama di STB bisa beberapa menit.') : tj('Isi proyeknya, tanpa node_modules. Paling besar 512 MB.');
+    rBerkas.querySelector('.bantu').textContent = { next: tj('Berkas situs.tar.gz tadi. Paling besar 512 MB.'), go: tj('Arsip proyek Go-nya, termasuk go.mod dan go.sum. Bangun pertama di STB bisa beberapa menit.'),
+      php: tj('Arsip .zip atau .tar.gz berisi proyeknya, beserta folder vendor kalau memakai Composer. Paling besar 512 MB.') }[o.jenis.value] || tj('Isi proyeknya, tanpa node_modules. Paling besar 512 MB.');
     rDB.hidden = sumber === 'web' || sumber === 'api-sqlite' || sumber === 'cbt-offline';
     db.options[0].hidden = db.options[0].disabled = sumber === 'api-mariadb';
     if (sumber === 'api-mariadb' && !db.value && server.length) db.value = server[0].nama;
   };
   o.jenis.addEventListener('change', susun);
-  susun();
   L.isi(formulir([
     h('div.ruang', null, h('span.label', null, tj('Mulai dari')), contoh), rGithub, o.rJenis, rNext, rBerkas,
     ruang(tj('Nama'), nama, tj('Huruf kecil, angka, dan tanda hubung.')), rDB,
-    h('div.dua.rapat', null, ruang(tj('Versi Bun'), o.bun), ruang(tj('Batas memori'), o.memori)), o.otomatis,
+    h('div.dua.rapat', null, ruang(tj('Versi Bun'), o.bun), ruang(tj('Versi PHP'), o.php), ruang(tj('Batas memori'), o.memori)), o.otomatis,
     h('details.lanjut', null, h('summary', null, tj('Pengaturan lanjutan')), h('div.isian', null, o.lanjut)),
   ], async (f, t) => {
     const n = nama.value.trim();
     if (sumber === 'github' && !github.value.trim()) throw new Error(tj('Isi alamat GitHub-nya dulu.'));
-    const unggah = ['unggah', 'next', 'go'].includes(sumber);
+    const unggah = diunggah();
     if (unggah && !berkas.files[0]) throw new Error(tj('Pilih berkasnya dulu.'));
     if (sumber === 'api-mariadb' && !server.length) throw new Error(tj('Tidak ada server MariaDB yang menyala. Nyalakan dulu di halaman Database, bagian Server.'));
     // Kalau unggahannya terputus, aplikasinya sudah telanjur dibuat, jadi percobaan berikutnya cukup mengunggah.
@@ -258,14 +265,16 @@ async function siapkanAppBaru(L) {
     segarkan();
     location.replace('#/aplikasi/' + en(n));
   }, tj('Buat aplikasi'), { kaki: L.kaki }));
+  susun();
   nama.focus();
 }
 
 // ---- berkas ----
 
-const isiAwal = 'const port = Number(process.env.PORT);\n\nBun.serve({\n  port,\n  fetch: () => new Response("Halo dari STB"),\n});\n\nconsole.log(`Siap di port ${port}`);\n';
+const berkasAwal = (jenis) => (jenis === 'php' ? ['public/index.php', "<?php\n\necho 'Halo dari STB';\n"]
+  : ['index.ts', 'const port = Number(process.env.PORT);\n\nBun.serve({\n  port,\n  fetch: () => new Response("Halo dari STB"),\n});\n\nconsole.log(`Siap di port ${port}`);\n']);
 
-function berkasApp(nama, induk) {
+function berkasApp(nama, jenis, induk) {
   let kotor = false;
   const alamat = `aplikasi/${en(nama)}/berkas`;
   const L = lembar(tj('Berkas ') + nama, { keras: true, jaga: () => kotor && tj('Perubahan di berkas ini belum disimpan.') });
@@ -283,7 +292,7 @@ function berkasApp(nama, induk) {
       L.kaki(tombol(tj('Berkas baru'), baru, { ikon: 'tambah' }), berkas.length > 0 && tombol(tj('Pasang dan jalankan'), pasang, { jenis: 'utama' }));
       L.isi(h('p.antara', { gaya: { 'margin-top': '0' } }, h('code', null, folder), terpotong && tj('. Hanya sebagian yang ditampilkan karena berkasnya sangat banyak.')),
         berkas.length ? h('ul.daftar.kotak', null, berkas.map((b) => h('li', { kunci: b.jalur }, h('button.nama.tekan', { type: 'button', onclick: () => buka(b.jalur) }, b.jalur), h('div.ukur', null, ukuran(b.ukuran) + ', ' + lalu(b.waktu)))))
-          : kosong(tj('Folder ini masih kosong'), tj('Tulis berkas pertama di sini, atau unggah arsip proyeknya.'), tombol(tj('Tulis index.ts'), () => sunting('index.ts', isiAwal, true), { jenis: 'utama' })));
+          : kosong(tj('Folder ini masih kosong'), tj('Tulis berkas pertama di sini, atau unggah arsip proyeknya.'), tombol(tj('Tulis ') + berkasAwal(jenis)[0], () => sunting(...berkasAwal(jenis), true), { jenis: 'utama' })));
     } catch (e) { L.isi(kotakGalat(e.message, daftar)); }
   };
   const buka = async (jalur) => {
@@ -317,30 +326,36 @@ function berkasApp(nama, induk) {
   daftar();
 }
 
-// ---- versi Bun ----
+// ---- versi Bun dan PHP ----
 
+const pemakai = (m) => h('span', null, m.dipakai.length ? tj('dipakai ') + m.dipakai.join(', ') : tj('tidak dipakai'));
 const pasangBun = (e, versi) => kerjakan(e?.currentTarget, async () => pantau(await minta('POST', 'bun', { versi })));
 const bun = {
-  judul: tj('Versi Bun'), induk: 'aplikasi', jeda: 20000,
-  muat: async () => { const [b, next, go] = await Promise.all([ambil('bun', 2000), ambil('next', 2000), ambil('go', 2000)]); return { ...b, next, go }; },
-  tampil: ({ terpasang: l, tersedia, catatan, next, go }) => {
+  judul: tj('Bun dan PHP'), induk: 'aplikasi', jeda: 20000,
+  muat: async () => { const [b, next, go, php] = await Promise.all(['bun', 'next', 'go', 'php'].map((x) => ambil(x, 2000))); return { ...b, next, go, ...php }; },
+  tampil: ({ terpasang: l, tersedia, catatan, next, go, php }) => {
     const ada = l.map((b) => b.versi), lain = tersedia.filter((v) => !ada.includes(v)).slice(0, 12);
     return [
       kepala(tj('Aplikasi'), tombol(tj('Pasang versi lain'), pasangLain, { ikon: 'unduh' })),
       pilahApp('bun'),
       h('p.antara', null, tj('Tiap aplikasi boleh memakai versi yang berbeda. Versi yang dipilih aplikasi dipasang sendiri, jadi halaman ini hanya untuk mengatur ruang.')),
       l.length ? h('ul.daftar.kotak', null, l.map((b) => h('li', { kunci: b.versi }, h('div.utama-baris', null, h('span.nama', null, tj('Bun ') + b.versi),
-        h('div.ket', null, h('span', null, ukuran(b.ukuran)), h('span', null, b.dipakai.length ? tj('dipakai ') + b.dipakai.join(', ') : tj('tidak dipakai')))),
+        h('div.ket', null, h('span', null, ukuran(b.ukuran)), pemakai(b))),
         !b.dipakai.length && h('button.bulat', { type: 'button', 'aria-label': tj`Hapus Bun ${b.versi}`, title: tj('Hapus'), onclick: (e) => hapusBun(e, b.versi) }, ikon('hapus')))))
         : kosong(tj('Belum ada versi yang terpasang'), tj('Bun terpasang sendiri saat aplikasi pertama dibuat.'), h('a.tombol.utama', { href: '#/aplikasi/baru' }, tj('Buat aplikasi'))),
+      php.length > 0 && h('section.bagian', { kunci: 'php' }, h('div.judul', null, h('h2', null, tj('Versi PHP'))),
+        h('ul.daftar.kotak', null, php.map((m) => h('li', { kunci: m.seri }, h('div.utama-baris', null, h('span.nama', null, `PHP ${m.versi || m.tersedia}`),
+          h('div.ket', null, m.versi ? [h('span', null, 'azzuraphp ' + m.azzuraphp), h('span', null, ukuran(m.ukuran)), pemakai(m)] : h('span', null, tj('belum terpasang')))),
+          h('div.kanan', null, (m.usang || !m.versi) && tombol(m.versi ? tj('Perbarui') : tj('Pasang'), (e) => kerjakan(e.currentTarget, async () => pantau(await minta('POST', 'php', { seri: m.seri }))), { ikon: 'unduh', jenis: 'ringkas', 'aria-label': (m.versi ? tj('Perbarui ') : tj('Pasang ')) + 'PHP ' + m.seri }),
+            m.versi && !m.dipakai.length && h('button.bulat', { type: 'button', 'aria-label': tj('Hapus ') + 'PHP ' + m.versi, title: tj('Hapus'), onclick: (e) => hapusPHP(e, m) }, ikon('hapus'))))))),
       next.versi.node && h('section.bagian', { kunci: 'next' }, h('div.judul', null, h('h2', null, tj('Mesin Next.js'))),
         h('ul.daftar.kotak', null, h('li', { kunci: 'next' }, h('div.utama-baris', null, h('span.nama', null, versiNext(next.versi)),
-          h('div.ket', null, h('span', null, ukuran(next.ukuran)), h('span', null, next.dipakai.length ? tj('dipakai ') + next.dipakai.join(', ') : tj('tidak dipakai')))),
+          h('div.ket', null, h('span', null, ukuran(next.ukuran)), pemakai(next))),
           next.usang && tombol(tj('Perbarui'), (e) => kerjakan(e.currentTarget, async () => pantau(await minta('POST', 'next'))), { ikon: 'unduh', jenis: 'ringkas' }),
           !next.dipakai.length && h('button.bulat', { type: 'button', 'aria-label': tj('Hapus mesin Next.js'), title: tj('Hapus'), onclick: hapusNext }, ikon('hapus'))))),
       go.versi && h('section.bagian', { kunci: 'go' }, h('div.judul', null, h('h2', null, tj('Alat bangun Go'))),
         h('ul.daftar.kotak', null, h('li', { kunci: 'go' }, h('div.utama-baris', null, h('span.nama', null, 'Go ' + go.versi),
-          h('div.ket', null, h('span', null, ukuran(go.ukuran + go.simpanan)), h('span', null, go.dipakai.length ? tj('dipakai ') + go.dipakai.join(', ') : tj('tidak dipakai')))),
+          h('div.ket', null, h('span', null, ukuran(go.ukuran + go.simpanan)), pemakai(go))),
           h('button.bulat', { type: 'button', 'aria-label': tj('Hapus alat bangun Go'), title: tj('Hapus'), onclick: hapusGo }, ikon('hapus'))))),
       catatan ? h('div', { gaya: { 'margin-top': '1rem' } }, kotakGalat(catatan)) : lain.length > 0 && h('section.bagian', null, h('div.judul', null, h('h2', null, tj('Bisa dipasang'))),
         h('ul.daftar.kotak', null, lain.map((v) => h('li', { kunci: v }, h('span.nama', null, tj('Bun ') + v), tombol(tj('Pasang'), (e) => pasangBun(e, v), { jenis: 'ringkas', 'aria-label': tj('Pasang Bun ') + v }))))),
@@ -358,6 +373,11 @@ function pasangLain() {
 async function hapusBun(e, versi) {
   const t = e.currentTarget;
   if (await tanya({ judul: tj`Hapus Bun ${versi}?`, isi: tj('Tidak ada aplikasi yang memakainya. Bisa dipasang lagi kapan saja.'), ya: tj('Hapus'), jenis: 'bahaya' })) await kerjakan(t, async () => { const r = await minta('DELETE', 'bun/' + en(versi)); segarkan(); kabar('selesai', r.pesan); });
+}
+
+async function hapusPHP(e, m) {
+  const t = e.currentTarget;
+  if (await tanya({ judul: tj`Hapus PHP ${m.versi}?`, isi: tj('Tidak ada aplikasi yang memakainya. Bisa dipasang lagi kapan saja.'), ya: tj('Hapus'), jenis: 'bahaya' })) await kerjakan(t, async () => { const r = await minta('DELETE', 'php/' + en(m.seri)); segarkan(); kabar('selesai', r.pesan); });
 }
 
 async function hapusNext(e) {

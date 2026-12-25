@@ -61,6 +61,12 @@ Kode Go cukup diunggah sebagai arsip (Buat aplikasi, lalu Aplikasi Go) atau diam
 
 Alat bangunnya diunduh sekali dan memakai 112 MB penyimpanan. Bangun pertama butuh sekitar dua menit dan 340 MB RAM, sesudahnya beberapa detik. Program yang sedang jalan baru diganti kalau bangunnya berhasil. Pustaka yang butuh cgo tidak bisa dibangun di STB. Untuk itu, bangun di PC dan pakai jenis **Program jadi**.
 
+## Contoh: situs PHP
+
+Arsipkan folder proyeknya menjadi `.zip` atau `.tar.gz`, lalu unggah di halaman **Aplikasi** (Buat aplikasi, lalu Aplikasi PHP). Kalau memakai Composer, jalankan `composer install --no-dev` dulu dan ikutkan folder `vendor`. Yang dibuka ke pengunjung hanya folder `public`, atau folder lain yang diisi di kolom Folder web.
+
+Tersedia PHP 8.3 dan 8.4 dengan OPcache dan ekstensi yang lazim, termasuk MySQL, GD, dan intl. Situsnya dilayani [azzuraphp](https://github.com/dypras666/azzuraphp) tanpa container dan tanpa nginx, dan aturan di `.htaccess` ikut dijalankan. Pekerja PHP dinyalakan saat ada pengunjung, lalu dihentikan setelah satu menit menganggur.
+
 ## Contoh: ujian sekolah (CBT)
 
 [contoh/cbt-rust](contoh/cbt-rust) adalah aplikasi ujian yang ditulis dengan Rust: ada ruang admin, guru, wali kelas, dan pengawas, bank soal, serta laporan. Di STB Fiberhome HG680P (RAM 2 GB), uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal. [Coba demonya di STB asli](https://dypras666.github.io/azzurapanel/aplikasi/). [Hasil lengkap dan cara mengujinya](contoh/cbt-rust#hasil-uji-beban).

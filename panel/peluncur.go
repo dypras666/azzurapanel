@@ -25,14 +25,17 @@ import (
 )
 
 // Peluncur dijalankan systemd sebagai pengguna azzura-app, di dalam kotak pasir yang hanya melihat folder aplikasinya sendiri.
-// Mode "jalan" membaca setelan lalu berganti menjadi Bun, azzuranext, atau programnya, jadi tidak ada proses panel yang
-// tertinggal di RAM. Mode "siap" mengambil kode, memasang paket, membangun, dan mengompilasi. Mode "uji" mencoba satu
-// versi Bun, atau mesin Next.js.
+// Mode "jalan" membaca setelan lalu berganti menjadi Bun, azzuranext, azzuraphp, atau programnya, jadi tidak ada proses panel
+// yang tertinggal di RAM. Mode "siap" mengambil kode, memasang paket, membangun, dan mengompilasi. Mode "uji" mencoba satu
+// versi Bun atau PHP, atau mesin Next.js.
 func luncurkan(mode, nama string) error {
 	switch mode {
 	case "uji":
 		if nama == appNext {
 			return ujiNext()
+		}
+		if seri, ok := strings.CutPrefix(nama, appPHP+"-"); ok {
+			return ujiPHP(seri)
 		}
 		return ujiBun(nama)
 	case "plugin":
@@ -85,6 +88,13 @@ func luncurkan(mode, nama string) error {
 			return err
 		}
 		return fmt.Errorf("menjalankan azzuranext: %w", gantiProses(FolderNext+"/azzuranext", []string{"azzuranext", path.Join(folder, situs)}, env))
+	case appPHP:
+		web, err := folderWebPHP(os.DirFS(folder), s.Jalankan)
+		if err != nil {
+			return err
+		}
+		mesin := FolderPHP + "/" + s.PHP
+		return fmt.Errorf("menjalankan PHP %s: %w", s.PHP, gantiProses(mesin+"/bin/azzuraphp", append([]string{"azzuraphp"}, argPHP(s, folder, web, mesin)...), env))
 	}
 	arg, err := argJalan(s, folder)
 	if err != nil {
@@ -134,6 +144,8 @@ func envAplikasi(s SpekAplikasi, folder string) []string {
 		hematGo(m, s.MemoriMB)
 	case appNext:
 		m["PATH"] = FolderNext + ":/usr/local/bin:/usr/bin:/bin" // azzuranext mencari Node di sini
+	case appPHP:
+		m["PATH"] = FolderPHP + "/" + s.PHP + ":/usr/local/bin:/usr/bin:/bin" // perintah php untuk skrip yang memanggilnya
 	}
 	for k, v := range s.Env {
 		m[k] = v
@@ -244,6 +256,15 @@ func siapkanAplikasi(s SpekAplikasi, folder, bun string, env []string, catatan *
 		lapor("Program %s siap dijalankan", program)
 		_ = os.Remove(berkasAOT)
 		b, _ := json.Marshal(HasilSiap{Jenis: appBiner, Berkas: program})
+		return os.WriteFile(berkasHasil, b, 0o644)
+	}
+	if s.Jenis == appPHP {
+		h, err := siapkanPHP(s, folder, lapor)
+		if err != nil {
+			return err
+		}
+		_ = os.Remove(berkasAOT)
+		b, _ := json.Marshal(h)
 		return os.WriteFile(berkasHasil, b, 0o644)
 	}
 	jalan := func(ket string, arg ...string) error {

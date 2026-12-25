@@ -36,6 +36,7 @@ type Mesin interface {
 	Log(ctx context.Context, nama string, baris int) (string, error)
 	UjiBun(ctx context.Context, versi string) error
 	UjiNext(ctx context.Context) error
+	UjiPHP(ctx context.Context, seri string) error
 	Terbuka(port int) bool                   // ada yang menjawab di port itu
 	Jawab(ctx context.Context, port int) int // kode jawaban halaman depannya. 0: tidak dijawab
 }
@@ -214,6 +215,14 @@ func (m *mesinSystemd) UjiNext(ctx context.Context) error {
 	takJalan, err := m.uji(ctx, appNext, "Mesin Next.js")
 	if takJalan {
 		return galat(409, "situs Next.js tidak bisa dijalankan di STB ini, karena prosesornya tidak punya instruksi AES, SHA-2, dan CRC yang dipakai azzuranext")
+	}
+	return err
+}
+
+func (m *mesinSystemd) UjiPHP(ctx context.Context, seri string) error {
+	takJalan, err := m.uji(ctx, appPHP+"-"+seri, "PHP "+seri)
+	if takJalan {
+		return galat(409, "PHP %s tidak bisa jalan di prosesor STB ini (Illegal instruction). Pilih versi lain", seri)
 	}
 	return err
 }

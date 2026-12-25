@@ -31,3 +31,13 @@ var SetelanMaria []byte
 //
 //go:embed contoh/uji-bun.js
 var UjiBun string
+
+// UjiPHP adalah halaman kecil untuk mencoba apakah satu versi PHP jalan di prosesor server.
+//
+//go:embed contoh/uji-php.php
+var UjiPHP string
+
+// PaketPHP adalah daftar paket PHP yang bisa dipasang panel, beserta sidik jarinya.
+//
+//go:embed pasang/php.json
+var PaketPHP []byte

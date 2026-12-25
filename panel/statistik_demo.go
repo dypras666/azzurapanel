@@ -61,6 +61,10 @@ func (d *demo) Proses(context.Context) (*cuplikan, error) {
 			tambah("aplikasi", n, unit, "node", "node masuk.mjs", x.Memori-7*mb, x.CPU*2/3, 11, x.Mulai)
 		case s.Jenis == appGo:
 			tambah("aplikasi", n, unit, n, n, x.Memori, x.CPU, 7, x.Mulai)
+		case s.Jenis == appPHP:
+			tambah("aplikasi", n, unit, "azzuraphp", "azzuraphp "+n, 9*mb, x.CPU/5, 9, x.Mulai)
+			tambah("aplikasi", n, unit, "php-fpm", "php-fpm: master process", 14*mb, 0, 1, x.Mulai)
+			tambah("aplikasi", n, unit, "php-fpm", "php-fpm: pool situs", x.Memori-23*mb, x.CPU*4/5, 1, x.Mulai)
 		default:
 			tambah("aplikasi", n, unit, "bun", "bun run index.js", x.Memori, x.CPU, 6, x.Mulai)
 		}

@@ -66,7 +66,7 @@ func (p *Panel) daftarkan() {
 				return beres("Zona waktu sekarang %s", a.S("zona")), p.sistem.AturZona(ctx, a.S("zona"))
 			}},
 	}
-	p.ops = slices.Concat(p.ops, p.opsAplikasi(), p.opsBun(), p.opsNext(), p.opsGo(), []*Operasi{
+	p.ops = slices.Concat(p.ops, p.opsAplikasi(), p.opsBun(), p.opsNext(), p.opsGo(), p.opsPHP(), []*Operasi{
 		{ID: "container_daftar", Judul: "Daftar container", Metode: "GET", Jalur: "/container", Izin: IzinBaca,
 			Ket: "Semua container beserta keadaan, port, serta pemakaian memori, CPU, disk, dan jaringan. Disk dan jaringan dalam byte sejak container dinyalakan; memori_maks 0 berarti tanpa batas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
@@ -93,7 +93,7 @@ func (p *Panel) daftarkan() {
 				return map[string]any{"log": s}, err
 			}},
 		{ID: "container_buat", Judul: "Buat container", Metode: "POST", Jalur: "/container", Izin: IzinKelola,
-			Ket: "Mengunduh image kalau belum ada, lalu membuat dan menyalakan container. Untuk aplikasi JavaScript atau TypeScript, aplikasi_buat jauh lebih hemat RAM. Dari dalam container, database STB dihubungi lewat host.containers.internal dengan port server-nya, 3306 untuk server utama. Berjalan sebagai tugas.",
+			Ket: "Mengunduh image kalau belum ada, lalu membuat dan menyalakan container. Untuk aplikasi JavaScript, TypeScript, atau PHP, aplikasi_buat lebih hemat RAM. Dari dalam container, database STB dihubungi lewat host.containers.internal dengan port server-nya, 3306 untuk server utama. Berjalan sebagai tugas.",
 			Param: []Param{
 				{Nama: "nama", Jenis: "string", Ket: "Nama container", Wajib: true, Pola: polaContainer, PolaKet: "pakai huruf, angka, titik, garis bawah, atau tanda hubung"},
 				image,
