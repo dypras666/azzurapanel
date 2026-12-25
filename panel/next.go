@@ -309,7 +309,9 @@ func periksaNext(f fs.FS, sub string) error {
 // siapkanNext membuka unggahan kalau ada, memeriksa hasil build-nya, dan melengkapi yang kurang. Situs yang sedang jalan
 // tidak disentuh sampai langkah terakhir, saat hasil build yang lama dan yang baru bertukar tempat.
 func siapkanNext(ctx context.Context, s SpekAplikasi, folder string, lapor func(string, ...any)) (HasilSiap, error) {
-	h := HasilSiap{Jenis: appNext}
+	h, dulu := HasilSiap{Jenis: appNext}, bacaHasil(folder)
+	// Folder aplikasi yang dihapus bisa dipakai lagi oleh situs lain yang memakai nama itu.
+	milik := dulu.Jenis == appNext && !dulu.Sisa
 	lengkapi := func(akar string) (err error) {
 		f := os.DirFS(akar)
 		if h.Berkas, err = folderNext(f, s.Jalankan); err != nil {
@@ -325,6 +327,7 @@ func siapkanNext(ctx context.Context, s SpekAplikasi, folder string, lapor func(
 	}
 	arsip := filepath.Join(folder, filepath.FromSlash(berkasUnggahan))
 	if _, err := os.Stat(arsip); err != nil {
+		h.Sisa = !milik
 		if err := lengkapi(folder); err != nil {
 			return h, err
 		}
@@ -341,7 +344,9 @@ func siapkanNext(ctx context.Context, s SpekAplikasi, folder string, lapor func(
 			if err := sisihkanLama(folder, h.Berkas); err != nil {
 				return "", err
 			}
-			bawaSimpanan(folder, filepath.Join(akar, filepath.FromSlash(h.Berkas)))
+			if milik {
+				bawaSimpanan(folder, filepath.Join(akar, filepath.FromSlash(h.Berkas)))
+			}
 			return akar, nil
 		})
 		_ = os.Remove(arsip)
@@ -377,10 +382,9 @@ func sisihkanLama(folder, sub string) error {
 }
 
 // bawaSimpanan memindahkan simpanan azzuranext ke hasil build yang baru. Gambar di sana masih berlaku, dan halamannya masih
-// cukup untuk bot, jadi tidak semuanya disusun lagi. Tanpa berkasHasil, folder ini sisa aplikasi yang sudah dihapus, dan
-// simpanannya bisa milik situs lain.
+// cukup untuk bot, jadi tidak semuanya disusun lagi.
 func bawaSimpanan(folder, situs string) {
-	if _, err := os.Stat(filepath.Join(folder, filepath.FromSlash(berkasHasil))); err != nil || nomorSama(folder, situs) {
+	if len(nomorSama(folder, situs)) > 0 {
 		return
 	}
 	l, _ := fs.Glob(os.DirFS(filepath.Join(folder, filepath.FromSlash(folderLama))), "*/cache/azzuranext")
@@ -393,23 +397,29 @@ func bawaSimpanan(folder, situs string) {
 	}
 }
 
-// nomorSama benar kalau hasil build yang baru saja diganti bernomor sama dengan yang sekarang. azzuranext mengenali build dari
-// nomornya, jadi halaman lama akan dikira milik build ini.
-func nomorSama(folder, situs string) bool {
+// nomorSama mencari BUILD_ID di hasil build yang baru saja diganti yang isinya sama dengan nomor yang sekarang. azzuranext
+// mengenali build dari nomornya, jadi halaman lama akan dikira milik build ini.
+func nomorSama(folder, situs string) (sama []string) {
 	kini, _ := os.ReadFile(filepath.Join(situs, ".next", "BUILD_ID"))
-	lama := os.DirFS(filepath.Join(folder, filepath.FromSlash(folderLama)))
-	l, _ := fs.Glob(lama, "*/BUILD_ID")
-	return slices.ContainsFunc(l, func(x string) bool {
-		dulu, err := fs.ReadFile(lama, x)
-		return err == nil && bytes.Equal(bytes.TrimSpace(dulu), bytes.TrimSpace(kini))
-	})
+	lama := filepath.Join(folder, filepath.FromSlash(folderLama))
+	l, _ := fs.Glob(os.DirFS(lama), "*/BUILD_ID")
+	for _, x := range l {
+		x = filepath.Join(lama, filepath.FromSlash(x))
+		if dulu, err := os.ReadFile(x); err == nil && bytes.Equal(bytes.TrimSpace(dulu), bytes.TrimSpace(kini)) {
+			sama = append(sama, x)
+		}
+	}
+	return sama
 }
 
 // buangBasi dipanggil tepat sebelum azzuranext dijalankan. Selama build ditukar, pelayan lama masih melayani dan bisa menyimpan
 // halamannya di folder yang baru. Hasil build yang lama baru dihapus buangLama sesudah ini, jadi keadaan itu masih terlihat.
+// Nomornya dibuang di sini, supaya simpanannya tidak dikosongkan lagi setiap menyala kalau buangLama tidak sempat jalan.
 func buangBasi(folder, situs string) {
-	if nomorSama(folder, situs) {
-		_ = os.RemoveAll(filepath.Join(situs, ".next", "cache", "azzuranext"))
+	if l := nomorSama(folder, situs); len(l) > 0 && os.RemoveAll(filepath.Join(situs, ".next", "cache", "azzuranext")) == nil {
+		for _, x := range l {
+			_ = os.Remove(x)
+		}
 	}
 }
 

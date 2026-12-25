@@ -157,6 +157,7 @@ type HasilSiap struct {
 	Berkas    string `json:"berkas,omitempty"`
 	Kompilasi bool   `json:"kompilasi"`
 	Build     string `json:"build,omitempty"` // nomor build Next.js
+	Sisa      bool   `json:"sisa,omitempty"`  // hasil build itu sudah ada di foldernya, bukan diunggah ke aplikasi ini
 	Catatan   string `json:"catatan,omitempty"`
 }
 

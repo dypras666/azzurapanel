@@ -465,11 +465,9 @@ func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(strin
 		return nil, err
 	}
 	hasil, err := p.jalankanApp(ctx, s, lapor)
-	if s.Jenis == appNext {
+	if err == nil && s.Jenis == appNext { // kalau gagal menyala, buangBasi masih membutuhkan hasil build yang lama
 		p.buangLama(s.Nama)
-		if err == nil {
-			err = p.cobaDepan(ctx, s, lapor)
-		}
+		err = p.cobaDepan(ctx, s, lapor)
 	}
 	return hasil, err
 }
