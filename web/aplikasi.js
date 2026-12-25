@@ -89,7 +89,7 @@ function lembarApp(nama, tutup) {
 
 async function hapusApp(e, nama, L) {
   const t = e.currentTarget, ikut = h('input', { type: 'checkbox' });
-  if (!(await tanya({ judul: tj`Hapus aplikasi ${nama}?`, isi: tj('Aplikasi dihentikan dan dihapus dari daftar. Foldernya dibiarkan, jadi aplikasi bisa dibuat lagi dengan kode yang sama. Database tidak ikut dihapus.'),
+  if (!(await tanya({ judul: tj`Hapus aplikasi ${nama}?`, isi: tj('Aplikasi dihentikan dan dihapus dari daftar. Foldernya dibiarkan, jadi aplikasi bisa dibuat lagi dengan kode yang sama. Rekap statistiknya ikut dihapus, databasenya tidak.'),
     tambahan: h('label.centang', null, ikut, tj('Hapus juga folder kode dan datanya untuk selamanya')), ya: tj('Hapus aplikasi'), jenis: 'bahaya' }))) return;
   await kerjakan(t, async () => {
     const r = await minta('DELETE', 'aplikasi/' + en(nama), { hapus_berkas: ikut.checked });

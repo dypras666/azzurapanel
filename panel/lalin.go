@@ -12,6 +12,7 @@ import (
 
 // Lalu lintas langsung satu aplikasi: permintaan, waktu jawab, dan pengunjung yang datang lewat alamat publik. Dicatat di pintu
 // yang sama dengan WAF, tanpa proses atau pengatur waktu tambahan, dan hanya diingat di RAM selama lima menit.
+// Jumlah per jam dan per harinya disimpan lebih lama, lihat rekap.go.
 
 const (
 	detikLalin    = 300
@@ -29,12 +30,20 @@ type detikan struct {
 type lalinApp struct {
 	detik [detikLalin]detikan
 	tamu  map[netip.Addr]int64 // alamat pengunjung dan detik terakhirnya
+
+	rekap    *hariRekap   // hari ini, lihat rekap.go
+	arsip    []*hariRekap // hari yang sudah lewat dan belum tersimpan
+	kotor    bool         // rekap berubah sejak terakhir disimpan
+	disimpan time.Time
 }
 
 type pencatatLalin struct {
 	mu  sync.Mutex
 	jam func() time.Time // diganti saat uji
 	isi map[string]*lalinApp
+
+	folder string     // tempat rekap. Kosong: tidak disimpan
+	tulis  sync.Mutex // satu penyimpanan rekap pada satu waktu. Diambil sebelum mu
 }
 
 func (c *pencatatLalin) kini() time.Time {
@@ -44,10 +53,8 @@ func (c *pencatatLalin) kini() time.Time {
 	return time.Now()
 }
 
-func (c *pencatatLalin) masuk(nama string, ip netip.Addr, status int, lama time.Duration) {
-	t := c.kini().Unix()
-	c.mu.Lock()
-	defer c.mu.Unlock()
+// app memberi catatan satu aplikasi, atau membuatnya. Dipanggil dengan mu dipegang.
+func (c *pencatatLalin) app(nama string) *lalinApp {
 	a := c.isi[nama]
 	if a == nil {
 		if c.isi == nil {
@@ -56,6 +63,15 @@ func (c *pencatatLalin) masuk(nama string, ip netip.Addr, status int, lama time.
 		a = &lalinApp{tamu: map[netip.Addr]int64{}}
 		c.isi[nama] = a
 	}
+	return a
+}
+
+func (c *pencatatLalin) masuk(nama string, ip netip.Addr, status int, lama time.Duration, metode, jalur string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := c.kini() // setelah mendapat giliran, supaya yang dicatat selalu berurutan waktunya
+	t := w.Unix()
+	a := c.app(nama)
 	d := &a.detik[t%detikLalin]
 	if d.detik != t {
 		*d = detikan{detik: t}
@@ -71,6 +87,7 @@ func (c *pencatatLalin) masuk(nama string, ip netip.Addr, status int, lama time.
 	if d.lama[i] < math.MaxUint16 {
 		d.lama[i]++
 	}
+	a.catatRekap(w, ip, status, i, metode, jalur)
 	if _, ada := a.tamu[ip]; !ada && len(a.tamu) >= maksTamuLalin {
 		a.buangDiam(t)
 		if len(a.tamu) >= maksTamuLalin {
@@ -88,17 +105,17 @@ func (a *lalinApp) buangDiam(t int64) {
 	}
 }
 
-// p95 memberi waktu jawab yang dipenuhi 95% permintaan, dibulatkan ke atas ke batas embernya. nil kalau tidak ada permintaan.
-func (d *detikan) p95() *int {
+// p95Ember memberi waktu jawab yang dipenuhi 95% permintaan, dibulatkan ke atas ke batas embernya. nil kalau tidak ada permintaan.
+func p95Ember[T uint16 | uint32](ember []T) *int {
 	n := 0
-	for _, x := range d.lama {
+	for _, x := range ember {
 		n += int(x)
 	}
 	if n == 0 {
 		return nil
 	}
 	perlu, lewat := (n*95+99)/100, 0
-	for i, x := range d.lama {
+	for i, x := range ember {
 		if lewat += int(x); lewat >= perlu {
 			ms := int(math.Ceil(math.Pow(1.5, float64(i))))
 			return &ms
@@ -136,7 +153,7 @@ func (c *pencatatLalin) lihat(nama string) LalinApp {
 			continue
 		}
 		if d := &a.detik[w%detikLalin]; d.detik == w {
-			x.Permintaan[i], x.JawabMS[i] = int(d.jumlah), d.p95()
+			x.Permintaan[i], x.JawabMS[i] = int(d.jumlah), p95Ember(d.lama[:])
 			x.Galat += int(d.galat)
 		}
 	}
@@ -173,7 +190,10 @@ func (p *Panel) hitungLalin(w http.ResponseWriter, r *http.Request, a AlamatPubl
 		return w
 	}
 	mulai, ip := time.Now(), kunciTamu(ipWAF(r))
-	return &penulisLalin{ResponseWriter: w, catat: func(status int) { p.lalin.masuk(a.Nama, ip, status, time.Since(mulai)) }}
+	return &penulisLalin{ResponseWriter: w, catat: func(status int) {
+		jalur, _ := jalurDanIsian(r)
+		p.lalin.masuk(a.Nama, ip, status, time.Since(mulai), r.Method, jalur)
+	}}
 }
 
 // lewatPintu: alamat ini diteruskan lewat panel, karena dilindungi WAF atau lalu lintasnya dicatat.
@@ -195,6 +215,7 @@ func (p *Panel) alamatApp(nama string) (l []AlamatPublik) {
 func (p *Panel) opsLalin() []*Operasi {
 	nama := Param{Nama: "nama", Jenis: "string", Alamat: true, Ket: "Nama aplikasi", Wajib: true, Pola: polaAplikasi, PolaKet: "pakai nama dari aplikasi_daftar"}
 	return []*Operasi{
+		p.opRekap(nama),
 		{ID: "aplikasi_lalin", Judul: "Lalu lintas aplikasi", Metode: "GET", Jalur: "/aplikasi/{nama}/lalin", Izin: IzinBaca, Param: []Param{nama},
 			Ket: "Permintaan per detik, waktu jawab, dan jumlah pengunjung aktif satu aplikasi selama lima menit terakhir. Hanya menghitung yang datang lewat alamat publik saat tercatat bernilai true.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {

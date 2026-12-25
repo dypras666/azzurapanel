@@ -14,9 +14,9 @@ func TestHitungLalin(t *testing.T) {
 	c := pencatatLalin{jam: func() time.Time { return kini }}
 	a, b := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
 	for range 19 {
-		c.masuk("toko", a, 200, 10*time.Millisecond)
+		c.masuk("toko", a, 200, 10*time.Millisecond, "GET", "/")
 	}
-	c.masuk("toko", b, 502, 9*time.Second)
+	c.masuk("toko", b, 502, 9*time.Second, "GET", "/")
 	if x := c.lihat("toko"); x.Permintaan[len(x.Permintaan)-1] != 0 {
 		t.Error("detik yang sedang berjalan ikut terhitung")
 	}
@@ -34,7 +34,7 @@ func TestHitungLalin(t *testing.T) {
 		t.Error("yang sudah lewat lima menit masih terhitung")
 	}
 	for i := range maksTamuLalin + 10 {
-		c.masuk("toko", netip.AddrFrom4([4]byte{198, 18, byte(i >> 8), byte(i)}), 200, 0)
+		c.masuk("toko", netip.AddrFrom4([4]byte{198, 18, byte(i >> 8), byte(i)}), 200, 0, "GET", "/")
 	}
 	if x := c.lihat("toko"); x.Pengunjung != maksTamuLalin {
 		t.Error("jumlah pengunjung tidak dibatasi:", x.Pengunjung)
