@@ -59,6 +59,8 @@ func (d *demo) Proses(context.Context) (*cuplikan, error) {
 		case s.Jenis == appNext:
 			tambah("aplikasi", n, unit, "azzuranext", "azzuranext /srv/aplikasi/"+n, 7*mb, x.CPU/3, 5, x.Mulai)
 			tambah("aplikasi", n, unit, "node", "node masuk.mjs", x.Memori-7*mb, x.CPU*2/3, 11, x.Mulai)
+		case s.Jenis == appGo:
+			tambah("aplikasi", n, unit, n, n, x.Memori, x.CPU, 7, x.Mulai)
 		default:
 			tambah("aplikasi", n, unit, "bun", "bun run index.js", x.Memori, x.CPU, 6, x.Mulai)
 		}

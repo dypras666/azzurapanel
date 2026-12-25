@@ -55,6 +55,12 @@ tar -czf situs.tar.gz .next/standalone .next/static public
 
 Hapus `public` dari perintahnya kalau proyeknya tidak punya folder itu. Di STB situsnya dilayani [azzuranext](https://github.com/dypras666/azzuranext), program Rust yang menjawab hampir semua pengunjung dari simpanan di disk. Situs kecil dengan Next.js 16 memakai 56 MB RAM di HG680P, dan halaman yang sudah tersimpan dijawab dalam 2 milidetik.
 
+## Contoh: aplikasi Go
+
+Kode Go cukup diunggah sebagai arsip (Buat aplikasi, lalu Aplikasi Go) atau diambil dari GitHub, asalkan ada `go.mod` dan programnya membuka port dari variabel `PORT`. AzzrGo membangunnya di STB lalu menjalankan hasilnya langsung, tanpa proses tambahan. API kecil memakai 7 MB RAM di HG680P.
+
+Alat bangunnya diunduh sekali dan memakai 112 MB penyimpanan. Bangun pertama butuh sekitar dua menit dan 340 MB RAM, sesudahnya beberapa detik. Program yang sedang jalan baru diganti kalau bangunnya berhasil. Pustaka yang butuh cgo tidak bisa dibangun di STB. Untuk itu, bangun di PC dan pakai jenis **Program jadi**.
+
 ## Contoh: ujian sekolah (CBT)
 
 [contoh/cbt-rust](contoh/cbt-rust) adalah aplikasi ujian yang ditulis dengan Rust: ada ruang admin, guru, wali kelas, dan pengawas, bank soal, serta laporan. Di STB Fiberhome HG680P (RAM 2 GB), uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal. [Coba demonya di STB asli](https://dypras666.github.io/azzurapanel/aplikasi/). [Hasil lengkap dan cara mengujinya](contoh/cbt-rust#hasil-uji-beban).

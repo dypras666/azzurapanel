@@ -128,6 +128,9 @@ func milikCgroup(isi string) (jenis, nama, unit string) {
 	if s, ok := antara("azzura-siap@"); ok {
 		return "aplikasi", s, unit
 	}
+	if s, ok := antara("azzura-go@"); ok {
+		return "aplikasi", s, unit
+	}
 	if s, ok := antara("azzura-plugin@"); ok {
 		return "plugin", s, unit
 	}
