@@ -1,6 +1,6 @@
 {
-	"id": "pgrust",
-	"nama": "pgrust",
+	"id": "azzrpgrust",
+	"nama": "AzzrPgRust",
 	"versi": "1.0.0",
 	"ket": "PostgreSQL 18 yang ditulis ulang dengan Rust, dengan setelan khusus supaya muat di STB. Membaca dan merekap data lebih cepat dari PostgreSQL biasa, tetapi menulis lebih lambat dan memakai RAM lebih banyak. Masih versi beta dan belum disarankan pembuatnya untuk data penting, jadi pakai untuk mencoba saja.",
 	"kelompok": "database",
