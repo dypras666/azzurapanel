@@ -2,9 +2,10 @@
 import { tj, tjs } from './bahasa.js';
 import { angka, h, ikon, lama, tombol, ukuran, waktu } from './dom.js';
 import { alamatDB, barisSaklar, coba, en, imagePendek, kepala, kosong, kotakLog, menyala, pilahan, saklar, status } from './bagian.js';
+import { bagianReplikasi } from './replikasi.js';
+import { halamanPenyimpanan, lembarPindah, pilahPlugin, pilihLokasi } from './penyimpanan.js';
 import { ambil, formulir, info, kabar, kenali, kerjakan, kolom, kolomSandi, kotakGalat, lembar, memuat, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
 
-const pilahPlugin = (di) => pilahan(tj('Isi halaman plugin'), [['plugin', tj('Bagian panel')], ['katalog', tj('Plugin')]], di);
 const catatan = (teks, aksi, jenis) => h('div.catatan' + (jenis ? '.' + jenis : ''), null, ikon(jenis || 'cek'), h('span', null, teks), aksi);
 const mega = (n) => ukuran(n * 1048576);
 
@@ -207,7 +208,7 @@ function lembarPlugin(id, tutup) {
   };
 
   const baru = async (x) => {
-    const halangan = await kurang(x), f = isianPlugin(x.setelan), l = x.pilihan_versi || [], image = h('dd', null, imagePendek(x.image || '')), ketVersi = h('span');
+    const [halangan, lokasi] = await Promise.all([kurang(x), x.berdata && pilihLokasi()]), f = isianPlugin(x.setelan), l = x.pilihan_versi || [], image = h('dd', null, imagePendek(x.image || '')), ketVersi = h('span');
     // Versi program hanya ditanyakan kalau katalognya memberi lebih dari satu. Yang pertama adalah yang disarankan.
     const versi = l.length > 1 && pilih({ name: 'versi_program' }, l.map((v, i) => [v.nama, i ? v.nama : v.nama + tj(' (disarankan)')]), l[0].nama);
     const terpilih = () => { const v = l.find((y) => y.nama === versi.value); image.textContent = imagePendek(v.image); ketVersi.textContent = v.ket ? tjs(v.ket) + '. ' : ''; };
@@ -215,8 +216,8 @@ function lembarPlugin(id, tutup) {
     return [
       h('p', null, tjs(x.ket)),
       h('dl.rinci', { gaya: { margin: '1rem 0' } }, h('dt', null, tj('Kebutuhan')), h('dd', null, biayaPlugin(x), x.jenis === 'alat' && x.ram_mb > 0 && tj`, sekitar ${mega(x.ram_mb)} selama bekerja`), l.length === 1 && [h('dt', null, tj('Versi')), h('dd', null, l[0].nama)], h('dt', null, l.length ? tj('Versi plugin') : tj('Versi')), h('dd', null, x.versi), x.image && [h('dt', null, tj('Image')), image], kapanJalan(x), tautanSitus(x)),
-      halangan || tandai(formulir([versi && ruang(tj('Versi'), versi, [ketVersi, tj('Setelah dipasang, versinya tidak bisa diganti tanpa menghapus plugin ini beserta datanya.')]), f.el.childElementCount > 0 && f.el], async () => {
-        const t = await minta('POST', 'plugin/' + id, { setelan: f.nilai(), ...(versi && { versi_program: versi.value }) });
+      halangan || tandai(formulir([versi && ruang(tj('Versi'), versi, [ketVersi, tj('Setelah dipasang, versinya tidak bisa diganti tanpa menghapus plugin ini beserta datanya.')]), f.el.childElementCount > 0 && f.el, lokasi && lokasi.el], async () => {
+        const t = await minta('POST', 'plugin/' + id, { setelan: f.nilai(), ...(versi && { versi_program: versi.value }), ...(lokasi && lokasi.nilai() && { lokasi: lokasi.nilai() }) });
         kotor = false;
         pantau(t, laluKenali(x));
         L.tutup();
@@ -250,12 +251,14 @@ function lembarPlugin(id, tutup) {
         x.halaman && x.aktif && !x.butuh.length && h('a.tombol.utama', { href: '#/' + x.halaman }, tj('Buka')),
         (x.tombol || []).map((b) => tombol(tjs(b.judul), (e) => kerja(e.currentTarget, () => minta('POST', `plugin/${id}/jalankan`, { tombol: b.id })), { ikon: 'mulai', disabled: !x.aktif, title: tjs(b.ket) })),
         x.jenis === 'layar' && !x.aktif && x.mesin_terpasang && tombol(tj('Copot browser'), (e) => copotBrowser(e, x, kerja), { ikon: 'hapus', title: tj('Membuang paket browsernya dari STB. Pluginnya tetap terpasang.') }),
+        x.berdata && tombol(tj('Pindahkan data'), () => lembarPindah(tjs(x.nama), 'plugin/' + id, x.lokasi, () => { if (L.hidup) gambar(); }), { ikon: 'pindah' }),
         x.jenis !== 'halaman' && tombol(tj('Catatan'), () => catatanPlugin(x), { ikon: 'log' }), tombol(tj('Hapus'), (e) => hapusPlugin(e, x, r, L, () => { kotor = false; }), { ikon: 'hapus', jenis: 'hapus' })),
       h('dl.rinci', null, h('dt', null, tj('Keadaan')), h('dd', null, statusPlugin(x), x.memori > 0 && h('div.kecil.redup', null, ukuran(x.memori) + tj(' RAM'))),
         t && [h('dt', null, tj('Terakhir')), h('dd', null, status(t.berhasil ? 'jalan' : 'gagal', t.berhasil ? tj('Berhasil') : tj('Gagal')), ' ', waktu(t.waktu), t.pemicu && ', ' + pemicu(t.pemicu), t.pesan && h('div.kecil.redup', null, tjs(t.pesan)))],
         kapanJalan(x), x.versi_program && [h('dt', null, tj('Versi')), h('dd', null, x.versi_program, x.pilihan_versi?.length > 1 && h('div.kecil.redup', null, tj('Versi lain hanya bisa dipilih saat memasang.')))], h('dt', null, x.versi_program ? tj('Versi plugin') : tj('Versi')), h('dd', null, x.versi_terpasang), h('dt', null, tj('Kebutuhan')), h('dd', null, biayaPlugin(x), x.jenis === 'layar' && !x.mesin_terpasang && h('div.kecil.redup', null, tj('Browsernya sedang dicopot. Diunduh lagi saat plugin ini diaktifkan.'))),
-        x.port > 0 && [h('dt', null, tj('Port')), h('dd', null, x.port)], r.db && [h('dt', null, tj('Database')), h('dd', null, r.db)], x.image && [h('dt', null, tj('Image')), h('dd', null, imagePendek(x.image))], tautanSitus(x)),
+        x.port > 0 && [h('dt', null, tj('Port')), h('dd', null, x.port)], x.berdata && [h('dt', null, tj('Tempat data')), h('dd', null, x.lokasi || tj('Penyimpanan STB'))], r.db && [h('dt', null, tj('Database')), h('dd', null, r.db)], x.image && [h('dt', null, tj('Image')), h('dd', null, imagePendek(x.image))], tautanSitus(x)),
       r.info.length > 0 && h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Cara memakai')), r.info.some((i) => i.isi.includes('••••')) && tombol(tj('Lihat sandi'), (e) => { const b = e.currentTarget; return kerjakan(b, async () => { isiCara((await minta('GET', `plugin/${id}/rahasia`)).info); b.remove(); }); }, { ikon: 'mata', jenis: 'ringkas' })), cara),
+      x.replikasi && x.aktif && bagianReplikasi(x, () => L.hidup),
       setelan && h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Setelan'))), setelan),
     ];
   };
@@ -479,4 +482,4 @@ export async function tawarkanPembaruan() {
   } catch { /* hanya pemberitahuan: halaman Pengaturan tetap menunjukkannya */ } finally { menawarkan = false; }
 }
 
-export const halamanPlugin = { plugin, katalog };
+export const halamanPlugin = { plugin, katalog, ...halamanPenyimpanan };

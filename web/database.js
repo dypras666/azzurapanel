@@ -2,6 +2,7 @@
 import { lokal, tj } from './bahasa.js';
 import { angka, h, ikon, lalu, persen, tombol, ukuran } from './dom.js';
 import { alamatDB, coba, en, kepala, kirimBerkas, kosong, kotakLog, pilahan, status, terpasang } from './bagian.js';
+import { lembarPindah, pilihLokasi } from './penyimpanan.js';
 import { ambil, formulir, kabar, kerjakan, kolom, kolomSandi, kotakGalat, lembar, memuat, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
 
 // Nama database boleh sama di dua server, jadi di luar server utama kuncinya memuat nama server.
@@ -209,9 +210,10 @@ function lembarServer(nama, tutup) {
     const punya = d.filter((x) => x.server === nama), dukung = tersedia.find((x) => x.seri === s.seri), aksi = async (e, a) => { await aksiServer(e, s, a); L.segarkan(); };
     return [
       h('div.deret', null, s.keadaan === 'jalan' ? [tombol(tj('Mulai ulang'), (e) => aksi(e, 'ulang'), { ikon: 'ulang' }), tombol(tj('Hentikan'), (e) => aksi(e, 'henti'), { ikon: 'henti' })] : tombol(tj('Nyalakan'), (e) => aksi(e, 'mulai'), { ikon: 'mulai', jenis: 'utama' }),
-        !s.utama && [tombol(tj('Perbarui'), () => perbaruiServer(s, tersedia), { ikon: 'unduh' }), tombol(tj('Hapus'), (e) => hapusServer(e, s, punya, L), { ikon: 'hapus', jenis: 'hapus' })]),
+        !s.utama && [tombol(tj('Perbarui'), () => perbaruiServer(s, tersedia), { ikon: 'unduh' }), tombol(tj('Pindahkan data'), () => lembarPindah(tj('server ') + s.nama, 'mariadb/' + en(s.nama), s.lokasi, () => { if (L.hidup) L.segarkan(); }), { ikon: 'pindah' }), tombol(tj('Hapus'), (e) => hapusServer(e, s, punya, L), { ikon: 'hapus', jenis: 'hapus' })]),
       h('dl.rinci', null, h('dt', null, tj('Keadaan')), h('dd', null, statusServer(s)), h('dt', null, tj('Versi')), h('dd', null, judulServer(s), dukung && h('div.kecil.redup', null, `${dukung.lts ? tj('LTS, ') : ''}${sampai(dukung.habis)}`)),
         h('dt', null, tj('Port')), h('dd', null, s.port), s.keadaan === 'jalan' && [h('dt', null, tj('Pemakaian')), h('dd', null, tj`${ukuran(s.memori)}, CPU ${persen(s.cpu_persen)}`)], s.memori_mb > 0 && [h('dt', null, tj('Cache data')), h('dd', null, s.memori_mb + ' MB')],
+        !s.utama && [h('dt', null, tj('Tempat data')), h('dd', null, s.lokasi || tj('Penyimpanan STB'))],
         h('dt', null, tj('Database')), h('dd', null, punya.length ? h('ul', null, punya.map((x) => h('li', null, h('a', { href: tautanDB(x) }, x.nama)))) : s.keadaan === 'jalan' ? tj('belum ada') : tj('tidak terbaca karena server mati')),
         s.utama && [h('dt', null, tj('Pembaruan')), h('dd', null, tj('ikut pembaruan Debian di STB'))]),
       h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Log'))), log.gagal ? kotakGalat(log.gagal) : kotakLog(log.log, tj('Log server'))),
@@ -224,7 +226,7 @@ function lembarServerBaru(tutup) {
   const L = lembar(tj('Tambah versi MariaDB'), { tutup, keras: true });
   L.isi(memuat());
   (async () => {
-    const [{ server: l, tersedia }, s] = await Promise.all([ambil('mariadb', 2000), coba(ambil('sistem', 10000))]);
+    const [{ server: l, tersedia }, s, lokasi] = await Promise.all([ambil('mariadb', 2000), coba(ambil('sistem', 10000)), pilihLokasi()]);
     if (!L.hidup) return;
     const utama = l.find((x) => x.utama), usul = tersedia.find((x) => x.lts && x.seri !== utama?.seri) || tersedia[0], namaSeri = (v) => { let n = 'v' + v.replace('.', '-'); while (l.some((x) => x.nama === n)) n += 'b'; return n; };
     const seri = pilih({ name: 'seri' }, pilihanSeri(tersedia), usul?.seri), nama = kolom({ name: 'nama', nilai: namaSeri(seri.value), maxlength: 20 }), cache = pilih({ name: 'memori' }, pilihanCache(), 64), port = kolom({ name: 'port', inputmode: 'numeric', maxlength: 5, placeholder: tj('dipilihkan mulai dari 3307') });
@@ -232,11 +234,11 @@ function lembarServerBaru(tutup) {
     seri.addEventListener('change', () => { if (nama.value === terisi) nama.value = terisi = namaSeri(seri.value); });
     L.isi(formulir([
       h('p.redup', null, tj('Tiap server memakai sekitar 100 MB RAM walau sedang tidak dipakai.') + (s.ram ? tj` RAM yang masih lega sekarang ${ukuran(s.ram.total - s.ram.terpakai)}.` : '')),
-      ruang(tj('Versi'), seri, tj('Pilih yang diminta aplikasinya. LTS adalah versi yang diperbarui bertahun-tahun.')), ruang(tj('Nama server'), nama, tj('Huruf kecil, angka, dan tanda hubung.')), ruang(tj('Cache data'), cache, tj('RAM untuk data yang sering dibaca. Bisa diubah nanti.')),
+      ruang(tj('Versi'), seri, tj('Pilih yang diminta aplikasinya. LTS adalah versi yang diperbarui bertahun-tahun.')), ruang(tj('Nama server'), nama, tj('Huruf kecil, angka, dan tanda hubung.')), ruang(tj('Cache data'), cache, tj('RAM untuk data yang sering dibaca. Bisa diubah nanti.')), lokasi.el,
       h('details.lanjut', null, h('summary', null, tj('Pengaturan lanjutan')), h('div.isian', null, ruang(tj('Port'), port))),
     ], async () => {
       if (port.value.trim() && !/^\d+$/.test(port.value.trim())) throw new Error(tj('Port harus berupa angka.'));
-      pantau(await minta('POST', 'mariadb', { nama: nama.value.trim(), seri: seri.value, memori_mb: Number(cache.value), port: Number(port.value) || undefined }));
+      pantau(await minta('POST', 'mariadb', { nama: nama.value.trim(), seri: seri.value, memori_mb: Number(cache.value), port: Number(port.value) || undefined, lokasi: lokasi.nilai() || undefined }));
       L.tutup();
     }, tj('Tambah server'), { kaki: L.kaki }));
   })().catch((e) => L.isi(kotakGalat(e.message)));

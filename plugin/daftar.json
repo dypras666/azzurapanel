@@ -426,10 +426,11 @@
 		{
 			"id": "postgresql",
 			"nama": "PostgreSQL",
-			"versi": "1.0.0",
+			"versi": "1.1.0",
 			"ket": "Database PostgreSQL untuk aplikasi yang tidak bisa memakai MariaDB. Setelannya sudah disesuaikan untuk STB dengan RAM 2 GB. Pemasangan pertama perlu waktu sebentar untuk menyiapkan data.",
 			"kelompok": "database",
 			"jenis": "container",
+			"panel": "1.0.26",
 			"ukuran_mb": 360,
 			"ram_mb": 50,
 			"situs": "https://www.postgresql.org",
@@ -494,6 +495,7 @@
 				],
 				"memori_mb": 384
 			},
+			"replikasi": "utama",
 			"info": [
 				{
 					"judul": "Alamat dari aplikasi di STB",
@@ -506,6 +508,120 @@
 				{
 					"judul": "Dari perangkat lain di rumah",
 					"isi": "Server {ip}, port {port}, pengguna postgres, sandi {sandi}, database postgres. Jangan buka port ini ke internet."
+				}
+			]
+		},
+		{
+			"id": "postgresql-replika",
+			"nama": "PostgreSQL Replika",
+			"versi": "1.0.0",
+			"ket": "Salinan PostgreSQL yang selalu mengikuti server utamanya, di STB yang sama (misalnya di disk USB) atau di STB lain. Bisa dibaca, dan bisa dijadikan server utama kalau yang asli rusak. Bukan pengganti cadangan: data yang terhapus di server utama ikut terhapus di sini.",
+			"kelompok": "database",
+			"jenis": "container",
+			"panel": "1.0.26",
+			"ukuran_mb": 360,
+			"ram_mb": 50,
+			"situs": "https://www.postgresql.org",
+			"setelan": [
+				{
+					"nama": "host",
+					"judul": "Alamat server utama",
+					"jenis": "teks",
+					"ket": "Biarkan kalau server utamanya di STB ini juga. Kalau di STB lain, isi alamat IP-nya di jaringan rumah.",
+					"contoh": "192.0.2.10",
+					"wajib": true,
+					"bawaan": "host.containers.internal",
+					"pola": "[A-Za-z0-9][A-Za-z0-9.-]{0,252}"
+				},
+				{
+					"nama": "port",
+					"judul": "Port server utama",
+					"jenis": "angka",
+					"ket": "Ada di plugin PostgreSQL server utama, bagian Replikasi.",
+					"wajib": true,
+					"min": 1,
+					"maks": 65535
+				},
+				{
+					"nama": "sandi",
+					"judul": "Sandi replikasi",
+					"jenis": "sandi",
+					"ket": "Muncul setelah replikasi dibuka di plugin PostgreSQL server utama.",
+					"wajib": true,
+					"pola": "[A-Za-z0-9]{16,64}"
+				}
+			],
+			"container": {
+				"image": "docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
+				"versi": [
+					{
+						"nama": "18",
+						"image": "docker.io/library/postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5",
+						"ket": "Untuk server utama PostgreSQL 18"
+					},
+					{
+						"nama": "19",
+						"image": "docker.io/library/postgres:19.0-alpine3.25@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8",
+						"ket": "Untuk server utama PostgreSQL 19",
+						"volume": [
+							"data19:/var/lib/postgresql"
+						]
+					},
+					{
+						"nama": "17",
+						"image": "docker.io/library/postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325",
+						"ket": "Untuk server utama PostgreSQL 17",
+						"volume": [
+							"data17:/var/lib/postgresql/data"
+						]
+					},
+					{
+						"nama": "16",
+						"image": "docker.io/library/postgres:16.16-alpine3.25@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
+						"ket": "Untuk server utama PostgreSQL 16",
+						"volume": [
+							"data16:/var/lib/postgresql/data"
+						]
+					}
+				],
+				"port": 5432,
+				"env": {
+					"HOST": "{setelan.host}",
+					"PORT": "{setelan.port}",
+					"SANDI": "{setelan.sandi}"
+				},
+				"volume": [
+					"data:/var/lib/postgresql"
+				],
+				"perintah": [
+					"sh",
+					"-c",
+					"eval \"$*\"",
+					"azzr",
+					"set -e; gagal() { echo \"GAGAL: $1\"; sleep 30; exit 1; }; P=/var/lib/postgresql; [ \"$PG_MAJOR\" -ge 18 ] || P=$P/data; export PGDATA=$P/isi PGPASSFILE=$P/sandi PGCONNECT_TIMEOUT=10; K=\"host=$HOST port=$PORT user=azzura_replika\";",
+					"umask 077; printf '*:*:*:azzura_replika:%s\\n' \"$SANDI\" >$P/sandi; unset SANDI; chown postgres:postgres $P $P/sandi; J='gosu postgres';",
+					"if [ ! -e $PGDATA/PG_VERSION ]; then [ -s $P/slot ] || echo azzura_$(od -An -N6 -tx1 /dev/urandom | tr -d ' \\n') >$P/slot; S=$(cat $P/slot);",
+					"V=$($J psql -XAt \"$K dbname=postgres replication=1\" -c 'SHOW server_version_num') || gagal 'Server utama tidak bisa dihubungi. Periksa alamat, port, dan sandi replikasinya';",
+					"[ $((V / 10000)) = \"$PG_MAJOR\" ] || gagal \"Server utama memakai PostgreSQL $((V / 10000)), sedangkan replika ini $PG_MAJOR. Pasang replika dengan versi yang sama\";",
+					"$J psql -X \"$K dbname=postgres replication=1\" -c \"DROP_REPLICATION_SLOT $S\" >/dev/null 2>&1 || true; rm -rf $P/baru; mkdir $P/baru; chown postgres:postgres $P/baru; echo 'Menyalin isi server utama';",
+					"$J pg_basebackup -d \"$K\" -D $P/baru -R -X stream -C -S $S -c fast || gagal 'Salinan pertama belum selesai, dicoba lagi'; mv $P/baru $PGDATA; sync; echo 'Salinan pertama selesai'; fi;",
+					"exec $J postgres -c \"primary_conninfo=$K passfile=$P/sandi\" -c shared_buffers=32MB -c effective_cache_size=256MB -c work_mem=2MB -c maintenance_work_mem=32MB -c max_connections=30 -c max_parallel_workers_per_gather=0 -c max_wal_size=256MB -c jit=off"
+				],
+				"memori_mb": 384
+			},
+			"replikasi": "replika",
+			"info": [
+				{
+					"judul": "Alamat untuk membaca",
+					"isi": "Server {ip}, port {port}. Pengguna, sandi, dan database-nya sama dengan server utama. Selama menjadi replika, hanya bisa dibaca."
+				},
+				{
+					"judul": "Kalau server utama rusak",
+					"isi": "Pastikan server utama yang lama benar-benar mati, tekan Jadikan server utama, lalu arahkan aplikasi ke port {port}."
+				},
+				{
+					"judul": "Keamanan",
+					"isi": "Data disalin tanpa enkripsi, jadi pakai di jaringan rumah saja. Jangan buka port {port} ke internet."
 				}
 			]
 		},

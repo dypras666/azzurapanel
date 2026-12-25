@@ -35,6 +35,8 @@ type alat struct {
 	folderNext           string // azzuranext dan Node
 	folderGo             string // alat bangun Go dan simpanannya
 	folderPlugin         string // data tiap plugin
+	folderLokasi         string // tempat disk USB dan NAS dipasang
+	simpananLuar         MesinLokasi
 	folderSkrip          string // skrip plugin jenis alat
 	shell                func(ctx context.Context, kolom, baris int) (Shell, error)
 	folderSistem         string // akar seluruh isi STB untuk pengelola berkas. Kosong: tidak dibuka (mode demo)
@@ -75,6 +77,7 @@ type Panel struct {
 	kunciBun      sync.Mutex // satu pemasangan Bun atau mesin Next.js pada satu waktu
 	kunciPort     sync.Mutex // dipegang sejak port dipilih sampai tercatat, supaya tidak ada dua pemilik
 	kunciSibuk    sync.Mutex
+	kunciSalin    sync.Mutex    // satu pemindahan data pada satu waktu
 	kunciModul    sync.Mutex    // satu pemasangan bagian panel pada satu waktu
 	giliran       chan struct{} // satu perubahan tunnel, alamat publik, atau sertifikat pada satu waktu
 }

@@ -1,0 +1,17 @@
+# Memasang satu lokasi penyimpanan (disk USB atau NAS) di /srv/penyimpanan, lalu menyalakan database yang datanya di sana.
+# Tautannya dibuat saat lokasi ditambah di panel: dijalankan saat STB menyala, dan untuk USB juga saat disknya dicolokkan lagi.
+[Unit]
+Description=AzzuraPanel: lokasi penyimpanan %i
+Wants=network-online.target
+After=network-online.target podman.socket
+# Didahulukan, supaya container yang datanya di sana menemukan disknya.
+Before=podman-restart.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel penyimpanan %i
+# NAS sering menyala lebih lambat dari STB, jadi dicoba lagi. Di antara dua percobaan tidak ada proses yang berjalan.
+Restart=on-failure
+RestartSec=2min
+TimeoutStartSec=5min

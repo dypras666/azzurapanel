@@ -44,6 +44,12 @@ Panel ini dibuat untuk perangkat dengan RAM 1 sampai 2 GB.
 
 Setelah itu panel memperbarui diri sendiri dari rilis di repo ini.
 
+## Menyimpan data database di USB atau NAS
+
+Data PostgreSQL, Valkey, Mosquitto, dan server MariaDB tambahan bisa ditaruh di disk USB (ext4, XFS, Btrfs, atau F2FS) atau di NAS lewat NFS. Tambahkan disknya di halaman **Plugin**, bagian **Penyimpanan**, lalu pilih saat memasang databasenya, atau tekan **Pindahkan data** untuk yang sudah ada. Selama disknya tidak tersambung, database itu berhenti dan tidak pernah menulis ke penyimpanan STB. Begitu disknya kembali, database menyala lagi sendiri.
+
+PostgreSQL juga bisa punya replika yang selalu mengikuti server utamanya, di STB yang sama atau di STB lain: buka **Replikasi** di plugin PostgreSQL, lalu pasang plugin PostgreSQL Replika. Replika bukan pengganti cadangan, karena data yang terhapus di server utama ikut terhapus di sana.
+
 ## Contoh: situs Next.js
 
 Situs Next.js dibangun di PC, lalu hasilnya diunggah di halaman **Aplikasi** (Buat aplikasi, lalu Situs Next.js). Isi `output: 'standalone'` di `next.config`, lalu jalankan di folder proyeknya:

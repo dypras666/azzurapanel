@@ -41,6 +41,7 @@ type demo struct {
 	unit  []Layanan
 	data  string // folder data panel
 	zona  string
+	utama bool // replika PostgreSQL demo sudah dijadikan server utama
 }
 
 // alatDemo menyiapkan seluruh tiruan mode demo, termasuk npm, Cloudflare, dan Let's Encrypt tiruan.
@@ -60,7 +61,8 @@ func (d *demo) alat(folder string) alat {
 	d.data = folder
 	return alat{sistem: d, wadah: wadahDemo{d}, maria: mariaDemo{d}, mesin: mesinDemo{d}, tunnel: &tunnelDemo{mulai: map[bool]time.Time{}, tanya: map[string]time.Time{}}, folderApp: filepath.Join(folder, "contoh-aplikasi"), folderBun: filepath.Join(folder, "contoh-bun"), folderNext: filepath.Join(folder, "contoh-next"), folderGo: filepath.Join(folder, "contoh-go"),
 		mesinPlugin:  &pluginDemo{mati: map[string]bool{}, belum: map[string]bool{}, catatan: map[string]string{}},
-		folderPlugin: filepath.Join(folder, "contoh-plugin"), folderSkrip: filepath.Join(folder, "contoh-skrip"), shell: bukaShellDemo}
+		folderPlugin: filepath.Join(folder, "contoh-plugin"), folderSkrip: filepath.Join(folder, "contoh-skrip"), shell: bukaShellDemo,
+		folderLokasi: filepath.Join(folder, "contoh-penyimpanan"), simpananLuar: &lokasiDemo{folder: filepath.Join(folder, "contoh-penyimpanan")}}
 }
 
 const (
@@ -498,6 +500,11 @@ func (d mariaDemo) Pasang(ctx context.Context, s SpekMaria, lapor func(string)) 
 	d.nyalakanMaria(s.Nama, "mulai")
 	d.versi[s.Nama] = s.Seri + ".9"
 	return nil
+}
+
+func (d mariaDemo) Pindah(ctx context.Context, s SpekMaria, lapor func(string)) error {
+	lapor("Membuat server " + s.Nama)
+	return d.Aksi(ctx, s.Nama, "mulai")
 }
 
 func (d mariaDemo) Aksi(ctx context.Context, nama, aksi string) error {

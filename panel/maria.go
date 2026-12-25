@@ -36,7 +36,8 @@ type SpekMaria struct {
 	Nama     string    `json:"nama"`
 	Seri     string    `json:"seri"` // misalnya 11.4
 	Port     int       `json:"port"`
-	MemoriMB int       `json:"memori_mb"` // cache data di RAM
+	MemoriMB int       `json:"memori_mb"`        // cache data di RAM
+	Lokasi   string    `json:"lokasi,omitempty"` // lokasi penyimpanan datanya, kosong berarti di STB
 	Dibuat   time.Time `json:"dibuat"`
 }
 
@@ -67,6 +68,7 @@ type PengurusMaria interface {
 	Seri(ctx context.Context) []SeriMaria
 	Keadaan(ctx context.Context, adaTambahan bool) (map[string]KeadaanMaria, error)
 	Pasang(ctx context.Context, s SpekMaria, lapor func(string)) error // membuat server, atau mengganti versinya dengan data yang sama
+	Pindah(ctx context.Context, s SpekMaria, lapor func(string)) error // sama dengan Pasang, dengan image yang sudah ada
 	Aksi(ctx context.Context, nama, aksi string) error
 	Log(ctx context.Context, nama string, baris int) (string, error)
 	Lepas(ctx context.Context, nama string) error // beserta datanya
@@ -168,6 +170,14 @@ func (m *mariaPodman) Pasang(ctx context.Context, s SpekMaria, lapor func(string
 	if err := m.TarikImage(ctx, imageMaria+s.Seri, lapor); err != nil {
 		return err
 	}
+	return m.Pindah(ctx, s, lapor)
+}
+
+func (m *mariaPodman) Pindah(ctx context.Context, s SpekMaria, lapor func(string)) error {
+	data := jalurMaria(s.Nama, s.Lokasi)
+	if _, err := os.Stat(filepath.Join(m.akar, data)); s.Lokasi != "" && err != nil {
+		return galat(409, "data server %s tidak ada di lokasi %s. Pastikan disk atau folder NAS-nya yang benar", s.Nama, s.Lokasi)
+	}
 	// Folder induknya hanya bisa dibuka root, karena pengguna di dalam container bisa bernomor sama dengan pengguna lain di STB.
 	if err := os.MkdirAll(filepath.Join(m.akar, folderMaria), 0o700); err != nil {
 		return err
@@ -175,7 +185,11 @@ func (m *mariaPodman) Pasang(ctx context.Context, s SpekMaria, lapor func(string
 	d := filepath.Join(m.akar, folderMaria, s.Nama)
 	_, err := os.Stat(d)
 	baru := errors.Is(err, os.ErrNotExist)
-	for _, x := range []string{"data", "soket", "awal"} {
+	folder := []string{"soket", "awal"}
+	if s.Lokasi == "" {
+		folder = append(folder, "data")
+	}
+	for _, x := range folder {
 		if err := os.MkdirAll(filepath.Join(d, x), 0o755); err != nil {
 			return err
 		}
@@ -188,13 +202,13 @@ func (m *mariaPodman) Pasang(ctx context.Context, s SpekMaria, lapor func(string
 		return err
 	}
 	ikat := func(asal, tujuan string, opsi ...string) map[string]any {
-		return map[string]any{"type": "bind", "source": folderMaria + "/" + s.Nama + "/" + asal, "destination": tujuan, "options": append([]string{"rbind"}, opsi...)}
+		return map[string]any{"type": "bind", "source": asal, "destination": tujuan, "options": append([]string{"rbind"}, opsi...)}
 	}
 	isi := map[string]any{
 		"name": awalanMaria + s.Nama, "image": imageMaria + s.Seri, "command": argMaria(s),
 		"env":    map[string]string{"MARIADB_RANDOM_ROOT_PASSWORD": "1", "MARIADB_ROOT_HOST": "localhost", "MARIADB_INITDB_SKIP_TZINFO": "1", "MARIADB_AUTO_UPGRADE": "1"},
-		"mounts": []map[string]any{ikat("data", "/var/lib/mysql"), ikat("soket", "/run/mysqld"), ikat("awal", "/docker-entrypoint-initdb.d", "ro")},
-		"netns":  map[string]any{"nsmode": "host"}, "no_new_privileges": true, "labels": map[string]string{"azzurapanel": "mariadb"},
+		"mounts": []map[string]any{ikat(data, "/var/lib/mysql"), ikat(folderMaria+"/"+s.Nama+"/soket", "/run/mysqld"), ikat(folderMaria+"/"+s.Nama+"/awal", "/docker-entrypoint-initdb.d", "ro")},
+		"netns":  map[string]any{"nsmode": "host"}, "no_new_privileges": true, "labels": labelWadah("mariadb", s.Lokasi),
 		"resource_limits": map[string]any{"memory": map[string]any{"limit": int64(s.MemoriMB*5/4+200) << 20}},
 	}
 	lapor("Membuat server " + s.Nama)
@@ -482,12 +496,16 @@ func (p *Panel) opsMaria() []*Operasi {
 		{ID: "mariadb_buat", Judul: "Tambah server MariaDB", Metode: "POST", Jalur: "/mariadb", Izin: IzinKelola,
 			Ket: "Menjalankan MariaDB versi lain berdampingan dengan server utama, dengan port dan data sendiri. Pakai hanya kalau aplikasinya butuh versi tertentu, karena tiap server memakai RAM. Berjalan sebagai tugas.",
 			Param: []Param{server, wajib,
-				{Nama: "port", Jenis: "integer", Ket: "Port server. Kosongkan supaya dipilihkan mulai dari 3307", Min: 1024, Maks: 65535}, bawaan},
+				{Nama: "port", Jenis: "integer", Ket: "Port server. Kosongkan supaya dipilihkan mulai dari 3307", Min: 1024, Maks: 65535}, bawaan,
+				paramLokasi("Tempat menyimpan datanya: nama lokasi dari penyimpanan_daftar. Kosong berarti di STB")},
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				if err := p.butuhModul("container"); err != nil { // server tambahan dijalankan sebagai container
 					return nil, err
 				}
-				s := SpekMaria{Nama: a.S("nama"), Seri: a.S("seri"), Port: a.I("port"), MemoriMB: a.I("memori_mb"), Dibuat: time.Now()}
+				s := SpekMaria{Nama: a.S("nama"), Seri: a.S("seri"), Port: a.I("port"), MemoriMB: a.I("memori_mb"), Lokasi: a.S("lokasi"), Dibuat: time.Now()}
+				if err := p.lokasiSiap(s.Lokasi); err != nil {
+					return nil, err
+				}
 				if _, err := p.spekMaria(s.Nama); err == nil || s.Nama == serverUtama {
 					return nil, galat(409, "server bernama %s sudah ada", s.Nama)
 				}
@@ -516,7 +534,14 @@ func (p *Panel) opsMaria() []*Operasi {
 				}
 				batal := func() { _ = p.lupakanMaria(s.Nama) }
 				t, err := p.tugas.Mulai("Menambah server MariaDB "+s.Nama, time.Hour, func(ctx context.Context, lapor func(string)) (any, error) {
+					if s.Lokasi != "" {
+						if err := p.buatFolderLokasi(isiMaria, s.Nama, s.Lokasi); err != nil {
+							batal()
+							return nil, err
+						}
+					}
 					if err := p.maria.Pasang(ctx, s, lapor); err != nil {
+						p.buangDataMaria(s)
 						batal()
 						return nil, err
 					}
@@ -589,12 +614,35 @@ func (p *Panel) opsMaria() []*Operasi {
 					return beres("Server %s sekarang memakai MariaDB %s", s.Nama, v), err
 				})
 			}},
+		{ID: "mariadb_pindah", Judul: "Pindahkan data server MariaDB", Metode: "POST", Jalur: "/mariadb/{nama}/pindah", Izin: IzinPenuh,
+			Param: []Param{server, paramLokasi("Nama lokasi tujuan dari penyimpanan_daftar. Kosong berarti kembali ke penyimpanan STB"),
+				{Nama: "hapus_lama", Jenis: "boolean", Ket: "true: data lama dihapus setelah salinannya terbukti jalan. false: data lama disimpan dengan nama lain", Bawaan: false}},
+			Ket: "Memindahkan data server MariaDB tambahan ke disk USB, NAS, atau kembali ke STB, lalu menyalakannya. Server berhenti selama datanya disalin dan diperiksa. Kalau gagal, server menyala lagi dengan data lama. Server utama tidak bisa dipindah: salin databasenya ke server tambahan. Berjalan sebagai tugas.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				s, err := tambahan(a.S("nama"))
+				if err != nil {
+					return nil, err
+				}
+				ke := a.S("lokasi")
+				if ke == s.Lokasi {
+					return nil, galat(409, "data server %s memang sudah di %s", s.Nama, sebutLokasi(ke))
+				}
+				if err := errorPertama(p.butuhModul("container"), p.lokasiSiap(s.Lokasi), p.lokasiSiap(ke)); err != nil {
+					return nil, err
+				}
+				return p.tugas.Mulai("Memindahkan data server "+s.Nama, 2*time.Hour, func(ctx context.Context, lapor func(string)) (any, error) {
+					return p.pindahMaria(ctx, s, ke, a.B("hapus_lama"), lapor)
+				})
+			}},
 		{ID: "mariadb_hapus", Judul: "Hapus server MariaDB", Metode: "DELETE", Jalur: "/mariadb/{nama}", Izin: IzinPenuh,
 			Param: []Param{server, {Nama: "tanpa_cadangan", Jenis: "boolean", Ket: "true: isi server dihapus selamanya tanpa dicadangkan. Hanya untuk server yang sudah tidak bisa menyala", Bawaan: false}},
 			Ket:   "Mencadangkan semua database di server tambahan, lalu menghapus server beserta datanya. Berjalan sebagai tugas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				s, err := tambahan(a.S("nama"))
 				if err != nil {
+					return nil, err
+				}
+				if err := p.lokasiSiap(s.Lokasi); err != nil {
 					return nil, err
 				}
 				return p.tugas.Mulai("Menghapus server MariaDB "+s.Nama, 2*time.Hour, func(ctx context.Context, lapor func(string)) (any, error) {
@@ -608,10 +656,69 @@ func (p *Panel) opsMaria() []*Operasi {
 					if err := p.maria.Lepas(ctx, s.Nama); err != nil {
 						return nil, err
 					}
+					p.buangDataMaria(s)
 					return beres("Server %s dihapus. %d database-nya tersimpan di cadangan", s.Nama, n), p.lupakanMaria(s.Nama)
 				})
 			}},
 	}
+}
+
+// folderDataMaria memberi folder data satu server tambahan, seperti yang dilihat panel.
+func (p *Panel) folderDataMaria(nama, lokasi string) string {
+	if lokasi == "" {
+		return filepath.Join(filepath.Dir(p.folderPlugin), filepath.Base(folderMaria), nama, "data")
+	}
+	return filepath.Join(p.folderLokasi, lokasi, isiMaria, nama)
+}
+
+// buangDataMaria menghapus data server yang ada di lokasi luar. Yang di STB sudah dihapus bersama servernya.
+func (p *Panel) buangDataMaria(s SpekMaria) {
+	if s.Lokasi != "" && p.simpananLuar.Terpasang(s.Lokasi) {
+		_ = os.RemoveAll(p.folderDataMaria(s.Nama, s.Lokasi))
+	}
+}
+
+func (p *Panel) pindahMaria(ctx context.Context, s SpekMaria, ke string, hapusLama bool, lapor func(string)) (any, error) {
+	baru := s
+	baru.Lokasi = ke
+	if l, _ := os.ReadDir(p.folderDataMaria(s.Nama, ke)); len(l) > 0 {
+		return nil, galat(409, "di %s sudah ada data server %s. Pindahkan atau hapus dulu folder %s", sebutLokasi(ke), s.Nama, jalurMaria(s.Nama, ke))
+	}
+	lapor("Menghentikan server " + s.Nama)
+	if err := p.maria.Aksi(ctx, s.Nama, "henti"); err != nil {
+		return nil, err
+	}
+	balik := func(sebab error) (any, error) {
+		c, selesai := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer selesai()
+		if err := p.maria.Pindah(c, s, func(string) {}); err != nil {
+			return nil, galat(502, "data tidak jadi dipindah: %v. Server %s juga belum menyala lagi: %v", sebab, s.Nama, err)
+		}
+		return nil, galat(502, "data tidak jadi dipindah, dan server %s tetap memakai data yang lama: %v", s.Nama, sebab)
+	}
+	if err := p.salinData(ctx, jalurMaria(s.Nama, s.Lokasi), jalurMaria(s.Nama, ke), lapor); err != nil {
+		return balik(err)
+	}
+	catat := func(lokasi string) error {
+		return p.simpan.Ubah(func(d *Data) error {
+			for i := range d.MariaDB {
+				if d.MariaDB[i].Nama == s.Nama {
+					d.MariaDB[i].Lokasi = lokasi
+				}
+			}
+			return nil
+		})
+	}
+	err := p.maria.Pindah(ctx, baru, lapor)
+	if err == nil {
+		err = catat(ke)
+	}
+	if err != nil {
+		hasil, sebab := balik(err)
+		_ = os.RemoveAll(p.folderDataMaria(s.Nama, ke)) // salinan yang tidak terpakai. Aslinya masih utuh
+		return hasil, sebab
+	}
+	return beres("Data server %s sekarang ada di %s%s", s.Nama, sebutLokasi(ke), p.sisihkan(p.folderDataMaria(s.Nama, s.Lokasi), jalurMaria(s.Nama, s.Lokasi), hapusLama)), nil
 }
 
 func (p *Panel) lupakanMaria(nama string) error {

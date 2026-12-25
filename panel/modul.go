@@ -82,7 +82,7 @@ func cariModul(id string) *Modul {
 }
 
 // modulOperasi menentukan operasi mana yang ikut mati bersama bagiannya, menurut awalan ID operasi.
-var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", "next": "aplikasi", "go": "aplikasi", "berkas": "aplikasi", "container": "container", "image": "container",
+var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", "next": "aplikasi", "go": "aplikasi", "berkas": "aplikasi", "container": "container", "image": "container", "replikasi": "container",
 	"database": "database", "mariadb": "database", "cadangan": "database", "domain": "domain", "dns": "domain", "alamat": "domain", "tunnel": "domain", "ssl": "domain"}
 
 // MesinPlugin mengerjakan yang tidak bisa dilakukan panel dari dalam kotak pasirnya: memasang paket Debian,
