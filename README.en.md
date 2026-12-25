@@ -94,6 +94,10 @@ The build tools are downloaded once and take 112 MB of storage. The first build 
 
 Libraries that need cgo can't be built on the device. Build those on your PC and choose **Prebuilt program** instead.
 
+## Run PHP apps
+
+The panel doesn't have a PHP app type yet. For PHP on the same kind of device, see [azzuraphp](https://github.com/dypras666/azzuraphp/blob/main/README.en.md), a separate program that runs PHP-FPM without nginx or a container and supports most common `.htaccess` rules. You install it from the terminal.
+
 ## Keep database data on USB or a NAS
 
 PostgreSQL, Valkey, Mosquitto, and additional MariaDB servers can keep their data on a USB disk (ext4, XFS, Btrfs, or F2FS) or on a NAS over NFS. Add the disk on the **Plugin** page under **Storage**, then choose it when you install the database. For an existing database, use **Move data**.
