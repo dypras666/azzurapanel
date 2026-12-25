@@ -352,30 +352,47 @@ const (
 	maksBerkasArsip = 100000
 )
 
+var alamatCodeload = "https://codeload.github.com" // diganti di uji
+
+const maksRuasGitHub = 12
+
+// ambilGitHub mengambil kode dari repositori, cabang, atau satu folder di dalamnya. Alamat .../tree/a/b/c tidak
+// menunjukkan batas nama cabang dan foldernya, jadi dicoba dari nama cabang terpanjang. Hasilnya pasti, karena git
+// melarang cabang a dan a/b ada bersamaan.
 func ambilGitHub(alamat, folder string, susun susunan) (int, error) {
 	m := polaGitHub.FindStringSubmatch(alamat)
 	if m == nil {
 		return 0, galat(400, "alamat GitHub tidak sah")
 	}
-	cabang := m[3]
+	cabang, sub := strings.Trim(m[3], "/"), ""
 	if cabang == "" {
 		cabang = "HEAD"
 	}
+	if !fs.ValidPath(cabang) || strings.Count(cabang, "/") >= maksRuasGitHub {
+		return 0, galat(400, "alamat cabang atau folder GitHub tidak sah")
+	}
 	ctx, batal := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer batal()
-	r, err := http.NewRequestWithContext(ctx, "GET", "https://codeload.github.com/"+m[1]+"/"+m[2]+"/tar.gz/"+cabang, nil)
-	if err != nil {
-		return 0, err
+	for {
+		r, err := http.NewRequestWithContext(ctx, "GET", alamatCodeload+"/"+m[1]+"/"+m[2]+"/tar.gz/"+cabang, nil)
+		if err != nil {
+			return 0, err
+		}
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			return 0, fmt.Errorf("GitHub tidak bisa dihubungi: %w", err)
+		}
+		if resp.StatusCode == 200 {
+			defer resp.Body.Close()
+			return bukaTar(resp.Body, sub, folder, susun)
+		}
+		resp.Body.Close()
+		i := strings.LastIndexByte(cabang, '/')
+		if resp.StatusCode != 404 || i < 0 {
+			return 0, fmt.Errorf("GitHub menjawab kode %d. Pastikan alamatnya benar dan repositorinya terbuka untuk umum", resp.StatusCode)
+		}
+		cabang, sub = cabang[:i], path.Join(cabang[i+1:], sub)
 	}
-	resp, err := http.DefaultClient.Do(r)
-	if err != nil {
-		return 0, fmt.Errorf("GitHub tidak bisa dihubungi: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return 0, fmt.Errorf("GitHub menjawab kode %d. Pastikan alamatnya benar dan repositorinya terbuka untuk umum", resp.StatusCode)
-	}
-	return bukaTar(resp.Body, folder, susun)
 }
 
 // penulisArsip menulis isi arsip ke folder aplikasi. Nama yang mencoba keluar dari folder itu ditolak.
@@ -452,7 +469,8 @@ func (w *penulisArsip) tulis(nama string, isi io.Reader, bolehJalan bool) error 
 // Kosong: semuanya dipindahkan apa adanya.
 type susunan func(asal string) (string, error)
 
-func bukaTar(r io.Reader, folder string, susun susunan) (int, error) {
+// bukaTar membuka .tar.gz. Kalau sub diisi, hanya folder itu yang diambil dari dalam pembungkusnya.
+func bukaTar(r io.Reader, sub, folder string, susun susunan) (int, error) {
 	z, err := gzip.NewReader(r)
 	if err != nil {
 		return 0, galat(400, "berkasnya bukan .zip atau .tar.gz")
@@ -464,6 +482,9 @@ func bukaTar(r io.Reader, folder string, susun susunan) (int, error) {
 		for {
 			h, err := t.Next()
 			if err == io.EOF {
+				if sub != "" && w.jumlah == 0 {
+					return galat(400, "folder %s tidak ada atau kosong di repositori itu", sub)
+				}
 				return nil
 			}
 			if err != nil {
@@ -476,6 +497,15 @@ func bukaTar(r io.Reader, folder string, susun susunan) (int, error) {
 			nama, err := namaArsip(h.Name)
 			if err != nil {
 				return err
+			}
+			if sub != "" {
+				// Pembungkusnya dipertahankan, supaya folder yang isinya cuma satu folder tidak ikut dilepas.
+				bungkus, isi, _ := strings.Cut(nama, "/")
+				isi, ada := strings.CutPrefix(isi, sub+"/")
+				nama = bungkus + "/" + isi
+				if !ada || taut && !strings.HasPrefix(path.Join(path.Dir(nama), h.Linkname), bungkus+"/") {
+					continue // di luar foldernya, atau tautan yang menunjuk ke luar
+				}
 			}
 			if taut {
 				err = w.taut(nama, h.Linkname)
@@ -542,7 +572,7 @@ func bukaArsip(berkas, folder string, susun susunan) (int, error) {
 	if bytes.HasPrefix(awal, []byte("PK")) {
 		return bukaZip(f, st.Size(), folder, susun)
 	}
-	return bukaTar(bufio.NewReaderSize(f, 256<<10), folder, susun)
+	return bukaTar(bufio.NewReaderSize(f, 256<<10), "", folder, susun)
 }
 
 // lewatSementara membuka arsip di folder sementara dulu, lalu memindahkan isinya. Arsip yang rusak di tengah tidak merusak kode lama.
