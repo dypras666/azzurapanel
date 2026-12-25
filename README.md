@@ -69,6 +69,10 @@ Kode Go cukup diunggah sebagai arsip (Buat aplikasi, lalu Aplikasi Go) atau diam
 
 Alat bangunnya diunduh sekali dan memakai 112 MB penyimpanan. Bangun pertama butuh sekitar dua menit dan 340 MB RAM, sesudahnya beberapa detik. Program yang sedang jalan baru diganti kalau bangunnya berhasil. Pustaka yang butuh cgo tidak bisa dibangun di STB. Untuk itu, bangun di PC dan pakai jenis **Program jadi**.
 
+## Aplikasi PHP
+
+Panel ini belum punya jenis aplikasi PHP. Untuk PHP di perangkat yang sama, ada [azzuraphp](https://github.com/dypras666/azzuraphp), program terpisah yang menjalankan PHP-FPM tanpa nginx dan tanpa container, serta mengikuti `.htaccess`. Memasangnya lewat terminal.
+
 ## Contoh: ujian sekolah (CBT)
 
 [contoh/cbt-rust](contoh/cbt-rust) adalah aplikasi ujian yang ditulis dengan Rust: ada ruang admin, guru, wali kelas, dan pengawas, bank soal, serta laporan. Di STB Fiberhome HG680P (RAM 2 GB), uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal. [Coba demonya di STB asli](https://dypras666.github.io/azzurapanel/aplikasi/). [Hasil lengkap dan cara mengujinya](contoh/cbt-rust#hasil-uji-beban).
