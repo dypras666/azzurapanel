@@ -51,7 +51,7 @@ Before you start, you need:
    ```
 
    It checks the device, downloads the latest release, verifies its SHA-256 checksum, and shows the panel address. The installer's messages are in Indonesian. You can [read the script](pasang.sh) first.
-2. **Open the address** (port 8088) on your phone or PC. The panel starts in Indonesian, so pick **English** in the language list on the first page. Then create a password.
+2. **Open the address** (port 8088) on your phone or PC. The panel follows your browser's language, and you can change it in the language list on the first page. Then create a password.
 3. **Choose the parts you want:** apps, databases, containers, domains, and terminal. Packages are downloaded only when you choose them, and you can change this later.
 4. **Create your first app or database**, or install a plugin from the **Plugin** page.
 5. **Put it on the internet, if you need to.** Connect Cloudflare on the **Domain** page.
