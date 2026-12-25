@@ -250,6 +250,93 @@
 			]
 		},
 		{
+			"id": "pgrust",
+			"nama": "pgrust",
+			"versi": "1.0.0",
+			"ket": "PostgreSQL 18 yang ditulis ulang dengan Rust, dengan setelan khusus supaya muat di STB. Membaca dan merekap data lebih cepat dari PostgreSQL biasa, tetapi menulis lebih lambat dan memakai RAM lebih banyak. Masih versi beta dan belum disarankan pembuatnya untuk data penting, jadi pakai untuk mencoba saja.",
+			"kelompok": "database",
+			"jenis": "container",
+			"ukuran_mb": 260,
+			"ram_mb": 125,
+			"situs": "https://pgrust.com",
+			"setelan": [
+				{
+					"nama": "koneksi",
+					"judul": "Sambungan paling banyak",
+					"jenis": "angka",
+					"ket": "Jumlah sambungan aplikasi pada saat yang sama. Makin banyak yang aktif, makin besar RAM-nya.",
+					"bawaan": "20",
+					"min": 5,
+					"maks": 50
+				},
+				{
+					"nama": "cache_mb",
+					"judul": "RAM untuk cache data (MB)",
+					"jenis": "angka",
+					"ket": "Cukup 32 MB untuk aplikasi kecil. Naikkan kalau datanya besar dan sering dibaca.",
+					"bawaan": "32",
+					"min": 8,
+					"maks": 64
+				}
+			],
+			"container": {
+				"image": "docker.io/malisper/pgrust:v0.4-beta@sha256:62e3ab08273d85716b17cf594265077774ea017bf7ed1a541634be243bced6a0",
+				"versi": [
+					{
+						"nama": "v0.4",
+						"image": "docker.io/malisper/pgrust:v0.4-beta@sha256:62e3ab08273d85716b17cf594265077774ea017bf7ed1a541634be243bced6a0",
+						"ket": "Beta, setara PostgreSQL 18.6"
+					}
+				],
+				"port": 5432,
+				"env": {
+					"MIMALLOC_ALLOW_THP": "0",
+					"MIMALLOC_PURGE_DELAY": "0",
+					"POSTGRES_PASSWORD": "{sandi}"
+				},
+				"volume": [
+					"data:/var/lib/postgresql/data"
+				],
+				"perintah": [
+					"postgres",
+					"-cshared_buffers={setelan.cache_mb}MB",
+					"-cmax_connections={setelan.koneksi}",
+					"-ceffective_cache_size=128MB",
+					"-cwork_mem=2MB",
+					"-cmaintenance_work_mem=16MB",
+					"-cmax_wal_size=256MB",
+					"-cmax_parallel_workers_per_gather=0",
+					"-cjit=off",
+					"-cwal_level=minimal",
+					"-cmax_wal_senders=0",
+					"-cmax_replication_slots=0",
+					"-cmax_logical_replication_workers=0",
+					"-cmax_worker_processes=4",
+					"-cautovacuum_worker_slots=2",
+					"-cautovacuum_max_workers=1",
+					"-cpgrust.runtime=off",
+					"-cpgrust.gravity_prewarm=off",
+					"-cpgrust.pgrc_part_cache_mb=0",
+					"-cpgrust.memory_release_threshold=1024"
+				],
+				"memori_mb": 256
+			},
+			"info": [
+				{
+					"judul": "Alamat dari aplikasi di STB",
+					"isi": "postgresql://postgres:{sandi}@127.0.0.1:{port}/postgres"
+				},
+				{
+					"judul": "Alamat dari container lain",
+					"isi": "postgresql://postgres:{sandi}@host.containers.internal:{port}/postgres"
+				},
+				{
+					"judul": "Dari perangkat lain di rumah",
+					"isi": "Server {ip}, port {port}, pengguna postgres, sandi {sandi}, database postgres. Jangan buka port ini ke internet."
+				}
+			]
+		},
+		{
 			"id": "postgresql",
 			"nama": "PostgreSQL",
 			"versi": "1.0.0",
