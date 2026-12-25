@@ -94,10 +94,11 @@ func buatPanel(folder string, x alat) (*Panel, error) {
 	if p.web, err = muatWeb(); err != nil {
 		return nil, err
 	}
+	p.lalin.muat(filepath.Join(folder, "rekap"))
 	p.daftarkan()
 	p.muatSertifikat()
 	// Sisa berkas yang terputus saat STB mati mendadak.
-	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(p.folderGo, ".unduh-*"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
+	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(folder, "rekap", "*", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(p.folderGo, ".unduh-*"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
 		l, _ := filepath.Glob(pola)
 		for _, f := range l {
 			_ = os.RemoveAll(f)
@@ -142,6 +143,11 @@ func (p *Panel) Latar(ctx context.Context) {
 				go p.jagaWifi(ctx)
 			}
 			go p.cekPembaruan(ctx, t)
+			go func() {
+				if err := p.lalin.simpan(false); err != nil {
+					log.Print("rekap lalu lintas tidak tersimpan: ", err)
+				}
+			}()
 		}
 	}
 }

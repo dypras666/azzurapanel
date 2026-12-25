@@ -224,6 +224,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pilah [aria-current], .pilah [aria-pressed="true"] { background: var(--bidang); color: var(--teks); box-shadow: 0 1px 2px rgb(12 32 58 / .16); }
 @media (pointer: coarse) { .pilah a, .pilah button { min-height: 44px; } }
 .pilahan { display: flex; margin-bottom: 1rem; }
+.gulir-datar { overflow-x: auto; scrollbar-width: none; }
+.gulir-datar .pilah { flex: none; }
+@media (max-width: 480px) { .gulir-datar .pilah { min-width: 100%; } .gulir-datar .pilah button { flex: 1 0 auto; justify-content: center; padding: 0 .25rem; font-size: .8125rem; } }
+.rekap-pilih { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.rekap-pilih strong { text-align: center; }
+.rekap-pilih .tombol:last-child { flex-direction: row-reverse; }
+@media (max-width: 480px) { .rekap-pilih .tombol span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 /* Pengaturan: menu kelompok di kiri, isinya di kanan. Di layar sempit menunya jadi deretan yang bisa digeser. */
 .atur { display: grid; gap: 1rem; }
 .atur-menu { display: flex; gap: .375rem; overflow-x: auto; scrollbar-width: none; margin-inline: -.25rem; padding: .25rem; }
@@ -443,6 +450,8 @@ dialog.bening::backdrop { background: rgb(8 20 36 / .12); }
 .lukisan text { fill: var(--redup); font: 400 11px var(--huruf); font-variant-numeric: tabular-nums; }
 .lukisan .garis { fill: none; stroke: var(--seri-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .lukisan .luas { fill: var(--seri-1); opacity: .1; }
+.lukisan .batang { fill: var(--seri-1); }
+.lukisan .batang.s2 { fill: var(--seri-2); }
 .lukisan .ujung { fill: var(--seri-1); stroke: var(--bidang); stroke-width: 2; }
 .lukisan .garis.s2 { stroke: var(--seri-2); }
 .lukisan .luas.s2, .lukisan .ujung.s2 { fill: var(--seri-2); }
@@ -821,6 +830,8 @@ select.bahasa:hover, select.bahasa:focus-visible { border-color: var(--garis-isi
 .stat-ukur i { display: block; height: 3px; min-width: 2px; margin: .1875rem 0 0 auto; border-radius: 2px; background: var(--seri-1); transition: width .4s ease-out; }
 .stat-ukur.ram i { background: var(--seri-2); }
 @media (max-width: 560px) { .stat .sempit-hilang { display: none; } .stat .tabel th:not(:has(button)), .stat .tabel th button, .stat .tabel td { padding-left: .5rem; padding-right: .5rem; } .stat .tabel td { max-width: 7.5rem; } .stat-ukur { min-width: 4.25rem; } }
+.log-galat .stat-nama { max-width: 32rem; }
+@media (max-width: 560px) { .stat.log-galat .tabel td { max-width: none; white-space: normal; overflow-wrap: anywhere; } .stat.log-galat .tabel td.waktu { white-space: nowrap; } }
 .stat-kaki { margin-top: .75rem; color: var(--redup); font-size: .8125rem; max-width: 68ch; }
 @media (pointer: coarse) { .tabel th button { min-height: 44px; } .tabel td { padding: .625rem .75rem; } }
 

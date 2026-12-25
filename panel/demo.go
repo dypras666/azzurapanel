@@ -185,7 +185,7 @@ func (p *Panel) isiDemo() error {
 			return err
 		}
 	}
-	return nil
+	return p.lalin.isiDemo("api-kasir", kini)
 }
 
 // situsNextDemo adalah isi arsip yang dibuat dari folder proyek Next.js, seperti petunjuk di halaman Aplikasi.

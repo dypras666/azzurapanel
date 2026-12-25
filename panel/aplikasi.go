@@ -912,7 +912,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 			}},
 		{ID: "aplikasi_hapus", Judul: "Hapus aplikasi", Metode: "DELETE", Jalur: "/aplikasi/{nama}", Izin: IzinPenuh, Param: []Param{nama,
 			{Nama: "hapus_berkas", Jenis: "boolean", Ket: "true: folder kode dan datanya ikut dihapus selamanya. false: foldernya dibiarkan", Bawaan: false}},
-			Ket: "Menghentikan dan menghapus aplikasi beserta alamat publiknya. Foldernya tetap ada kecuali diminta ikut dihapus. Database tidak ikut dihapus.",
+			Ket: "Menghentikan dan menghapus aplikasi beserta alamat publiknya. Rekap statistiknya ikut dihapus. Foldernya tetap ada kecuali diminta ikut dihapus. Database tidak ikut dihapus.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				s, err := p.spekApp(a.S("nama"))
 				if err != nil {
@@ -932,17 +932,18 @@ func (p *Panel) opsAplikasi() []*Operasi {
 				if err := os.Remove(p.berkasSpek(s.Nama)); err != nil {
 					return nil, err
 				}
+				lupa := p.lalin.lupakan(s.Nama) // galatnya dilaporkan paling akhir, supaya foldernya tetap diurus
 				r, err := os.OpenRoot(p.folderApp)
 				if err != nil {
 					return nil, err
 				}
 				defer r.Close()
 				if a.B("hapus_berkas") {
-					return beres("Aplikasi %s dan foldernya dihapus", s.Nama), r.RemoveAll(s.Nama)
+					return beres("Aplikasi %s dan foldernya dihapus", s.Nama), errorPertama(r.RemoveAll(s.Nama), lupa)
 				}
 				// Tanpa hasil pemasangan, folder yang dipakai lagi nanti akan dipasang dari awal.
 				_ = r.Remove(s.Nama + "/" + berkasHasil)
-				return beres("Aplikasi %s dihapus. Foldernya masih ada di %s/%s", s.Nama, FolderAplikasi, s.Nama), nil
+				return beres("Aplikasi %s dihapus. Foldernya masih ada di %s/%s", s.Nama, FolderAplikasi, s.Nama), lupa
 			}},
 	}
 }

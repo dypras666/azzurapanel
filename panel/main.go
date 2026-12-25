@@ -212,5 +212,8 @@ func layani(folder, alamat, aman, soket string, demo bool) error {
 	for _, h := range jalan {
 		_ = h.Shutdown(tutup)
 	}
+	if err := p.lalin.simpan(true); err != nil {
+		log.Print("rekap lalu lintas tidak tersimpan: ", err)
+	}
 	return nil
 }
