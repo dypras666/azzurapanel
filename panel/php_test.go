@@ -388,8 +388,11 @@ func TestAplikasiPHP(t *testing.T) {
 			t.Errorf("%s: %d %s", isi, r.StatusCode, b)
 		}
 	}
-	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "dari-github", "jenis": "php", "sumber": "github", "github": "https://github.com/contoh/toko"}); x.Keadaan != "selesai" {
+	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "dari-github", "jenis": "php", "sumber": "github", "github": "https://github.com/contoh/toko", "database": serverUtama}); x.Keadaan != "selesai" {
 		t.Errorf("%+v", x)
+	}
+	if s, err := u.p.spekApp("dari-github"); err != nil || !strings.HasPrefix(s.Env["DATABASE_URL"], "mysql://dari_github:") || !strings.HasSuffix(s.Env["DATABASE_URL"], "@localhost:3306/dari_github") {
+		t.Errorf("%v %+v", err, s) // lewat soket Unix
 	}
 	if x := u.selesai("PUT", "/api/v1/aplikasi/dari-github", map[string]any{"jenis": "bun", "bun": "1.5.0"}); x.Keadaan != "gagal" { // kodenya PHP, jadi Bun tidak menemukan berkas utamanya
 		t.Errorf("%+v", x)

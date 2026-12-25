@@ -564,7 +564,11 @@ func (p *Panel) databaseApp(ctx context.Context, s *SpekAplikasi, server string)
 	if err := db.Buat(ctx, nama, orang, sandi, false); err != nil {
 		return nil, err
 	}
-	s.Env["DATABASE_URL"] = fmt.Sprintf("mysql://%s:%s@127.0.0.1:%d/%s", orang, sandi, port, nama)
+	alamat := "127.0.0.1"
+	if s.Jenis == appPHP && port == PortDB {
+		alamat = "localhost" // bagi PHP artinya soket Unix (setelanPHP), yang memakai CPU lebih sedikit daripada TCP
+	}
+	s.Env["DATABASE_URL"] = fmt.Sprintf("mysql://%s:%s@%s:%d/%s", orang, sandi, alamat, port, nama)
 	return func() {
 		c, selesai := context.WithTimeout(context.Background(), 20*time.Second)
 		defer selesai()
