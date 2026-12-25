@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha512"
 	"encoding/base64"
@@ -41,7 +42,7 @@ type bagianNext struct {
 // nextTeruji sudah dicoba di STB, dengan sidik jari dari halaman rilisnya masing-masing.
 var nextTeruji = map[string][]bagianNext{
 	"arm64": {
-		{"azzuranext", "azzuranext", rilisProgram{"0.1.0", "https://github.com/dypras666/azzuranext/releases/download/v0.1.0/azzuranext-linux-arm64", "176207d5d543d8b769d603f2265bedfabb4b56f3d4d0237068298abc93097c2b", 2802568}, ""},
+		{"azzuranext", "azzuranext", rilisProgram{"0.2.1", "https://github.com/dypras666/azzuranext/releases/download/v0.2.1/azzuranext-linux-arm64", "b22016e89c6f35b5107a14c627f15541ba449f383835000e82d48733db4b3991", 4153992}, ""},
 		{"node", "Node", rilisProgram{"24.24.0", "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.gz", "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8", 58151492}, "node-v24.24.0-linux-arm64/bin/node"},
 	},
 }
@@ -337,7 +338,11 @@ func siapkanNext(ctx context.Context, s SpekAplikasi, folder string, lapor func(
 			if err := lengkapi(akar); err != nil {
 				return "", err
 			}
-			return akar, sisihkanLama(folder, h.Berkas)
+			if err := sisihkanLama(folder, h.Berkas); err != nil {
+				return "", err
+			}
+			bawaSimpanan(folder, filepath.Join(akar, filepath.FromSlash(h.Berkas)))
+			return akar, nil
 		})
 		_ = os.Remove(arsip)
 		if err != nil {
@@ -369,6 +374,26 @@ func sisihkanLama(folder, sub string) error {
 		}
 	}
 	return nil
+}
+
+// bawaSimpanan memindahkan simpanan azzuranext ke hasil build yang baru. Gambar di sana masih berlaku, dan halamannya masih
+// cukup untuk bot, jadi tidak semuanya disusun lagi. azzuranext mengenali build dari nomornya. Kalau nomornya sama, halaman
+// lama akan dikira milik build ini, jadi simpanannya ditinggal.
+func bawaSimpanan(folder, situs string) {
+	lama := os.DirFS(filepath.Join(folder, filepath.FromSlash(folderLama)))
+	kini, _ := os.ReadFile(filepath.Join(situs, ".next", "BUILD_ID"))
+	l, _ := fs.Glob(lama, "*/cache/azzuranext")
+	for _, x := range l {
+		dulu, _ := fs.ReadFile(lama, path.Join(path.Dir(path.Dir(x)), "BUILD_ID"))
+		if bytes.Equal(bytes.TrimSpace(dulu), bytes.TrimSpace(kini)) {
+			continue
+		}
+		a, b := filepath.Join(folder, filepath.FromSlash(folderLama), filepath.FromSlash(x)), filepath.Join(situs, ".next", "cache", "azzuranext")
+		// Kalau gagal, situsnya hanya mulai dari simpanan kosong.
+		if errorPertama(os.RemoveAll(b), os.MkdirAll(filepath.Dir(b), 0o755), os.Rename(a, b)) == nil {
+			return
+		}
+	}
 }
 
 // buangLama menghapus hasil build sebelumnya. Dikerjakan setelah situsnya menyala lagi, karena isinya bisa puluhan ribu berkas.

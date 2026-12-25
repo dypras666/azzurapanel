@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -198,6 +199,78 @@ func TestSiapkanNext(t *testing.T) {
 				t.Errorf("%v %+v", err, h)
 			}
 		})
+	}
+}
+
+// TestSimpananNext: simpanan azzuranext ikut ke build yang baru, kecuali kalau nomor build-nya sama.
+func TestSimpananNext(t *testing.T) {
+	t.Parallel()
+	d := t.TempDir()
+	taruh := func(n, isi string) {
+		p := filepath.Join(d, filepath.FromSlash(n))
+		if err := errorPertama(os.MkdirAll(filepath.Dir(p), 0o755), os.WriteFile(p, []byte(isi), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const simpanan = "/.next/cache/azzuranext/"
+	monorepo := map[string]string{}
+	for n, s := range situsNextDemo("tiga") {
+		if sisa, ok := strings.CutPrefix(n, ".next/standalone/"); ok && !strings.HasPrefix(sisa, "node_modules/") {
+			n = ".next/standalone/apps/web/" + sisa
+		}
+		monorepo[n] = s
+	}
+	bawaan := situsNextDemo("empat")
+	bawaan[".next/standalone"+simpanan+"dariPC/aa/x"] = "simpanan dari PC"
+	for _, x := range []struct {
+		build, situs string
+		isi          map[string]string
+		ikut         bool
+	}{
+		{"satu", ".", situsNextDemo("satu"), false}, // belum ada build sebelumnya
+		{"dua", ".", situsNextDemo("dua"), true},
+		{"tiga", "apps/web", monorepo, true}, // letak situsnya berganti
+		{"tiga", "apps/web", monorepo, false},
+		{"empat", ".", bawaan, true},
+	} {
+		taruh(berkasUnggahan, string(tarDemo(x.isi)))
+		h, err := siapkanNext(contextUji, SpekAplikasi{Nama: "a", Jenis: appNext}, d, func(string, ...any) {})
+		if err != nil || h.Build != x.build || h.Berkas != x.situs {
+			t.Fatalf("%s: %v %+v", x.build, err, h)
+		}
+		b, _ := json.Marshal(h)
+		taruh(berkasHasil, string(b))
+		var ada []string
+		for _, n := range bukaUji(t, d) {
+			if strings.Contains(n, "/cache/") && !strings.HasPrefix(n, folderLama) {
+				ada = append(ada, n)
+			}
+		}
+		awalan := strings.TrimPrefix(x.situs+simpanan, "./")
+		if harus := []string{awalan + "aaaaaaaaaaaa/bb/gambar"}; x.ikut && !slices.Equal(ada, harus) || !x.ikut && len(ada) > 0 {
+			t.Errorf("%s: simpanannya %v", x.build, ada)
+		}
+		if err := os.RemoveAll(filepath.Join(d, filepath.FromSlash(awalan))); err != nil {
+			t.Fatal(err)
+		}
+		taruh(awalan+"aaaaaaaaaaaa/bb/gambar", "gambar")
+	}
+}
+
+// TestJawabNext: panel membuka halaman depan sebagai browser, karena azzuranext boleh memberi bot halaman dari build lama.
+func TestJawabNext(t *testing.T) {
+	t.Parallel()
+	var tajuk http.Header
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tajuk = r.Header.Clone()
+		http.Redirect(w, r, "/id", http.StatusTemporaryRedirect)
+	}))
+	defer s.Close()
+	if kode := (&mesinSystemd{}).Jawab(contextUji, portDari(t, s)); kode != 307 {
+		t.Errorf("kode %d", kode)
+	}
+	if ua := tajuk.Get("User-Agent"); !strings.HasPrefix(ua, "Mozilla/5.0 (") {
+		t.Errorf("%q", ua)
 	}
 }
 
@@ -386,7 +459,7 @@ func TestMesinNext(t *testing.T) {
 		t.Errorf("yang sudah terpasang tidak diunduh lagi: %+v", x)
 	}
 	// Panel yang baru membawa Node lain: hanya Node yang diunduh lagi.
-	if err := os.WriteFile(filepath.Join(u.p.folderNext, "versi.json"), []byte(`{"azzuranext":"0.1.0","node":"24.1.0"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(u.p.folderNext, "versi.json"), []byte(`{"azzuranext":"`+nextTeruji[runtime.GOARCH][0].versi+`","node":"24.1.0"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if m := u.p.mesinNext(); !m.Usang {

@@ -790,7 +790,7 @@ func registriDemo() (string, map[string][]bagianNext, map[string]rilisProgram, e
 	for _, nama := range paketSharp() {
 		sharp["/"+nama] = paket("/unduh/"+path.Base(nama), "1.0.0", tarDemo(map[string]string{"package/package.json": "{}", "package/lib/sharp.node": "bukan sharp sungguhan"}))
 	}
-	mesin := []bagianNext{{"azzuranext", "azzuranext", rilisProgram{versi: "0.1.0"}, ""}, {"node", "Node", rilisProgram{versi: "24.24.0"}, "node/bin/node"}}
+	mesin := []bagianNext{{"azzuranext", "azzuranext", rilisProgram{versi: nextTeruji["arm64"][0].versi}, ""}, {"node", "Node", rilisProgram{versi: "24.24.0"}, "node/bin/node"}}
 	for i := range mesin {
 		b := &mesin[i]
 		isi := []byte(strings.Repeat("bukan "+b.nama+" sungguhan\n", 20000))
