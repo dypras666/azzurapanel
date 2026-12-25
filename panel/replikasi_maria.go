@@ -151,8 +151,7 @@ func (m *mariaPodman) salur(ctx context.Context, nama string, s SumberReplika, a
 	ctx, batal := context.WithCancel(ctx)
 	defer batal()
 	asal, galatAsal := klienSumber(ctx, s, "mariadb-dump", arg...)
-	// Isinya dari server lain, jadi dibatasi seperti berkas cadangan di Pulihkan.
-	tujuan, galatTujuan := perintah(ctx, "mariadb", append([]string{"--sandbox", "--skip-local-infile", "--batch"}, m.Basis(nama).(mariaDB).argKlien()...)...)
+	tujuan, galatTujuan := m.Basis(nama).(mariaDB).klienPenerima(ctx)
 	r, w := io.Pipe()
 	asal.Stdout, tujuan.Stdin = w, r
 	selesai := make(chan error, 1)
@@ -596,16 +595,14 @@ func (p *Panel) opsReplikasiMaria() []*Operasi {
 				if err != nil {
 					return nil, err
 				}
-				v := strings.SplitN(i.Versi, ".", 3)
-				if len(v) != 3 {
-					return nil, galat(502, "versi server utama tidak dikenal")
-				}
-				seri := v[0] + "." + v[1]
-				if a.S("seri") != "" {
-					if bandingVersi(a.S("seri"), seri) < 0 {
-						return nil, galat(409, "server utama memakai seri %s, dan replika tidak boleh lebih lama", seri)
-					}
-					seri = a.S("seri")
+				utama, seri := seriDari(i.Versi), a.S("seri")
+				switch {
+				case utama == "" && seri == "":
+					return nil, galat(502, "versi server utama tidak dikenal. Isi sendiri seri replikanya, misalnya 11.8")
+				case seri == "":
+					seri = utama
+				case utama != "" && bandingVersi(seri, utama) < 0:
+					return nil, galat(409, "server utama memakai seri %s, dan replika tidak boleh lebih lama", utama)
 				}
 				id, err := idServer()
 				if err != nil {

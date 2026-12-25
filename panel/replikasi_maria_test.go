@@ -41,6 +41,18 @@ func TestReplikasiMaria(t *testing.T) {
 		t.Fatalf("%v", d)
 	}
 	mau(409, "kelola", "POST", "/api/v1/mariadb-replika", map[string]any{"nama": "salinan", "dari": "utama", "seri": "10.11"})
+	// Seri menentukan image yang diunduh, sedangkan versinya laporan server lain. Yang bentuknya aneh ditolak sebelum memasang.
+	versi := u.p.maria.(mariaDemo).versi
+	asli := versi["utama"]
+	for _, x := range []string{"", "11.8", "8.0.36", "11.8@sha256:0.1", "11.8 x.1", "x.y.z"} {
+		versi["utama"] = x
+		if s := mau(502, "kelola", "POST", "/api/v1/mariadb-replika", map[string]any{"nama": "salinan", "dari": "utama"}); !strings.Contains(s, "Isi sendiri") {
+			t.Errorf("%q: %s", x, s)
+		}
+	}
+	tugas("POST", "/api/v1/mariadb-replika", map[string]any{"nama": "sendiri", "dari": "utama", "seri": "11.8"})
+	tugas("DELETE", "/api/v1/mariadb/sendiri", nil)
+	versi["utama"] = asli
 	tugas("POST", "/api/v1/mariadb-replika", map[string]any{"nama": "salinan", "dari": "utama"})
 	if s := mau(200, "baca", "GET", "/api/v1/mariadb", nil) + mau(200, "baca", "GET", utama, nil) + mau(200, "baca", "GET", salinan, nil); strings.Contains(s, sandi) {
 		t.Error("sandi replikasi terlihat oleh izin baca")

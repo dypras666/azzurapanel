@@ -3030,7 +3030,7 @@
 		"verifikasi dua langkah sudah menyala": "two-step verification is already on",
 		"versi Bun tidak sah": "invalid Bun version",
 		"versi panel atau alamat situsnya tidak sah": "invalid panel version or site address",
-		"versi server utama tidak dikenal": "unrecognized primary version",
+		"versi server utama tidak dikenal. Isi sendiri seri replikanya, misalnya 11.8": "unrecognized primary version. Set the replica's series yourself, for example 11.8",
 		"versi yang terpasang": "installed version",
 		"versi.txt di rilis terbaru tidak berisi nomor versi": "versi.txt in the latest release does not contain a version number",
 		"web: situs dengan server kecil. api-sqlite: API dengan database SQLite, paling hemat. api-mariadb: API dengan MariaDB. cbt-offline: ujian (CBT) yang dikerjakan tanpa jaringan, soal diunduh dan jawaban dikirim lewat antrean satu per satu. github: ambil dari isian github. kosong: kodenya menyusul": "web: a site with a small server. api-sqlite: an API with a SQLite database, the most economical. api-mariadb: an API with MariaDB. cbt-offline: exams (CBT) taken without a network, questions are downloaded and answers are sent through a queue one by one. github: take from the github field. kosong: the code comes later",

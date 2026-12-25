@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -82,6 +83,15 @@ const soketUtama = "/run/mysqld/mysqld.sock"
 func (m mariaDB) argKlien() []string {
 	// Lewat soket di STB sendiri tidak perlu enkripsi, dan server sebelum 11.4 menolak klien baru yang menuntutnya.
 	return []string{"--protocol=socket", "--socket=" + m.soket, "--user=root", "--default-character-set=utf8mb4", "--skip-ssl"}
+}
+
+// klienPenerima menyiapkan klien MariaDB untuk SQL yang datang dari luar: berkas cadangan atau salinan dari server lain.
+// --sandbox mencegah isinya menjalankan perintah sistem, dan --skip-local-infile mencegahnya membaca berkas di STB dengan
+// LOAD DATA LOCAL. Perintah \e untuk membuka penyunting lolos dari keduanya, jadi penyuntingnya diganti yang tidak berbuat apa-apa.
+func (m mariaDB) klienPenerima(ctx context.Context, arg ...string) (*exec.Cmd, *batasTulis) {
+	c, e := perintah(ctx, "mariadb", slices.Concat([]string{"--sandbox", "--skip-local-infile", "--batch"}, m.argKlien(), arg)...)
+	c.Env = append(c.Env, "EDITOR=/bin/true", "VISUAL=/bin/true")
+	return c, e
 }
 
 // sql menjalankan perintah satu per satu dan memberi hasil yang terakhir.
@@ -330,9 +340,7 @@ func (m mariaDB) Pulihkan(ctx context.Context, nama string, r io.Reader) error {
 	if err := cekNamaDB(nama); err != nil {
 		return err
 	}
-	// Berkas cadangan bisa datang dari luar. --sandbox mencegahnya menjalankan perintah sistem lewat klien MariaDB, dan
-	// --skip-local-infile mencegahnya membaca berkas di STB dengan LOAD DATA LOCAL.
-	c, e := perintah(ctx, "mariadb", append(append([]string{"--sandbox", "--skip-local-infile", "--batch"}, m.argKlien()...), nama)...)
+	c, e := m.klienPenerima(ctx, nama)
 	c.Stdin = r
 	return galatPerintah("mariadb", c.Run(), e)
 }

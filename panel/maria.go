@@ -32,6 +32,15 @@ var (
 	polaSeri   = regexp.MustCompile(`^\d{2}\.\d{1,2}$`)
 )
 
+// seriDari mengambil seri dari versi lengkapnya, misalnya 11.8 dari 11.8.3. Kosong kalau bentuknya lain.
+func seriDari(versi string) string {
+	v := strings.SplitN(versi, ".", 3)
+	if len(v) != 3 || !polaSeri.MatchString(v[0]+"."+v[1]) {
+		return ""
+	}
+	return v[0] + "." + v[1]
+}
+
 // SpekMaria adalah setelan satu server MariaDB tambahan.
 type SpekMaria struct {
 	Nama     string    `json:"nama"`
@@ -415,9 +424,7 @@ func (p *Panel) daftarMaria(ctx context.Context) ([]ServerMaria, error) {
 			batal()
 		}
 		if s.Seri == "" {
-			if v := strings.SplitN(s.Versi, ".", 3); len(v) == 3 {
-				s.Seri = v[0] + "." + v[1]
-			}
+			s.Seri = seriDari(s.Versi)
 		}
 	}
 	return out, nil
