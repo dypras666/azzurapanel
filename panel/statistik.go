@@ -45,7 +45,6 @@ type Proses struct {
 	Jalan    int64   `json:"jalan_detik"`
 
 	kunci      string // pengenal kelompoknya
-	comm       string // nama menurut kernel
 	induk      int
 	mulai, tik uint64
 }
@@ -145,8 +144,9 @@ func ringkasPerintah(cmdline, nama string) string {
 	if f[0] == "" {
 		return nama
 	}
-	if len(f) == 1 && !strings.HasPrefix(f[0], "/") { // judul yang ditulis ulang programnya sendiri, misalnya "nginx: worker process"
-		return potong(strings.ToValidUTF8(f[0], "?"), maksPerintah)
+	if !strings.HasPrefix(f[0], "/") && (len(f) == 1 || strings.Contains(f[0], ": ")) { // judul yang ditulis ulang programnya sendiri, misalnya "php-fpm: pool situs". Sisa isian lamanya bisa masih tertinggal
+		judul, _, _ := strings.Cut(f[0], " (")
+		return potong(strings.ToValidUTF8(judul, "?"), maksPerintah)
 	}
 	out := filepath.Base(f[0])
 	for _, x := range f[1:] {
@@ -163,27 +163,6 @@ func ringkasPerintah(cmdline, nama string) string {
 	return potong(strings.ToValidUTF8(out, "?"), maksPerintah)
 }
 
-// lewatPemuat mengambil nama dan perintah yang sebenarnya dari program yang dijalankan lewat pemuat pustaka sistem, seperti PHP
-// yang dipasang panel. Tanpa ini namanya tampil sebagai ld-linux.
-func lewatPemuat(nama, cmdline string) (string, string) {
-	if !strings.HasPrefix(nama, "ld-linux-") {
-		return nama, cmdline
-	}
-	f, judul, i := strings.FieldsFunc(cmdline, func(r rune) bool { return r == 0 }), "", 1
-	for ; i+1 < len(f) && strings.HasPrefix(f[i], "--"); i += 2 {
-		if f[i] == "--argv0" {
-			judul, _, _ = strings.Cut(f[i+1], " (")
-		}
-	}
-	if i >= len(f) || strings.HasPrefix(f[i], "--") {
-		return nama, cmdline
-	}
-	if nama = filepath.Base(f[i]); strings.Contains(judul, ": ") { // ditulis ulang programnya sendiri, misalnya "php-fpm: pool situs"
-		return nama, judul
-	}
-	return nama, strings.Join(f[i:], "\x00")
-}
-
 // uraiStat membaca isi /proc/<pid>/stat. Nama program boleh berisi spasi dan kurung, jadi dicari kurung tutup terakhir.
 func uraiStat(isi string) (x Proses, ok bool) {
 	a, z := strings.IndexByte(isi, '('), strings.LastIndexByte(isi, ')')
@@ -196,7 +175,6 @@ func uraiStat(isi string) (x Proses, ok bool) {
 	}
 	angka := func(i int) uint64 { n, _ := strconv.ParseUint(f[i], 10, 64); return n }
 	x.Nama = strings.ToValidUTF8(isi[a+1:z], "?")
-	x.comm = x.Nama
 	x.induk = int(angka(1))
 	x.tik = angka(11) + angka(12) // waktu di program dan di kernel
 	x.Utas = int(angka(17))
@@ -230,13 +208,12 @@ func bacaProses(akar string, lama *cuplikan) *cuplikan {
 		if s := nyala - float64(x.mulai)/tikPerDetik; s > 0 {
 			x.Jalan = int64(s)
 		}
-		if l := lamaProses(lama, pid); l != nil && l.mulai == x.mulai && l.comm == x.comm {
-			x.Nama, x.Jenis, x.Milik, x.kunci, x.Perintah = l.Nama, l.Jenis, l.Milik, l.kunci, l.Perintah
+		if l := lamaProses(lama, pid); l != nil && l.mulai == x.mulai && l.Nama == x.Nama {
+			x.Jenis, x.Milik, x.kunci, x.Perintah = l.Jenis, l.Milik, l.kunci, l.Perintah
 		} else if cmd := baca(n + "/cmdline"); cmd == "" && (pid == 2 || x.induk == 2) {
 			x.Jenis, x.Milik, x.kunci, x.Perintah = "kernel", "Kernel Linux", "", x.Nama
 		} else {
 			x.Jenis, x.Milik, x.kunci = milikCgroup(baca(n + "/cgroup"))
-			x.Nama, cmd = lewatPemuat(x.Nama, cmd)
 			x.Perintah = ringkasPerintah(cmd, x.Nama)
 		}
 		c.proses[pid] = &x

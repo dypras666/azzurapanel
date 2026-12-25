@@ -39,8 +39,9 @@ type SpekAplikasi struct {
 	Nama       string            `json:"nama"`
 	Jenis      string            `json:"jenis,omitempty"` // kosong: kode yang dijalankan Bun. appBiner: program jadi. appNext: situs Next.js. appGo: kode Go yang dibangun di STB. appPHP: situs PHP
 	Bun        string            `json:"bun"`
-	PHP        string            `json:"php,omitempty"`     // seri PHP, misalnya 8.3
-	Pekerja    int               `json:"pekerja,omitempty"` // permintaan PHP yang dikerjakan bersamaan
+	PHP        string            `json:"php,omitempty"`            // seri PHP, misalnya 8.3
+	Pekerja    int               `json:"pekerja,omitempty"`        // permintaan PHP yang dikerjakan bersamaan
+	Tanpa      []string          `json:"tanpa_ekstensi,omitempty"` // ekstensi PHP yang tidak dimuat. Kosong: semuanya dimuat
 	Port       int               `json:"port"`
 	Jalankan   string            `json:"jalankan"` // berkas seperti index.ts, nama skrip di package.json, programnya, folder situs Next.js, folder package main, atau folder web PHP. Kosong: dicari sendiri
 	Env        map[string]string `json:"env"`

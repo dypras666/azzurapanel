@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -34,44 +33,18 @@ func TestPaketPHP(t *testing.T) {
 		t.Errorf("PHP %s tidak ada di daftar", phpBawaan)
 	}
 	for seri, r := range m["arm64"] {
-		if !polaSeriPHP.MatchString(seri) || !strings.HasPrefix(r.Versi, seri+".") || !strings.HasPrefix(r.Alamat, "https://") || !strings.HasSuffix(r.Alamat, "/") {
-			t.Errorf("%s: %s %s", seri, r.Versi, r.Alamat)
+		if !polaSeriPHP.MatchString(seri) || !strings.HasPrefix(r.Versi, seri+".") || !strings.HasPrefix(r.Alamat, "https://") || !strings.HasSuffix(r.Alamat, "/php-"+r.Versi+"-linux-arm64.tar.gz") || !polaCap.MatchString(r.Cap) || r.Ukuran < 10<<20 {
+			t.Errorf("%s: %+v", seri, r)
 		}
-		nama := ""
-		for _, x := range r.Paket {
-			nama += " " + strings.SplitN(x.Nama, "_", 2)[0]
-			if !polaCap.MatchString(x.Cap) || x.Ukuran <= 0 || !strings.HasSuffix(x.Nama, "_arm64.deb") || strings.ContainsAny(x.Nama, "/ ") {
-				t.Errorf("%+v", x)
+		for n, butuh := range r.Ekstensi {
+			if !polaEkstensiPHP.MatchString(n) || slices.ContainsFunc(butuh, func(x string) bool { return r.Ekstensi[x] == nil }) {
+				t.Errorf("PHP %s: ekstensi %s butuh %v", seri, n, butuh)
 			}
 		}
-		for _, x := range []string{"fpm", "cli", "curl", "gd", "intl", "pdo-mysql", "mysqli", "zip"} {
-			if !strings.Contains(nama+" ", " php-zts-"+x+" ") {
+		for _, x := range []string{"curl", "gd", "intl", "pdo_mysql", "mysqli", "zip"} {
+			if r.Ekstensi[x] == nil {
 				t.Errorf("PHP %s tanpa %s", seri, x)
 			}
-		}
-	}
-}
-
-func TestTempatPHP(t *testing.T) {
-	t.Parallel()
-	for nama, mau := range map[string]string{
-		"./usr/sbin/php-fpm-zts":                             "bin/php-fpm",
-		"usr/bin/php-zts":                                    "bin/php",
-		"./usr/bin/phpize-zts":                               "",
-		"./usr/lib/php-zts/lib/libz.so.1":                    "lib/libz.so.1",
-		"./usr/lib/php-zts/lib/krb5/plugins/a.so":            "",
-		"./usr/lib/php-zts/modules/pdo_mysql-zts-83.so":      "modul/pdo_mysql.so",
-		"./usr/lib/php-zts/modules/spp_empty":                "",
-		"./etc/php-zts/php-fpm.conf":                         "",
-		"./usr/lib/php-zts/lib/../../../../etc/cron.d/a.so":  "",
-		"./usr/lib/php-zts/modules/../modules/gd-zts-84.so":  "modul/gd.so",
-		"/usr/share/licenses/php-zts/libz.so.1":              "",
-		"./usr/lib/php-zts/lib/":                             "",
-		"./usr/lib/systemd/system/php-fpm-zts.service":       "",
-		"./usr/lib/php-zts/modules/pdo_mysql-zts-83.so.lama": "",
-	} {
-		if x := tempatPHP(nama); x != mau {
-			t.Errorf("%s: %q, harusnya %q", nama, x, mau)
 		}
 	}
 }
@@ -110,12 +83,11 @@ func TestMesinPHP(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 	folder := filepath.Join(u.p.folderPHP, "8.3")
-	if l, mau := bukaUji(t, folder), []string{"bin/azzuraphp", "bin/php", "bin/php-fpm", "lib/libxml2.so.16", "modul/mysqlnd.so", "modul/pdo.so", "modul/pdo_mysql.so", "php", "php-fpm", "php.ini", "versi.json"}; !slices.Equal(l, mau) {
+	if l, mau := bukaUji(t, folder), []string{"bin/azzuraphp", "php", "php-fpm", "php.ini", "versi.json"}; !slices.Equal(l, mau) {
 		t.Errorf("isi mesin: %v", l)
 	}
-	ini, _ := os.ReadFile(filepath.Join(folder, "php.ini"))
-	if !strings.HasSuffix(string(ini), "\nextension=mysqlnd\nextension=pdo\nextension=pdo_mysql\n") {
-		t.Errorf("ekstensi yang dipakai ekstensi lain harus dimuat lebih dulu: %s", ini)
+	if ini, _ := os.ReadFile(filepath.Join(folder, "php.ini")); !strings.Contains(string(ini), "\nazzura.tanpa=${AZZURA_TANPA}\n") {
+		t.Errorf("%s", ini)
 	}
 	hanya := func(mau ...string) {
 		t.Helper()
@@ -206,49 +178,6 @@ func TestMesinPHP(t *testing.T) {
 	}
 }
 
-func TestUnduhPHPRusak(t *testing.T) {
-	t.Parallel()
-	asli := phpTeruji()[runtime.GOARCH]["8.3"]
-	ganti := func(ubah func(x *paketPHP)) rilisPHP {
-		r := asli
-		r.Paket = slices.Clone(asli.Paket)
-		ubah(&r.Paket[1])
-		return r
-	}
-	for nama, x := range map[string]struct {
-		r     rilisPHP
-		galat string
-	}{
-		"utuh":           {asli, ""},
-		"sidik lain":     {ganti(func(x *paketPHP) { x.Cap = strings.Repeat("0", 64) }), "sidik jarinya tidak cocok"},
-		"lebih panjang":  {ganti(func(x *paketPHP) { x.Ukuran -= 9 }), "sidik jarinya tidak cocok"},
-		"tidak ada":      {ganti(func(x *paketPHP) { x.Nama = "lain.tar.gz" }), "404"},
-		"bukan paketnya": {ganti(func(x *paketPHP) { *x = asli.Paket[0] }), ""}, // berkas yang sama dua kali tidak boleh saling menimpa
-	} {
-		d := t.TempDir()
-		tujuan := filepath.Join(d, "mesin")
-		n, err := x.r.unduh(contextUji, d, tujuan, func(string) {})
-		switch {
-		case nama == "bukan paketnya":
-			if err == nil {
-				t.Error("berkas mesin tertimpa paket lain")
-			}
-		case x.galat == "" && (err != nil || n < 800_000):
-			t.Errorf("%s: %d %v", nama, n, err)
-		case x.galat != "" && (err == nil || !strings.Contains(err.Error(), x.galat)):
-			t.Errorf("%s: %v, harusnya memuat %q", nama, err, x.galat)
-		}
-	}
-	// Mesin tanpa salah satu programnya tidak boleh dianggap siap.
-	d := t.TempDir()
-	if err := errorPertama(os.MkdirAll(filepath.Join(d, "bin"), 0o755), os.WriteFile(filepath.Join(d, "bin", "php"), nil, 0o755)); err != nil {
-		t.Fatal(err)
-	}
-	if err := lengkapiPHP(d, tandaPHP{Versi: "8.3.38"}); err == nil || !strings.Contains(err.Error(), "program php-fpm tidak ada") {
-		t.Errorf("%v", err)
-	}
-}
-
 // ---- aplikasi ----
 
 func TestFolderWebPHP(t *testing.T) {
@@ -309,8 +238,28 @@ func TestArgPHP(t *testing.T) {
 			t.Errorf("dapat    %s\nharusnya %s", y, x.mau)
 		}
 	}
-	if e := envAplikasi(SpekAplikasi{Nama: "a", Jenis: appPHP, PHP: "8.3", Port: 3005}, "/srv/aplikasi/a"); !slices.Contains(e, "PATH=/opt/azzurapanel/php/8.3:/usr/local/bin:/usr/bin:/bin") || !slices.Contains(e, "PORT=3005") {
+	if e := envAplikasi(SpekAplikasi{Nama: "a", Jenis: appPHP, PHP: "8.3", Port: 3005, Tanpa: []string{"gd", "intl"}}, "/srv/aplikasi/a"); !slices.Contains(e, "PATH=/opt/azzurapanel/php/8.3:/usr/local/bin:/usr/bin:/bin") || !slices.Contains(e, "PORT=3005") || !slices.Contains(e, "AZZURA_TANPA=gd,intl") {
 		t.Errorf("%q", e)
+	}
+}
+
+func TestTanpaEkstensi(t *testing.T) {
+	t.Parallel()
+	for minta, mau := range map[string]string{
+		"":                             "",
+		"intl":                         "intl",
+		"mysqlnd":                      "", // masih dibutuhkan mysqli dan pdo_mysql
+		"zip gd zip":                   "gd zip",
+		"mysqli pdo_mysql mysqlnd pdo": "mysqli mysqlnd pdo_mysql", // pdo masih dibutuhkan pdo_sqlite
+		"igbinary redis":               "igbinary redis",
+		"igbinary msgpack":             "",
+	} {
+		if x, err := tanpaEkstensi("8.3", strings.Fields(minta)); err != nil || strings.Join(x, " ") != mau {
+			t.Errorf("%q: %q %v, harusnya %q", minta, x, err, mau)
+		}
+	}
+	if _, err := tanpaEkstensi("8.3", []string{"intl", "json"}); err == nil || !strings.Contains(err.Error(), "ekstensi json tidak ada di PHP 8.3") {
+		t.Errorf("%v", err)
 	}
 }
 
@@ -376,14 +325,23 @@ func TestAplikasiPHP(t *testing.T) {
 	if a := lihat(); x.Keadaan != "selesai" || strings.Contains(strings.Join(x.Pesan, "|"), "Folder web") || a.Pekerja != 8 || a.PHP != "8.3" {
 		t.Errorf("%+v %+v", x, a)
 	}
-	x = u.selesai("PUT", alamat, map[string]any{"php": "8.4"})
-	if a := lihat(); x.Keadaan != "selesai" || !strings.Contains(strings.Join(x.Pesan, "|"), "Mengunduh PHP 8.4.29") || a.Pekerja != 8 || a.Mesin["php"] != "8.4.29" {
+	// Begitu juga ekstensinya. Yang masih dibutuhkan ekstensi lain tetap dimuat.
+	x = u.selesai("PUT", alamat, map[string]any{"tanpa_ekstensi": []string{"mysqlnd", "intl", "curl", "intl"}})
+	if a := lihat(); x.Keadaan != "selesai" || strings.Contains(strings.Join(x.Pesan, "|"), "Folder web") || !slices.Equal(a.Tanpa, []string{"curl", "intl"}) || a.Pekerja != 8 {
 		t.Errorf("%+v %+v", x, a)
+	}
+	x = u.selesai("PUT", alamat, map[string]any{"php": "8.4"})
+	if a := lihat(); x.Keadaan != "selesai" || !strings.Contains(strings.Join(x.Pesan, "|"), "Mengunduh PHP 8.4.29") || a.Pekerja != 8 || a.Mesin["php"] != "8.4.29" || len(a.Tanpa) != 2 {
+		t.Errorf("%+v %+v", x, a)
+	}
+	u.selesai("PUT", alamat, map[string]any{"tanpa_ekstensi": []string{}})
+	if a := lihat(); a.Tanpa != nil {
+		t.Errorf("daftar kosong berarti semua ekstensi dimuat lagi: %+v", a)
 	}
 	if r, isi := u.web("DELETE", "/api/v1/php/8.4", nil); r.StatusCode != 409 || !strings.Contains(isi, "masih dipakai kasir") {
 		t.Errorf("%d %s", r.StatusCode, isi)
 	}
-	for isi, kata := range map[string]string{`{"port":0}`: "harus punya port", `{"php":"7.4"}`: "Yang bisa dipakai"} {
+	for isi, kata := range map[string]string{`{"port":0}`: "harus punya port", `{"php":"7.4"}`: "Yang bisa dipakai", `{"tanpa_ekstensi":["pcre"]}`: "Pilihannya: apcu, ", `{"tanpa_ekstensi":["a,b"]}`: "contoh yang benar intl"} {
 		if r, b := u.web("PUT", alamat, urai(t, isi)); r.StatusCode != 400 || !strings.Contains(b, kata) {
 			t.Errorf("%s: %d %s", isi, r.StatusCode, b)
 		}
@@ -408,10 +366,5 @@ func TestUjiPHPTidakSah(t *testing.T) {
 		if err := ujiPHP(x); err == nil || !strings.Contains(err.Error(), "tidak sah") {
 			t.Errorf("%q: %v", x, err)
 		}
-	}
-	if h := (rilisPHP{Paket: []paketPHP{{Cap: "a"}, {Cap: "b"}}}).sidik(""); len(h) != 12 || h == (rilisPHP{Paket: []paketPHP{{Cap: "b"}, {Cap: "a"}}}).sidik("") {
-		t.Error("sidik harus berganti kalau paketnya berganti")
-	} else if _, err := hex.DecodeString(h); err != nil {
-		t.Error(err)
 	}
 }

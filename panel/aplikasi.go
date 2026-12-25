@@ -585,6 +585,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 		{Nama: "bun", Jenis: "string", Ket: "Versi Bun, misalnya 1.5.0. Dipasang sendiri kalau belum ada. Kosongkan untuk versi terbaru yang sudah terpasang; aplikasi dengan versi yang sama berbagi RAM", Pola: polaVersiBun, PolaKet: "contoh yang benar 1.5.0"},
 		{Nama: "php", Jenis: "string", Ket: "Seri PHP untuk jenis php, misalnya 8.3. Dipasang sendiri kalau belum ada. Daftarnya ada di php_daftar", Pola: polaSeriPHP, PolaKet: "contoh yang benar 8.3"},
 		{Nama: "pekerja", Jenis: "integer", Ket: fmt.Sprintf("Untuk jenis php: berapa permintaan yang dikerjakan bersamaan, sisanya antre. Tiap pekerja memakai RAM sendiri, tetapi hanya menyala selama dibutuhkan. Bawaannya %d", pekerjaPHP), Min: 1, Maks: maksPekerja},
+		{Nama: "tanpa_ekstensi", Jenis: "daftar", Ket: "Untuk jenis php: ekstensi yang tidak dimuat, supaya RAM-nya lebih hemat, misalnya intl, curl, dan gd. Daftar ini menggantikan yang lama, dan kosong berarti semua ekstensi dimuat. Ekstensi yang dibutuhkan ekstensi lain tetap dimuat. Pilihannya ada di php_daftar", Pola: polaEkstensiPHP, PolaKet: "contoh yang benar intl"},
 		{Nama: "port", Jenis: "integer", Ket: "Port aplikasi, diberikan ke kode sebagai process.env.PORT. Kosongkan supaya dipilihkan mulai dari 3000. 0 untuk aplikasi tanpa port, misalnya bot", Min: 0, Maks: 65535},
 		{Nama: "jalankan", Jenis: "string", Ket: "Berkas utama seperti index.ts, atau nama skrip di package.json. Untuk jenis biner: nama programnya di folder aplikasi. Untuk jenis next: folder situsnya di monorepo, misalnya apps/web. Untuk jenis go: folder yang berisi package main, misalnya cmd/server. Untuk jenis php: folder web yang dibuka ke pengunjung, bawaannya public kalau ada, dan titik berarti folder aplikasinya sendiri. Kosongkan supaya dicari sendiri", Pola: polaJalankan, PolaKet: "contoh yang benar src/index.ts, start, atau public"},
 		{Nama: "env", Jenis: "peta", Ket: "Variabel lingkungan. Daftar ini menggantikan yang lama; nilai " + tersamar + " berarti tidak diubah", Pola: polaEnvApp, PolaKet: "pakai huruf, angka, dan garis bawah", Rahasia: true},
@@ -628,7 +629,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 			s.Bun = v
 		}
 		if s.Jenis != appPHP {
-			s.PHP, s.Pekerja = "", 0
+			s.PHP, s.Pekerja, s.Tanpa = "", 0, nil
 		} else {
 			s.Pekerja = cmp.Or(a.I("pekerja"), s.Pekerja, pekerjaPHP)
 			if php := cmp.Or(a.S("php"), s.PHP, phpBawaan); php != s.PHP {
@@ -636,6 +637,12 @@ func (p *Panel) opsAplikasi() []*Operasi {
 					return err
 				}
 				s.PHP = php
+			}
+			if _, ada := a["tanpa_ekstensi"]; ada {
+				var err error
+				if s.Tanpa, err = tanpaEkstensi(s.PHP, a.L("tanpa_ekstensi")); err != nil {
+					return err
+				}
 			}
 		}
 		if _, ada := a["jalankan"]; ada {

@@ -1,9 +1,7 @@
 package main
 
 import (
-	"archive/tar"
 	"cmp"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -34,28 +33,21 @@ const (
 	appPHP      = "php"
 	FolderPHP   = "/opt/azzurapanel/php"
 	phpBawaan   = "8.3"
+	tanpaPHP    = "AZZURA_TANPA" // variabel untuk php.ini: ekstensi yang tidak dimuat, dipisah koma
 	webPHP      = "public"
 	pekerjaPHP  = 4 // bawaan, satu untuk tiap inti
 	maksPekerja = 32
-
-	// PHP membawa semua pustakanya sendiri, jadi tidak bergantung pada versi pustaka Debian. Lewat pemuat ini hanya PHP yang
-	// memakainya; program lain yang dipanggil dari kode PHP tetap memakai pustaka sistem.
-	pemuatPustaka = "/lib/ld-linux-aarch64.so.1"
 )
 
 // ---- mesin PHP ----
 
-// paketPHP adalah satu paket penyusun PHP: programnya, satu ekstensi, atau satu pustaka.
-type paketPHP struct {
-	Nama   string `json:"nama"`
-	Ukuran int64  `json:"ukuran"`
-	Cap    string `json:"sha256"`
-}
-
+// rilisPHP adalah satu seri PHP. Isinya satu program yang memuat php, php-fpm, semua ekstensi, dan pustakanya.
 type rilisPHP struct {
-	Versi  string     `json:"versi"`
-	Alamat string     `json:"alamat"` // folder tempat paketnya
-	Paket  []paketPHP `json:"paket"`
+	Versi    string              `json:"versi"`
+	Alamat   string              `json:"alamat"`
+	Cap      string              `json:"sha256"`
+	Ukuran   int64               `json:"ukuran"`
+	Ekstensi map[string][]string `json:"ekstensi"` // yang bisa tidak dimuat, beserta ekstensi lain yang dibutuhkannya
 }
 
 // phpTeruji sudah dicoba di STB: menurut prosesor, lalu serinya. Daftarnya dibuat alat/patok-php.mjs. Diganti saat uji.
@@ -72,15 +64,10 @@ var azzuraphpTeruji = map[string]rilisProgram{
 	"arm64": {"0.2.0", "https://github.com/dypras666/azzuraphp/releases/download/v0.2.0/azzuraphp-linux-arm64", "0a17081ef39c7654d72a14de0021fd42f4004074a6e9fd3803815cfb8c94f42a", 3473568},
 }
 
-// sidik berganti kalau pelayan atau salah satu paketnya diganti, walau versi PHP-nya tetap, misalnya karena OpenSSL diperbarui.
-// pelayan adalah sidik jari azzuraphp. Tanpa itu, yang dihitung hanya paketnya.
-func (r rilisPHP) sidik(pelayan string) string {
-	h := sha256.New()
-	_, _ = io.WriteString(h, pelayan)
-	for _, x := range r.Paket {
-		_, _ = io.WriteString(h, x.Cap)
-	}
-	return hex.EncodeToString(h.Sum(nil))[:12]
+// sidik berganti kalau PHP atau azzuraphp diganti, walau versi PHP-nya tetap, misalnya karena OpenSSL di dalamnya diperbarui.
+func (r rilisPHP) sidik(pelayan rilisProgram) string {
+	h := sha256.Sum256([]byte(pelayan.cap + r.Cap))
+	return hex.EncodeToString(h[:6])
 }
 
 // seriPHP menyebut seri yang dibawa panel ini, dari yang terbaru.
@@ -104,6 +91,32 @@ func adaPHP(seri string) error {
 	return nil
 }
 
+// tanpaEkstensi merapikan daftar ekstensi yang tidak dimuat. Yang masih dibutuhkan ekstensi lain keluar dari daftar, karena
+// tetap harus dimuat.
+func tanpaEkstensi(seri string, tanpa []string) ([]string, error) {
+	semua := phpTeruji()[runtime.GOARCH][seri].Ekstensi
+	for _, n := range tanpa {
+		if _, ada := semua[n]; !ada {
+			return nil, galat(400, "ekstensi %s tidak ada di PHP %s, atau selalu dimuat. Pilihannya: %s", n, seri, strings.Join(slices.Sorted(maps.Keys(semua)), ", "))
+		}
+	}
+	tanpa = slices.Compact(slices.Sorted(slices.Values(tanpa)))
+	for {
+		sisa := slices.DeleteFunc(slices.Clone(tanpa), func(n string) bool {
+			for x, butuh := range semua {
+				if slices.Contains(butuh, n) && !slices.Contains(tanpa, x) {
+					return true
+				}
+			}
+			return false
+		})
+		if len(sisa) == len(tanpa) {
+			return sisa, nil
+		}
+		tanpa = sisa
+	}
+}
+
 // MesinPHP adalah satu seri PHP, yang sudah terpasang maupun yang bisa dipasang.
 type MesinPHP struct {
 	Seri      string   `json:"seri"`
@@ -113,6 +126,8 @@ type MesinPHP struct {
 	Ukuran    int64    `json:"ukuran"`
 	Dipakai   []string `json:"dipakai"` // nama aplikasi
 	Usang     bool     `json:"usang"`   // panel ini membawa susunan yang lain
+
+	Ekstensi map[string][]string `json:"ekstensi"` // yang bisa tidak dimuat, beserta ekstensi lain yang dibutuhkannya
 }
 
 // tandaPHP adalah isi versi.json di folder mesinnya.
@@ -120,7 +135,7 @@ type tandaPHP struct {
 	Versi     string `json:"versi"`
 	Azzuraphp string `json:"azzuraphp"`
 	Sidik     string `json:"sidik"`
-	Paket     string `json:"paket"` // sidik tanpa azzuraphp
+	Paket     string `json:"paket"` // sidik PHP-nya saja, tanpa azzuraphp
 	Ukuran    int64  `json:"ukuran"`
 }
 
@@ -138,7 +153,7 @@ func (p *Panel) mesinPHP() []MesinPHP {
 			pakai[s.PHP] = append(pakai[s.PHP], s.Nama)
 		}
 	}
-	semua, teruji, pelayan := seriPHP(), phpTeruji()[runtime.GOARCH], azzuraphpTeruji[runtime.GOARCH].cap
+	semua, teruji, pelayan := seriPHP(), phpTeruji()[runtime.GOARCH], azzuraphpTeruji[runtime.GOARCH]
 	isi, _ := os.ReadDir(p.folderPHP)
 	for _, x := range isi { // seri yang tidak dibawa lagi oleh panel ini tetap bisa dipakai dan dihapus
 		if polaSeriPHP.MatchString(x.Name()) && !slices.Contains(semua, x.Name()) {
@@ -148,7 +163,7 @@ func (p *Panel) mesinPHP() []MesinPHP {
 	for _, s := range semua {
 		t, r := p.versiPHP(s), teruji[s]
 		out = append(out, MesinPHP{Seri: s, Versi: t.Versi, Tersedia: r.Versi, Azzuraphp: t.Azzuraphp, Ukuran: t.Ukuran, Dipakai: append([]string{}, pakai[s]...),
-			Usang: t.Versi != "" && r.Versi != "" && t.Sidik != r.sidik(pelayan)})
+			Usang: t.Versi != "" && r.Versi != "" && t.Sidik != r.sidik(pelayan), Ekstensi: r.Ekstensi})
 	}
 	return out
 }
@@ -166,15 +181,12 @@ func (p *Panel) pasangPHP(ctx context.Context, seri string, lapor func(string)) 
 		return err
 	}
 	r, a := phpTeruji()[runtime.GOARCH][seri], azzuraphpTeruji[runtime.GOARCH]
-	t := tandaPHP{Versi: r.Versi, Azzuraphp: a.versi, Sidik: r.sidik(a.cap), Paket: r.sidik("")}
+	t := tandaPHP{Versi: r.Versi, Azzuraphp: a.versi, Sidik: r.sidik(a), Paket: r.Cap}
 	if kini.Sidik == t.Sidik {
 		return nil
 	}
 	if err := os.MkdirAll(p.folderPHP, 0o755); err != nil {
 		return err
-	}
-	if _, _, sisa, err := ukurDisk(p.folderPHP); err == nil && sisa < 400<<20 {
-		return galat(507, "penyimpanan STB tinggal %d MB, tidak cukup untuk memasang PHP", sisa>>20)
 	}
 	sementara, err := os.MkdirTemp(p.folderPHP, ".unduh-")
 	if err != nil {
@@ -182,23 +194,26 @@ func (p *Panel) pasangPHP(ctx context.Context, seri string, lapor func(string)) 
 	}
 	defer os.RemoveAll(sementara)
 	akhir, baru := filepath.Join(p.folderPHP, seri), filepath.Join(sementara, "mesin")
-	if kini.Paket == t.Paket {
-		t.Ukuran, err = tautkanMesin(akhir, baru)
-	} else {
-		t.Ukuran, err = r.unduh(ctx, sementara, baru, lapor)
+	if err := os.MkdirAll(filepath.Join(baru, "bin"), 0o755); err != nil {
+		return err
+	}
+	ambil := func(nama, dalam string, r rilisProgram, tujuan string) error {
+		f, err := unduhProgram(ctx, sementara, nama, dalam, r, lapor)
+		return errorPertama(err, os.Rename(f, filepath.Join(baru, tujuan)))
+	}
+	// Kalau yang berganti hanya azzuraphp, PHP-nya tidak diunduh lagi.
+	if kini.Paket != t.Paket || os.Link(filepath.Join(akhir, "php"), filepath.Join(baru, "php")) != nil {
+		if err = ambil("PHP", "php", rilisProgram{r.Versi, r.Alamat, r.Cap, r.Ukuran}, "php"); err == nil {
+			err = pindahAlamat(filepath.Join(baru, "php"))
+		}
+	}
+	if err == nil {
+		err = ambil("azzuraphp", "", a, "bin/azzuraphp")
+	}
+	if err == nil {
+		err = lengkapiPHP(baru, t)
 	}
 	if err != nil {
-		return err
-	}
-	pelayan, err := unduhProgram(ctx, sementara, "azzuraphp", "", a, lapor)
-	if err != nil {
-		return err
-	}
-	if err := os.Rename(pelayan, filepath.Join(baru, "bin", "azzuraphp")); err != nil {
-		return err
-	}
-	t.Ukuran += a.ukuran
-	if err := lengkapiPHP(baru, t); err != nil {
 		return err
 	}
 	uji, lama := akhir+".baru", akhir+".lama"
@@ -229,238 +244,35 @@ func (p *Panel) pulihkanPHP() {
 	}
 }
 
-// unduh mengambil semua paketnya satu per satu, mencocokkan sidik jarinya, lalu membukanya di folder tujuan.
-func (r rilisPHP) unduh(ctx context.Context, sementara, tujuan string, lapor func(string)) (ukuran int64, err error) {
-	h := &penghitung{lapor: func(n int64) { lapor(fmt.Sprintf("Mengunduh PHP %s, %d%%", r.Versi, n)) }}
-	for _, x := range r.Paket {
-		h.total += x.Ukuran
-	}
-	lapor(fmt.Sprintf("Mengunduh PHP %s, %d MB", r.Versi, h.total>>20))
-	for _, x := range r.Paket {
-		berkas := filepath.Join(sementara, x.Nama)
-		if err := x.ambil(ctx, r.Alamat, berkas, h); err != nil {
-			return 0, err
-		}
-		n, err := bukaPaketPHP(ctx, berkas, tujuan)
-		if err != nil {
-			return 0, fmt.Errorf("membuka %s: %w", x.Nama, err)
-		}
-		ukuran += n
-		_ = os.Remove(berkas)
-	}
-	return ukuran, nil
-}
-
-// tautkanMesin memakai lagi isi paket yang sudah terpasang kalau yang berganti hanya azzuraphp, jadi tidak ada yang diunduh ulang
-// atau disalin.
-func tautkanMesin(lama, baru string) (ukuran int64, err error) {
-	for _, d := range []string{"bin", "lib", "modul"} {
-		isi, err := os.ReadDir(filepath.Join(lama, d))
-		if err := errorPertama(err, os.MkdirAll(filepath.Join(baru, d), 0o755)); err != nil {
-			return 0, err
-		}
-		for _, x := range isi {
-			if x.Name() == "azzuraphp" {
-				continue
-			}
-			st, err := x.Info()
-			if err := errorPertama(err, os.Link(filepath.Join(lama, d, x.Name()), filepath.Join(baru, d, x.Name()))); err != nil {
-				return 0, err
-			}
-			ukuran += st.Size()
-		}
-	}
-	return ukuran, nil
-}
-
-func (x paketPHP) ambil(ctx context.Context, alamat, berkas string, h *penghitung) error {
-	resp, err := ambilHTTP(ctx, alamat+x.Nama, "")
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	f, err := os.Create(berkas)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	sidik := sha256.New()
-	h.r = io.LimitReader(resp.Body, x.Ukuran+1)
-	if _, err := io.Copy(io.MultiWriter(f, sidik), h); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return galat(502, "unduhan %s terputus: %v", x.Nama, err)
-	}
-	if hex.EncodeToString(sidik.Sum(nil)) != x.Cap {
-		return galat(502, "unduhan %s rusak, sidik jarinya tidak cocok", x.Nama)
-	}
-	return f.Close()
-}
-
 var (
-	polaSeriPHP  = regexp.MustCompile(`^\d\.\d{1,2}$`)
-	polaModulPHP = regexp.MustCompile(`^([a-z0-9_]+)-zts-\d+\.so$`)
+	polaSeriPHP     = regexp.MustCompile(`^\d\.\d{1,2}$`)
+	polaEkstensiPHP = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 )
 
-// tempatPHP memetakan isi paket ke folder mesinnya: program, ekstensi, dan pustakanya. Sisanya tidak dibutuhkan aplikasi.
-func tempatPHP(nama string) string {
-	n := path.Clean(nama)
-	switch d, b := path.Split(n); d {
-	case "usr/sbin/", "usr/bin/":
-		if x, ok := strings.CutSuffix(b, "-zts"); ok && (x == "php" || x == "php-fpm") {
-			return "bin/" + x
-		}
-	case "usr/lib/php-zts/lib/":
-		if strings.Contains(b, ".so") {
-			return "lib/" + b
-		}
-	case "usr/lib/php-zts/modules/":
-		if m := polaModulPHP.FindStringSubmatch(b); m != nil {
-			return "modul/" + m[1] + ".so"
-		}
-	}
-	return ""
-}
-
-func bukaPaketPHP(ctx context.Context, paket, folder string) (ukuran int64, err error) {
-	ctx, batal := context.WithCancel(ctx)
-	defer batal()
-	isi, selesai, err := isiPaket(ctx, paket)
-	if err != nil {
-		return 0, err
-	}
-	err = func() error {
-		for t := tar.NewReader(isi); ; {
-			k, err := t.Next()
-			if err == io.EOF {
-				_, err = io.Copy(io.Discard, isi)
-				return err
-			}
-			if err != nil {
-				return err
-			}
-			tujuan := tempatPHP(k.Name)
-			if tujuan == "" {
-				continue
-			}
-			tujuan = filepath.Join(folder, filepath.FromSlash(tujuan))
-			if err := os.MkdirAll(filepath.Dir(tujuan), 0o755); err != nil {
-				return err
-			}
-			switch k.Typeflag {
-			case tar.TypeReg:
-				n, err := tulisPasti(tujuan, t, 0o644|fs.FileMode(k.Mode&0o111))
-				if err != nil {
-					return err
-				}
-				ukuran += n
-			case tar.TypeSymlink: // libz.so.1 menunjuk ke libz.so.1.4 di folder yang sama
-				if strings.ContainsAny(k.Linkname, `/\`) {
-					return fmt.Errorf("tautan %s keluar dari foldernya", k.Name)
-				}
-				if err := os.Symlink(k.Linkname, tujuan); err != nil {
-					return err
-				}
-			}
-		}
-	}()
-	if err != nil {
-		batal() // dpkg-deb yang masih menulis dihentikan
-	}
-	return ukuran, errorPertama(selesai(), err)
-}
-
-// tulisPasti menulis berkas baru sampai benar-benar tersimpan, supaya tidak kosong kalau listrik mati setelahnya.
-func tulisPasti(nama string, isi io.Reader, izin fs.FileMode) (int64, error) {
-	f, err := os.OpenFile(nama, os.O_CREATE|os.O_EXCL|os.O_WRONLY, izin)
-	if err != nil {
-		return 0, err
-	}
-	n, err := io.Copy(f, isi)
-	return n, errorPertama(err, f.Sync(), f.Close())
-}
-
-// isiPaket membuka paket .deb dengan dpkg-deb, yang selalu ada di Debian. Paket .tar.gz dibaca langsung.
-func isiPaket(ctx context.Context, nama string) (io.Reader, func() error, error) {
-	if strings.HasSuffix(nama, ".tar.gz") {
-		f, err := os.Open(nama)
-		if err != nil {
-			return nil, nil, err
-		}
-		z, err := gzip.NewReader(f)
-		if err != nil {
-			f.Close()
-			return nil, nil, err
-		}
-		return z, f.Close, nil
-	}
-	c, e := perintah(ctx, "dpkg-deb", "--fsys-tarfile", nama)
-	isi, err := c.StdoutPipe()
-	if err == nil {
-		err = c.Start()
-	}
-	if err != nil {
-		return nil, nil, galatPerintah("dpkg-deb", err, e)
-	}
-	return isi, func() error { return galatPerintah("dpkg-deb", c.Wait(), e) }, nil
-}
-
-// lengkapiPHP menambahkan yang tidak ada di paketnya: php.ini, lalu perintah php-fpm untuk azzuraphp dan php untuk terminal.
-func lengkapiPHP(mesin string, t tandaPHP) error {
-	for _, x := range []string{"php-fpm", "php"} {
-		if _, err := os.Stat(filepath.Join(mesin, "bin", x)); err != nil {
-			return fmt.Errorf("program %s tidak ada di paket PHP %s", x, t.Versi)
-		}
-	}
-	ini, err := setelanPHP(mesin)
-	if err != nil {
-		return err
-	}
-	tanda, err := json.Marshal(t)
-	if err != nil {
-		return err
-	}
-	for _, x := range []struct {
-		nama, isi string
-		izin      fs.FileMode
-	}{{"php.ini", ini, 0o644}, {"php-fpm", perintahPHP, 0o755}, {"php", perintahPHP, 0o755}, {"versi.json", string(tanda) + "\n", 0o644}} {
-		if _, err := tulisPasti(filepath.Join(mesin, x.nama), strings.NewReader(x.isi), x.izin); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// perintahPHP adalah isi perintah php dan php-fpm. Kode PHP yang memanggil PHP lain lewat PHP_BINARY juga sampai ke sini.
-const perintahPHP = `#!/bin/sh
-d=${0%/*} n=${0##*/}
-: "${PHPRC:=$d/php.ini}"
-export PHPRC PHP_INI_SCAN_DIR=
-exec ` + pemuatPustaka + ` --library-path "$d/lib" --argv0 "$d/$n" "$d/bin/$n" -d extension_dir="$d/modul" "$@"
-`
-
-// setelanPHP menyusun php.ini: letak sertifikat dan soket MariaDB di Debian, lalu semua ekstensi di folder mesinnya. Setelan
-// untuk situsnya diatur azzuraphp.
-func setelanPHP(mesin string) (string, error) {
-	isi, err := os.ReadDir(filepath.Join(mesin, "modul"))
-	if err != nil {
-		return "", err
-	}
-	var modul []string
-	for _, x := range isi {
-		if n, ok := strings.CutSuffix(x.Name(), ".so"); ok {
-			modul = append(modul, n)
-		}
-	}
-	dulu := []string{"msgpack", "igbinary", "pdo", "mysqlnd"} // dipakai ekstensi lain, jadi dimuat lebih dulu
-	slices.SortStableFunc(modul, func(a, b string) int { return slices.Index(dulu, b) - slices.Index(dulu, a) })
-	return `; Dibuat AzzuraPanel. Setelan untuk satu aplikasi ditulis di berkas .user.ini di folder webnya.
+// setelanPHP adalah php.ini semua aplikasi: letak sertifikat dan soket MariaDB di Debian, dan ekstensi yang dilewati menurut
+// variabel yang diisi peluncur. Setelan untuk situsnya diatur azzuraphp.
+const setelanPHP = `; Dibuat AzzuraPanel. Setelan untuk satu aplikasi ditulis di berkas .user.ini di folder webnya.
 openssl.cafile=/etc/ssl/certs/ca-certificates.crt
 curl.cainfo=/etc/ssl/certs/ca-certificates.crt
 mysqli.default_socket=/run/mysqld/mysqld.sock
 pdo_mysql.default_socket=/run/mysqld/mysqld.sock
-extension=` + strings.Join(modul, "\nextension=") + "\n", nil
+azzura.tanpa=${` + tanpaPHP + `}
+`
+
+// lengkapiPHP menambahkan php.ini, tanda, dan php-fpm. php-fpm program yang sama dengan php: yang jalan ditentukan namanya.
+func lengkapiPHP(mesin string, t tandaPHP) error {
+	isi := os.DirFS(mesin)
+	for _, n := range []string{"php", "bin/azzuraphp"} {
+		st, err := fs.Stat(isi, n)
+		if err != nil {
+			return err
+		}
+		t.Ukuran += st.Size()
+	}
+	tanda, err := json.Marshal(t)
+	ini := filepath.Join(mesin, "php.ini")
+	return errorPertama(err, os.Link(filepath.Join(mesin, "php"), filepath.Join(mesin, "php-fpm")), tulisUtuh(ini, []byte(setelanPHP)), os.Chmod(ini, 0o644),
+		tulisUtuh(filepath.Join(mesin, "versi.json"), append(tanda, '\n')))
 }
 
 // ujiPHP dijalankan peluncur di kotak pasir aplikasi, lewat jalur yang sama dengan aplikasi sungguhan: azzuraphp, PHP-FPM, dan

@@ -752,23 +752,10 @@ func registriDemo() error {
 	capPelayan := sha256.Sum256(pelayan)
 	php := map[string]rilisPHP{}
 	for seri, versi := range map[string]string{"8.3": "8.3.38", "8.4": "8.4.29"} {
-		r := rilisPHP{Versi: versi, Alamat: alamat + "/php/" + seri + "/"}
-		modul := "-zts-" + strings.ReplaceAll(seri, ".", "") + ".so"
-		for _, x := range []struct {
-			nama string
-			isi  map[string]string
-		}{
-			{"fpm", map[string]string{"usr/sbin/php-fpm-zts": strings.Repeat("bukan PHP sungguhan\n", 20000), "etc/php-zts/php-fpm.conf": "contoh"}},
-			{"cli", map[string]string{"usr/bin/php-zts": strings.Repeat("bukan PHP sungguhan\n", 20000), "usr/lib/php-zts/lib/libxml2.so.16": "bukan pustaka sungguhan"}},
-			{"mysql", map[string]string{"usr/lib/php-zts/modules/pdo_mysql" + modul: "x", "usr/lib/php-zts/modules/mysqlnd" + modul: "x", "usr/lib/php-zts/modules/pdo" + modul: "x"}},
-		} {
-			isi := tarDemo(x.isi)
-			h := sha256.Sum256(isi)
-			nama := "php-zts-" + x.nama + "_" + versi + "-1_arm64.tar.gz"
-			arsip["/php/"+seri+"/"+nama] = isi
-			r.Paket = append(r.Paket, paketPHP{nama, int64(len(isi)), hex.EncodeToString(h[:])})
-		}
-		php[seri] = r
+		isi := tarDemo(map[string]string{"lisensi.txt": "contoh", "php": strings.Repeat("bukan PHP "+versi+" sungguhan\n", 40000)})
+		h := sha256.Sum256(isi)
+		arsip["/unduh/php-"+versi] = isi
+		php[seri] = rilisPHP{versi, alamat + "/unduh/php-" + versi, hex.EncodeToString(h[:]), int64(len(isi)), phpTeruji()["arm64"][seri].Ekstensi}
 	}
 	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		v, ada := strings.CutPrefix(r.URL.Path, "/"+paketBun())

@@ -628,6 +628,8 @@ textarea.editor { flex: 1 1 auto; min-height: 46dvh; font-family: var(--mono); f
 .tahap .ruang { width: 100%; }
 .izin-token { display: grid; gap: .25rem; padding-bottom: .25rem; }
 .lanjut summary { cursor: pointer; font-weight: 550; color: var(--aksen); min-height: 44px; display: flex; align-items: center; width: fit-content; }
+.lanjut summary .redup { margin-left: .5rem; font-weight: 400; }
+.ekstensi { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0 .75rem; }
 .salin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; background: var(--cekung); border-radius: 8px; }
 .salin code { padding: .625rem .75rem; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; line-height: 1.55; }
 .kunci-nilai { display: grid; gap: .75rem; }

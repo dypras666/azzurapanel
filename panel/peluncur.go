@@ -146,6 +146,7 @@ func envAplikasi(s SpekAplikasi, folder string) []string {
 		m["PATH"] = FolderNext + ":/usr/local/bin:/usr/bin:/bin" // azzuranext mencari Node di sini
 	case appPHP:
 		m["PATH"] = FolderPHP + "/" + s.PHP + ":/usr/local/bin:/usr/bin:/bin" // perintah php untuk skrip yang memanggilnya
+		m[tanpaPHP] = strings.Join(s.Tanpa, ",")
 	}
 	for k, v := range s.Env {
 		m[k] = v

@@ -71,6 +71,7 @@ function lembarApp(nama, tutup) {
         a.jenis ? [h('dt', null, tj('Jenis')), h('dd', null, jenisApp(a))] : [h('dt', null, tj('Versi Bun')), h('dd', null, a.bun, r.kompilasi && tj(', dikompilasi'))],
         (a.mesin?.node || a.mesin?.azzuraphp) && [h('dt', null, tj('Dilayani')), h('dd', null, a.mesin.node ? versiNext(a.mesin) : 'azzuraphp ' + a.mesin.azzuraphp)],
         a.pekerja > 0 && [h('dt', null, tj('Pekerja')), h('dd', null, a.pekerja)],
+        a.tanpa_ekstensi && [h('dt', null, tj('Tanpa ekstensi')), h('dd', null, a.tanpa_ekstensi.join(', '))],
         r.build && [h('dt', null, tj('Nomor build')), h('dd', null, h('code', null, r.build))],
         a.port > 0 && [h('dt', null, tj('Port')), h('dd', null, a.keadaan === 'jalan' ? bukaPort(a.port) : a.port), siap && barisInternet(d, 'aplikasi', nama)],
         r.berkas && r.berkas !== '.' && [h('dt', null, { next: tj('Folder situs'), go: tj('Folder program'), php: tj('Folder web') }[a.jenis] || tj('Berkas utama')), h('dd', null, h('code', null, r.berkas))],
@@ -135,6 +136,20 @@ function pilihanPHP(l, kini) {
   const isi = l.map((m) => [m.seri, `PHP ${m.versi || m.tersedia}` + (m.versi ? tj(', sudah terpasang') : '')]);
   return !kini || l.some((m) => m.seri === kini) ? isi : [[kini, 'PHP ' + kini], ...isi];
 }
+/** Pilihan ekstensi PHP. semua berisi nama ekstensi dan ekstensi lain yang dibutuhkannya, tanpa adalah yang tidak dimuat. */
+function pilihanEkstensi(semua, tanpa) {
+  const kotak = Object.fromEntries(Object.keys(semua).sort().map((n) => [n, h('input', { type: 'checkbox', value: n, checked: !tanpa.includes(n) })])), jumlah = h('span.redup');
+  const lepas = () => Object.keys(kotak).filter((n) => !kotak[n].checked), hitung = () => { jumlah.textContent = lepas().length ? tj`${angka(lepas().length)} tidak dimuat` : tj('semua dimuat'); };
+  // Ekstensi yang butuh ekstensi lain ikut membawanya, dan ikut lepas bersamanya.
+  const ikut = (n, nyala) => {
+    if (kotak[n]) kotak[n].checked = nyala;
+    for (const x in semua) if (nyala ? semua[n].includes(x) : semua[x].includes(n) && kotak[x].checked) ikut(x, nyala);
+  };
+  const el = h('details.lanjut', { onchange: (e) => { ikut(e.target.value, e.target.checked); hitung(); } }, h('summary', null, tj('Ekstensi PHP'), jumlah), h('fieldset.ruang', { 'aria-label': tj('Ekstensi yang dimuat') },
+    h('div.ekstensi', null, Object.entries(kotak).map(([n, k]) => h('label.centang', null, k, n))), h('p.bantu', null, tj('Ekstensi yang tidak dipakai kodenya bisa dilepas supaya RAM-nya lebih hemat. Kalau ragu, biarkan semuanya.'))));
+  hitung();
+  return { el, lepas };
+}
 function isianApp(a, bun, php) {
   const memori = batasMemori.some(([v]) => v === a.memori_mb) ? batasMemori : [...batasMemori.slice(0, -1), [a.memori_mb, a.memori_mb + ' MB'], batasMemori.at(-1)].sort((x, y) => (x[0] || 1e9) - (y[0] || 1e9));
   const o = {
@@ -149,7 +164,8 @@ function isianApp(a, bun, php) {
   o.env.atur(Object.entries(a.env || {}));
   const rJalankan = ruang(tj('Berkas atau skrip utama'), o.jalankan, tj('Misalnya src/index.ts, atau nama skrip di package.json.')), rSitus = ruang(tj('Folder situs'), o.situs, tj('Hanya untuk monorepo yang berisi beberapa situs, misalnya apps/web.')), rPaket = ruang(tj('Folder program'), o.paket, tj('Folder yang berisi package main, misalnya cmd/server.'));
   const rWeb = ruang(tj('Folder web'), o.web, tj('Folder yang dibuka ke pengunjung. Bawaannya public, atau folder utamanya kalau public tidak ada. Aturan di .htaccess ikut dijalankan.')), rPekerja = ruang(tj('Pekerja'), o.pekerja, tj('Berapa permintaan yang dikerjakan bersamaan, sisanya antre. Tiap pekerja memakai RAM sendiri selama sibuk.')), rPort = ruang(tj('Port'), o.port, ' ');
-  o.lanjut = [rPort, rJalankan, rSitus, rPaket, rWeb, rPekerja, o.env.el];
+  o.ekstensi = pilihanEkstensi(Object.assign({}, ...php.map((m) => m.ekstensi)), a.tanpa_ekstensi || []);
+  o.lanjut = [rPort, rJalankan, rSitus, rPaket, rWeb, rPekerja, o.ekstensi.el, o.env.el];
   const kompilasi = h('label.centang', null, h('input', { type: 'checkbox', name: 'kompilasi', checked: a.kompilasi }), h('span', null, tj('Kompilasi supaya lebih cepat menyala'), h('small', null, tj('Fitur percobaan Bun 1.5. Kalau gagal, dijalankan dengan cara biasa.'))));
   o.lanjut.push(kompilasi);
   o.rJenis = ruang(tj('Jenis aplikasi'), o.jenis, tj('Program jadi dan situs Next.js dibangun di luar STB, lalu diunggah sebagai arsip. Bun tidak dipakai.'));
@@ -157,7 +173,7 @@ function isianApp(a, bun, php) {
   o.memori.addEventListener('change', () => { memoriSendiri = true; });
   o.aturJenis = () => { // hanya isian milik jenis yang dipilih yang tampil
     const jenis = o.jenis.value;
-    for (const [el, ...milik] of [[o.bun.closest('.ruang'), 'bun'], [o.php.closest('.ruang'), 'php'], [kompilasi, 'bun'], [rJalankan, 'bun', 'biner'], [rSitus, 'next'], [rPaket, 'go'], [rWeb, 'php'], [rPekerja, 'php']]) if (el) el.hidden = !milik.includes(jenis);
+    for (const [el, ...milik] of [[o.bun.closest('.ruang'), 'bun'], [o.php.closest('.ruang'), 'php'], [kompilasi, 'bun'], [rJalankan, 'bun', 'biner'], [rSitus, 'next'], [rPaket, 'go'], [rWeb, 'php'], [rPekerja, 'php'], [o.ekstensi.el, 'php']]) if (el) el.hidden = !milik.includes(jenis);
     rPort.querySelector('.bantu').textContent = jenis === 'php' ? tj('Aplikasi dibuka lewat port ini.') : tj('Diberikan ke kode sebagai process.env.PORT. Isi 0 untuk aplikasi tanpa halaman, misalnya bot.');
     if (!memoriSendiri) o.memori.value = { next: '512', go: '128' }[jenis] || '256';
   };
@@ -168,7 +184,7 @@ function isianApp(a, bun, php) {
     if (port && !/^\d+$/.test(port)) throw new Error(tj('Port harus berupa angka.'));
     const jenis = o.jenis.value, bun = jenis === 'bun', php = jenis === 'php', pekerja = Number(o.pekerja.value);
     if (php && !(pekerja >= 1 && pekerja <= 32)) throw new Error(tj('Pekerja harus berupa angka 1 sampai 32.'));
-    return { jenis, bun: bun ? o.bun.value || undefined : undefined, ...(php && { php: o.php.value || undefined, pekerja }), memori_mb: Number(o.memori.value), port: port === '' ? undefined : Number(port), jalankan: ({ next: o.situs, go: o.paket, php: o.web }[jenis] || o.jalankan).value.trim(), env: Object.fromEntries(o.env.nilai()), otomatis: f.has('otomatis'), kompilasi: bun && f.has('kompilasi') };
+    return { jenis, bun: bun ? o.bun.value || undefined : undefined, ...(php && { php: o.php.value || undefined, pekerja, tanpa_ekstensi: o.ekstensi.lepas() }), memori_mb: Number(o.memori.value), port: port === '' ? undefined : Number(port), jalankan: ({ next: o.situs, go: o.paket, php: o.web }[jenis] || o.jalankan).value.trim(), env: Object.fromEntries(o.env.nilai()), otomatis: f.has('otomatis'), kompilasi: bun && f.has('kompilasi') };
   };
   return o;
 }

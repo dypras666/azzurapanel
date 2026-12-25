@@ -67,6 +67,8 @@ Arsipkan folder proyeknya menjadi `.zip` atau `.tar.gz`, lalu unggah di halaman 
 
 Tersedia PHP 8.3 dan 8.4 dengan OPcache dan ekstensi yang lazim, termasuk MySQL, GD, dan intl. Situsnya dilayani [azzuraphp](https://github.com/dypras666/azzuraphp) tanpa container dan tanpa nginx, dan aturan di `.htaccess` ikut dijalankan. Pekerja PHP dinyalakan saat ada pengunjung, lalu dihentikan setelah satu menit menganggur.
 
+PHP-nya [dibangun khusus untuk STB](https://github.com/dypras666/azzuraphp-mesin). Ekstensi yang tidak dipakai bisa dilepas di setelan aplikasinya supaya RAM-nya lebih hemat.
+
 ## Contoh: ujian sekolah (CBT)
 
 [contoh/cbt-rust](contoh/cbt-rust) adalah aplikasi ujian yang ditulis dengan Rust: ada ruang admin, guru, wali kelas, dan pengawas, bank soal, serta laporan. Di STB Fiberhome HG680P (RAM 2 GB), uji beban dengan 2000 siswa tiruan selesai tanpa kiriman yang gagal. [Coba demonya di STB asli](https://dypras666.github.io/azzurapanel/aplikasi/). [Hasil lengkap dan cara mengujinya](contoh/cbt-rust#hasil-uji-beban).

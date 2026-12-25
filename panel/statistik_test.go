@@ -55,37 +55,12 @@ func TestRingkasPerintah(t *testing.T) {
 		{"curl\x00-H\x00Authorization: Bearer kunci=rahasia\x00https://pengguna:sandi@contoh.test/\x00", "curl", "curl"},
 		{"/usr/bin/python3\x00/srv/alat/kerja.py\x00--token\x00abc\x00", "python3", "python3 kerja.py"},
 		{"nginx: worker process\x00", "nginx", "nginx: worker process"},
+		{"php-fpm: pool situs\x00/8.4/php-fpm\x00-F\x00", "php-fpm", "php-fpm: pool situs"},
+		{"php-fpm: master process (/srv/aplikasi/toko/.azzura/fpm.conf)\x00-F\x00", "php-fpm", "php-fpm: master process"},
 		{"", "kworker/0:1", "kworker/0:1"},
 	} {
 		if s := ringkasPerintah(x[0], x[1]); s != x[2] {
 			t.Errorf("%q: %q", x[0], s)
-		}
-	}
-	const pemuat = "/lib/ld-linux-aarch64.so.1\x00--library-path\x00/opt/php/lib\x00--argv0\x00"
-	for _, x := range [][4]string{
-		{pemuat + "php-fpm: pool situs\x00\x00\x00\x00/opt/php/bin/php-fpm\x00-F\x00", "ld-linux-aarch6", "php-fpm", "php-fpm: pool situs"},
-		{pemuat + "php-fpm: master process (/tmp/\x00/opt/php/bin/php-fpm\x00-F\x00", "ld-linux-aarch6", "php-fpm", "php-fpm: master process"},
-		{pemuat + "/opt/php/php\x00/opt/php/bin/php\x00-d\x00a=b\x00artisan\x00", "ld-linux-aarch6", "php", "php artisan"},
-		{pemuat, "ld-linux-aarch6", "ld-linux-aarch6", "ld-linux-aarch64.so.1 lib"},
-		{"/usr/bin/bun\x00a.js\x00", "bun", "bun", "bun a.js"},
-	} {
-		nama, cmd := lewatPemuat(x[1], x[0])
-		if s := ringkasPerintah(cmd, nama); nama != x[2] || s != x[3] {
-			t.Errorf("%q: %q %q", x[0], nama, s)
-		}
-	}
-}
-
-// TestProsesLewatPemuat: nama yang sebenarnya tetap dipakai di cuplikan berikutnya, yang hanya membaca berkas stat.
-func TestProsesLewatPemuat(t *testing.T) {
-	t.Parallel()
-	akar := t.TempDir()
-	var c *cuplikan
-	for _, cmdline := range []string{"/lib/ld-linux-aarch64.so.1\x00--argv0\x00php-fpm: pool situs\x00/opt/php/bin/php-fpm\x00", "diabaikan"} {
-		prosesUji(t, akar, 500, "ld-linux-aarch6", 1, 10, 100, cmdline, "0::/system.slice/azzura-app@toko.service\n")
-		c = bacaProses(akar, c)
-		if x := c.proses[500]; x == nil || x.Nama != "php-fpm" || x.Perintah != "php-fpm: pool situs" || x.Milik != "toko" {
-			t.Errorf("%+v", x)
 		}
 	}
 }
