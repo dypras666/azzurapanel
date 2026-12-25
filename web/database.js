@@ -3,6 +3,7 @@ import { lokal, tj } from './bahasa.js';
 import { angka, h, ikon, lalu, persen, tombol, ukuran } from './dom.js';
 import { alamatDB, coba, en, kepala, kirimBerkas, kosong, kotakLog, pilahan, status, terpasang } from './bagian.js';
 import { lembarPindah, pilihLokasi } from './penyimpanan.js';
+import { replikasiMaria } from './replikasi.js';
 import { ambil, formulir, kabar, kerjakan, kolom, kolomSandi, kotakGalat, lembar, memuat, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
 
 // Nama database boleh sama di dua server, jadi di luar server utama kuncinya memuat nama server.
@@ -192,20 +193,21 @@ const mariadb = {
   judul: tj('Server MariaDB'), induk: 'database', jeda: 15000,
   muat: async () => { const [m, d] = await Promise.all([ambil('mariadb', 2000), coba(ambil('database', 10000))]); return { l: m.server, d: d.database || [] }; },
   tampil: ({ l, d }) => [
-    kepala(tj('Database'), h('a.tombol.utama', { href: '#/mariadb/baru' }, ikon('tambah'), tj('Tambah versi'))),
+    kepala(tj('Database'), h('div.deret', null, h('a.tombol', { href: '#/mariadb/replika.baru' }, tj('Tambah replika')), h('a.tombol.utama', { href: '#/mariadb/baru' }, ikon('tambah'), tj('Tambah versi')))),
     pilahDB('mariadb'),
     h('p.antara', null, tj('Beberapa versi MariaDB bisa berjalan berdampingan, masing-masing dengan port dan data sendiri. Satu server sudah cukup kalau aplikasinya tidak meminta versi tertentu.')),
     h('ul.daftar.kotak', null, l.map((s) => h('li', { kunci: s.nama }, h('div.utama-baris', null, h('a.nama', { href: '#/mariadb/' + en(s.nama) }, judulServer(s)),
-      h('div.ket', null, statusServer(s), h('span', null, tj('server ') + s.nama), h('span', null, tj('port ') + s.port), h('span', null, tj`${angka(d.filter((x) => x.server === s.nama).length)} database`))),
+      h('div.ket', null, statusServer(s), h('span', null, tj('server ') + s.nama), s.replika && h('span', null, tj('replika')), h('span', null, tj('port ') + s.port), h('span', null, tj`${angka(d.filter((x) => x.server === s.nama).length)} database`))),
       h('div.kanan', null, s.keadaan === 'jalan' ? h('div.ukur', null, h('div', null, ukuran(s.memori)), h('div', null, tj`CPU ${persen(s.cpu_persen)}`)) : tombol(tj('Nyalakan'), (e) => aksiServer(e, s, 'mulai'), { ikon: 'mulai', jenis: 'ringkas', 'aria-label': tj('Nyalakan server ') + s.nama }))))),
   ],
-  lembar: (kunci, tutup) => (kunci === 'baru' ? lembarServerBaru(tutup) : lembarServer(kunci, tutup)),
+  lembar: (kunci, tutup) => (kunci === 'baru' ? lembarServerBaru(tutup) : kunci === 'replika.baru' ? lembarReplikaBaru(tutup) : lembarServer(kunci, tutup)),
 };
 
 function lembarServer(nama, tutup) {
   const L = lembar(tj('Server ') + nama, { tutup });
+  const rahasia = {};
   L.hidupkan(async () => {
-    const [{ server: l, tersedia }, { database: d = [] }, log] = await Promise.all([ambil('mariadb', 2000), coba(ambil('database', 10000)), coba(minta('GET', `mariadb/${en(nama)}/log?baris=200`))]), s = l.find((x) => x.nama === nama);
+    const [{ server: l, tersedia }, { database: d = [] }, log, r] = await Promise.all([ambil('mariadb', 2000), coba(ambil('database', 10000)), coba(minta('GET', `mariadb/${en(nama)}/log?baris=200`)), coba(minta('GET', `mariadb/${en(nama)}/replikasi`))]), s = l.find((x) => x.nama === nama);
     if (!s) throw Object.assign(new Error(tj('Server ini sudah tidak ada.')), { status: 404 });
     const punya = d.filter((x) => x.server === nama), dukung = tersedia.find((x) => x.seri === s.seri), aksi = async (e, a) => { await aksiServer(e, s, a); L.segarkan(); };
     return [
@@ -216,6 +218,7 @@ function lembarServer(nama, tutup) {
         !s.utama && [h('dt', null, tj('Tempat data')), h('dd', null, s.lokasi || tj('Penyimpanan STB'))],
         h('dt', null, tj('Database')), h('dd', null, punya.length ? h('ul', null, punya.map((x) => h('li', null, h('a', { href: tautanDB(x) }, x.nama)))) : s.keadaan === 'jalan' ? tj('belum ada') : tj('tidak terbaca karena server mati')),
         s.utama && [h('dt', null, tj('Pembaruan')), h('dd', null, tj('ikut pembaruan Debian di STB'))]),
+      s.keadaan === 'jalan' && replikasiMaria(s, r, rahasia, () => { if (L.hidup) L.segarkan(); }),
       h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Log'))), log.gagal ? kotakGalat(log.gagal) : kotakLog(log.log, tj('Log server'))),
     ];
   }, 6000);
@@ -241,6 +244,31 @@ function lembarServerBaru(tutup) {
       pantau(await minta('POST', 'mariadb', { nama: nama.value.trim(), seri: seri.value, memori_mb: Number(cache.value), port: Number(port.value) || undefined, lokasi: lokasi.nilai() || undefined }));
       L.tutup();
     }, tj('Tambah server'), { kaki: L.kaki }));
+  })().catch((e) => L.isi(kotakGalat(e.message)));
+  return L;
+}
+
+function lembarReplikaBaru(tutup) {
+  const L = lembar(tj('Tambah replika MariaDB'), { tutup, keras: true });
+  L.isi(memuat());
+  (async () => {
+    const [{ server: l }, lokasi] = await Promise.all([ambil('mariadb', 2000), pilihLokasi()]);
+    if (!L.hidup) return;
+    const asal = l.filter((x) => !x.replika), LAIN = '-', namaBaru = () => { let n = 'replika', i = 2; while (l.some((x) => x.nama === n)) n = 'replika' + i++; return n; };
+    const dari = pilih({ name: 'dari' }, [...asal.map((x) => [x.nama, tj`Server ${x.nama} di STB ini`]), [LAIN, tj('Server di STB lain')]], asal[0]?.nama), nama = kolom({ name: 'nama', nilai: namaBaru(), maxlength: 20 }), cache = pilih({ name: 'memori' }, pilihanCache(), 64);
+    const alamat = kolom({ name: 'alamat', placeholder: '192.168.1.50' }), port = kolom({ name: 'port_utama', inputmode: 'numeric', maxlength: 5, nilai: '3306' }), sandi = kolom({ name: 'sandi', autocomplete: 'off', maxlength: 64 });
+    const jauh = h('div.isian', null, ruang(tj('Alamat server utama'), alamat, tj('Alamat IP STB-nya di jaringan rumah.')), ruang(tj('Port'), port), ruang(tj('Sandi replikasi'), sandi, tj('Ada di server utama: Database, Server, buka servernya, bagian Replikasi.')));
+    const atur = () => { jauh.hidden = dari.value !== LAIN; };
+    dari.addEventListener('change', atur); atur();
+    L.isi(formulir([
+      h('p.redup', null, tj('Semua database dan penggunanya disalin, lalu terus mengikuti server utama. Butuh sekitar 100 MB RAM dan ruang sebesar databasenya. Server utamanya harus sudah membuka replikasi.')),
+      ruang(tj('Mengikuti'), dari), jauh, ruang(tj('Nama server'), nama, tj('Huruf kecil, angka, dan tanda hubung.')), ruang(tj('Cache data'), cache, tj('RAM untuk data yang sering dibaca. Bisa diubah nanti.')), lokasi.el,
+    ], async () => {
+      const lain = dari.value === LAIN;
+      if (lain && !/^\d+$/.test(port.value.trim())) throw new Error(tj('Port harus berupa angka.'));
+      pantau(await minta('POST', 'mariadb-replika', { nama: nama.value.trim(), memori_mb: Number(cache.value), lokasi: lokasi.nilai() || undefined, ...(lain ? { alamat: alamat.value.trim(), port_utama: Number(port.value), sandi: sandi.value.trim() } : { dari: dari.value }) }));
+      L.tutup();
+    }, tj('Tambah replika'), { kaki: L.kaki }));
   })().catch((e) => L.isi(kotakGalat(e.message)));
   return L;
 }

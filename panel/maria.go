@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -39,6 +40,10 @@ type SpekMaria struct {
 	MemoriMB int       `json:"memori_mb"`        // cache data di RAM
 	Lokasi   string    `json:"lokasi,omitempty"` // lokasi penyimpanan datanya, kosong berarti di STB
 	Dibuat   time.Time `json:"dibuat"`
+
+	IDServer uint32         `json:"id_server,omitempty"` // nomor di replikasi, harus berbeda di tiap server
+	Binlog   bool           `json:"binlog,omitempty"`    // mencatat perubahan, supaya bisa diikuti replika
+	Replika  *SumberReplika `json:"replika,omitempty"`   // server ini mengikuti server lain
 }
 
 type KeadaanMaria struct {
@@ -71,7 +76,11 @@ type PengurusMaria interface {
 	Pindah(ctx context.Context, s SpekMaria, lapor func(string)) error // sama dengan Pasang, dengan image yang sudah ada
 	Aksi(ctx context.Context, nama, aksi string) error
 	Log(ctx context.Context, nama string, baris int) (string, error)
-	Lepas(ctx context.Context, nama string) error // beserta datanya
+	Lepas(ctx context.Context, nama string) error                          // beserta datanya
+	SQL(ctx context.Context, nama string, q ...string) (*HasilSQL, error)  // sebagai root, memberi hasil yang terakhir
+	BinlogUtama(ctx context.Context, nyala bool, lapor func(string)) error // memulai ulang server utama
+	Sumber(ctx context.Context, s SumberReplika) (InfoSumber, error)
+	Salin(ctx context.Context, nama string, s SumberReplika, lapor func(string)) error // mengisi server baru lalu membuatnya mengikuti s
 }
 
 type mariaPodman struct {
@@ -161,9 +170,9 @@ func (m *mariaPodman) Keadaan(ctx context.Context, adaTambahan bool) (map[string
 
 // argMaria membuat MariaDB hemat RAM. Server tambahan biasanya dipakai satu atau dua aplikasi saja.
 func argMaria(s SpekMaria) []string {
-	return []string{fmt.Sprintf("--port=%d", s.Port), fmt.Sprintf("--innodb-buffer-pool-size=%dM", s.MemoriMB), "--bind-address=0.0.0.0",
-		"--skip-name-resolve", "--skip-log-bin", "--performance-schema=OFF", "--max-connections=40", "--table-open-cache=200", "--max-allowed-packet=64M",
-		"--aria-pagecache-buffer-size=8M", "--key-buffer-size=4M", "--innodb-log-file-size=32M", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"}
+	return append([]string{fmt.Sprintf("--port=%d", s.Port), fmt.Sprintf("--innodb-buffer-pool-size=%dM", s.MemoriMB), "--bind-address=0.0.0.0",
+		"--skip-name-resolve", "--performance-schema=OFF", "--max-connections=40", "--table-open-cache=200", "--max-allowed-packet=64M",
+		"--aria-pagecache-buffer-size=8M", "--key-buffer-size=4M", "--innodb-log-file-size=32M", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"}, argReplikasi(s)...)
 }
 
 func (m *mariaPodman) Pasang(ctx context.Context, s SpekMaria, lapor func(string)) error {
@@ -503,55 +512,7 @@ func (p *Panel) opsMaria() []*Operasi {
 					return nil, err
 				}
 				s := SpekMaria{Nama: a.S("nama"), Seri: a.S("seri"), Port: a.I("port"), MemoriMB: a.I("memori_mb"), Lokasi: a.S("lokasi"), Dibuat: time.Now()}
-				if err := p.lokasiSiap(s.Lokasi); err != nil {
-					return nil, err
-				}
-				if _, err := p.spekMaria(s.Nama); err == nil || s.Nama == serverUtama {
-					return nil, galat(409, "server bernama %s sudah ada", s.Nama)
-				}
-				p.kunciPort.Lock()
-				defer p.kunciPort.Unlock()
-				var err error
-				if s.Port == 0 {
-					s.Port, err = p.cariPort(ctx, PortDB+1)
-				} else {
-					err = p.cekPort(ctx, s.Port)
-				}
-				if err != nil {
-					return nil, err
-				}
-				// Dicatat lebih dulu supaya nama dan port-nya tidak diambil yang lain selama pemasangan.
-				if err := p.simpan.Ubah(func(d *Data) error {
-					for _, x := range d.MariaDB {
-						if x.Nama == s.Nama || x.Port == s.Port {
-							return galat(409, "nama atau port itu sudah dipakai server lain")
-						}
-					}
-					d.MariaDB = append(d.MariaDB, s)
-					return nil
-				}); err != nil {
-					return nil, err
-				}
-				batal := func() { _ = p.lupakanMaria(s.Nama) }
-				t, err := p.tugas.Mulai("Menambah server MariaDB "+s.Nama, time.Hour, func(ctx context.Context, lapor func(string)) (any, error) {
-					if s.Lokasi != "" {
-						if err := p.buatFolderLokasi(isiMaria, s.Nama, s.Lokasi); err != nil {
-							batal()
-							return nil, err
-						}
-					}
-					if err := p.maria.Pasang(ctx, s, lapor); err != nil {
-						p.buangDataMaria(s)
-						batal()
-						return nil, err
-					}
-					return map[string]any{"pesan": fmt.Sprintf("Server %s siap di port %d", s.Nama, s.Port), "nama": s.Nama, "port": s.Port}, nil
-				})
-				if err != nil {
-					batal()
-					return nil, err
-				}
-				return t, nil
+				return p.tambahMaria(ctx, s, "Menambah server MariaDB "+s.Nama, nil)
 			}},
 		{ID: "mariadb_aksi", Judul: "Nyalakan atau hentikan server MariaDB", Metode: "POST", Jalur: "/mariadb/{nama}/aksi", Izin: IzinKelola,
 			Param: []Param{server, {Nama: "aksi", Jenis: "string", Ket: "mulai, henti, atau ulang (mulai ulang)", Wajib: true, Pilihan: []string{"mulai", "henti", "ulang"}}},
@@ -591,6 +552,11 @@ func (p *Panel) opsMaria() []*Operasi {
 						return nil, galat(409, "server ini sudah memakai seri %s, dan datanya tidak bisa dibuka seri yang lebih lama. Tambah server baru dengan seri %s, lalu salin databasenya", s.Seri, a.S("seri"))
 					}
 					s.Seri = a.S("seri")
+				}
+				for _, x := range p.simpan.Lihat().MariaDB {
+					if x.Replika != nil && x.Replika.Dari == s.Nama && bandingVersi(x.Seri, s.Seri) < 0 {
+						return nil, galat(409, "server %s mengikuti server ini, dan replika tidak boleh lebih lama. Perbarui %s dulu", x.Nama, x.Nama)
+					}
 				}
 				if a.I("memori_mb") > 0 {
 					s.MemoriMB = a.I("memori_mb")
@@ -642,7 +608,7 @@ func (p *Panel) opsMaria() []*Operasi {
 				if err != nil {
 					return nil, err
 				}
-				if err := p.lokasiSiap(s.Lokasi); err != nil {
+				if err := errorPertama(p.tanpaReplika(s.Nama), p.lokasiSiap(s.Lokasi)); err != nil {
 					return nil, err
 				}
 				return p.tugas.Mulai("Menghapus server MariaDB "+s.Nama, 2*time.Hour, func(ctx context.Context, lapor func(string)) (any, error) {
@@ -661,6 +627,69 @@ func (p *Panel) opsMaria() []*Operasi {
 				})
 			}},
 	}
+}
+
+// tambahMaria mencatat, memasang, lalu mengisi satu server tambahan. Kalau ada yang gagal, semuanya dibersihkan lagi.
+func (p *Panel) tambahMaria(ctx context.Context, s SpekMaria, judul string, isi func(context.Context, func(string)) error) (any, error) {
+	if err := p.lokasiSiap(s.Lokasi); err != nil {
+		return nil, err
+	}
+	if _, err := p.spekMaria(s.Nama); err == nil || s.Nama == serverUtama {
+		return nil, galat(409, "server bernama %s sudah ada", s.Nama)
+	}
+	p.kunciPort.Lock()
+	defer p.kunciPort.Unlock()
+	var err error
+	if s.Port == 0 {
+		s.Port, err = p.cariPort(ctx, PortDB+1)
+	} else {
+		err = p.cekPort(ctx, s.Port)
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Dicatat lebih dulu supaya nama dan port-nya tidak diambil yang lain selama pemasangan.
+	if err := p.simpan.Ubah(func(d *Data) error {
+		for _, x := range d.MariaDB {
+			if x.Nama == s.Nama || x.Port == s.Port {
+				return galat(409, "nama atau port itu sudah dipakai server lain")
+			}
+		}
+		d.MariaDB = append(d.MariaDB, s)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	batal := func() { _ = p.lupakanMaria(s.Nama) }
+	t, err := p.tugas.Mulai(judul, 6*time.Hour, func(ctx context.Context, lapor func(string)) (any, error) {
+		if s.Lokasi != "" {
+			if err := p.buatFolderLokasi(isiMaria, s.Nama, s.Lokasi); err != nil {
+				batal()
+				return nil, err
+			}
+		}
+		if err := p.maria.Pasang(ctx, s, lapor); err != nil {
+			p.buangDataMaria(s)
+			batal()
+			return nil, err
+		}
+		if isi != nil {
+			if err := isi(ctx, lapor); err != nil {
+				c, selesai := context.WithTimeout(context.Background(), 2*time.Minute)
+				defer selesai()
+				_ = p.maria.Lepas(c, s.Nama) // baru saja dibuat di sini dan belum dipakai siapa pun
+				p.buangDataMaria(s)
+				batal()
+				return nil, err
+			}
+		}
+		return map[string]any{"pesan": fmt.Sprintf("Server %s siap di port %d", s.Nama, s.Port), "nama": s.Nama, "port": s.Port}, nil
+	})
+	if err != nil {
+		batal()
+		return nil, err
+	}
+	return t, nil
 }
 
 // folderDataMaria memberi folder data satu server tambahan, seperti yang dilihat panel.
@@ -730,6 +759,8 @@ func (p *Panel) lupakanMaria(nama string) error {
 			}
 		}
 		d.MariaDB = sisa
+		d.ReplikasiMaria = maps.Clone(d.ReplikasiMaria)
+		delete(d.ReplikasiMaria, nama)
 		return nil
 	})
 }
@@ -757,6 +788,9 @@ func (p *Panel) opsDatabase() []*Operasi {
 				{Nama: "jaringan", Jenis: "boolean", Ket: "true: bisa dipakai dari container dan perangkat lain di jaringan. false: hanya program yang berjalan langsung di STB, termasuk aplikasi Bun", Bawaan: true},
 				server},
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				b, port, err := p.basis(a.S("server"))
 				if err != nil {
 					return nil, err
@@ -779,6 +813,9 @@ func (p *Panel) opsDatabase() []*Operasi {
 			Ket:   "Mengganti sandi satu pengguna database. Aplikasi yang memakai sandi lama akan terputus sampai diperbarui.",
 			Param: []Param{{Nama: "pengguna", Jenis: "string", Ket: "Nama pengguna database", Wajib: true, Pola: polaPengguna, PolaKet: "pakai nama dari daftar database"}, sandi, server},
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				b, port, err := p.basis(a.S("server"))
 				if err != nil {
 					return nil, err
@@ -795,6 +832,9 @@ func (p *Panel) opsDatabase() []*Operasi {
 				{Nama: "ke", Jenis: "string", Ket: "Nama server tujuan", Wajib: true, Pola: polaServer, PolaKet: "pakai nama dari mariadb_daftar", Maks: 20},
 				{Nama: "nama_baru", Jenis: "string", Ket: "Nama database di server tujuan. Kosongkan supaya sama", Pola: polaDB, PolaKet: "pakai huruf kecil, angka, dan garis bawah, diawali huruf"}},
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("ke")); err != nil {
+					return nil, err
+				}
 				baru := a.S("nama_baru")
 				if baru == "" {
 					baru = a.S("nama")
@@ -817,6 +857,9 @@ func (p *Panel) opsDatabase() []*Operasi {
 		{ID: "database_hapus", Judul: "Hapus database", Metode: "DELETE", Jalur: "/database/{nama}", Izin: IzinPenuh, Param: []Param{nama, server},
 			Ket: "Mencadangkan isinya dulu, lalu menghapus database dan pengguna yang hanya dipakai database itu. Berjalan sebagai tugas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				n, s := a.S("nama"), a.S("server")
 				b, err := p.adaDB(ctx, s, n)
 				if err != nil {
@@ -851,6 +894,9 @@ func (p *Panel) opsDatabase() []*Operasi {
 		{ID: "cadangan_pulihkan", Judul: "Pulihkan cadangan", Metode: "POST", Jalur: "/cadangan/{berkas}/pulihkan", Izin: IzinPenuh, Param: []Param{berkas, nama, server},
 			Ket: "Mengisi database dengan berkas cadangan. Tabel yang bernama sama ditimpa. Isi yang sekarang dicadangkan dulu. Berjalan sebagai tugas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				n, s := a.S("nama"), a.S("server")
 				if _, err := p.berkasCadangan(a.S("berkas")); err != nil {
 					return nil, err

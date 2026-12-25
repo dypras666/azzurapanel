@@ -147,7 +147,7 @@ function pindah() {
     if (sebelumnya) isi.focus({ preventScroll: true });
     perbarui(giliran);
   }
-  const namaKunci = H.namaKunci ? H.namaKunci(kunci) : !['baru', 'sambung', 'tambah'].includes(kunci) && kunci;
+  const namaKunci = H.namaKunci ? H.namaKunci(kunci) : !['baru', 'sambung', 'tambah', 'replika.baru'].includes(kunci) && kunci;
   document.title = (namaKunci ? namaKunci + ' · ' : '') + H.judul + ' · AzzuraPanel';
   if (lembarnya && lembarnya.kunci !== nama + '/' + kunci) {
     const L = lembarnya;

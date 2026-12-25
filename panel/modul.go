@@ -601,6 +601,9 @@ func pasangModul(nama string) error {
 	if id, ya := strings.CutPrefix(nama, awalanCopot); ya {
 		return copotModul(id)
 	}
+	if apa, ya := strings.CutPrefix(nama, modulReplikasi); ya {
+		return replikasiRoot(apa)
+	}
 	paket, unit := []string{}, []string{}
 	for _, id := range strings.Split(nama, "-") {
 		m := cariModul(id)

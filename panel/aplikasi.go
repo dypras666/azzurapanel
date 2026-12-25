@@ -544,6 +544,9 @@ func (p *Panel) tungguApp(ctx context.Context, s *SpekAplikasi) (any, error) {
 
 // databaseApp membuatkan database untuk aplikasi dan mengisi DATABASE_URL. Fungsi batal membuangnya lagi selagi masih kosong.
 func (p *Panel) databaseApp(ctx context.Context, s *SpekAplikasi, server string) (batal func(), err error) {
+	if err := p.bolehTulis(server); err != nil {
+		return nil, err
+	}
 	db, port, err := p.basis(server)
 	if err != nil {
 		return nil, err

@@ -48,7 +48,7 @@ Setelah itu panel memperbarui diri sendiri dari rilis di repo ini.
 
 Data PostgreSQL, Valkey, Mosquitto, dan server MariaDB tambahan bisa ditaruh di disk USB (ext4, XFS, Btrfs, atau F2FS) atau di NAS lewat NFS. Tambahkan disknya di halaman **Plugin**, bagian **Penyimpanan**, lalu pilih saat memasang databasenya, atau tekan **Pindahkan data** untuk yang sudah ada. Selama disknya tidak tersambung, database itu berhenti dan tidak pernah menulis ke penyimpanan STB. Begitu disknya kembali, database menyala lagi sendiri.
 
-PostgreSQL juga bisa punya replika yang selalu mengikuti server utamanya, di STB yang sama atau di STB lain: buka **Replikasi** di plugin PostgreSQL, lalu pasang plugin PostgreSQL Replika. Replika bukan pengganti cadangan, karena data yang terhapus di server utama ikut terhapus di sana.
+PostgreSQL dan MariaDB juga bisa punya replika yang selalu mengikuti server utamanya, di STB yang sama atau di STB lain: buka **Replikasi** di plugin PostgreSQL, lalu pasang plugin PostgreSQL Replika. Untuk MariaDB, buka **Database**, bagian **Server**, pilih servernya, lalu **Buka replikasi** dan **Tambah replika**. Membuka replikasi MariaDB memulai ulang servernya sekali dan membuat penyimpanan data lebih lambat, sekitar tiga kali di hard disk yang diuji. Replika bukan pengganti cadangan, karena data yang terhapus di server utama ikut terhapus di sana.
 
 ## Contoh: situs Next.js
 

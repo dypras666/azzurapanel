@@ -190,7 +190,7 @@ func (p *Panel) daftarkan() {
 				return map[string]any{"pesan": fmt.Sprintf("%d image dihapus", n), "jumlah": n, "ukuran": b}, err
 			}},
 	})
-	p.ops = slices.Concat(p.ops, p.opsDatabase(), p.opsMaria(), p.opsTunnel(), p.opsDomain(), p.opsSSL(), p.opsModul(), p.opsPlugin(), p.opsReplikasi(), p.opsPenyimpanan(), p.opsFirewall(), p.opsWAF(), p.opsLalin(), p.opsKeamanan(), p.opsPembaruan(), []*Operasi{
+	p.ops = slices.Concat(p.ops, p.opsDatabase(), p.opsMaria(), p.opsReplikasiMaria(), p.opsTunnel(), p.opsDomain(), p.opsSSL(), p.opsModul(), p.opsPlugin(), p.opsReplikasi(), p.opsPenyimpanan(), p.opsFirewall(), p.opsWAF(), p.opsLalin(), p.opsKeamanan(), p.opsPembaruan(), []*Operasi{
 		{ID: "layanan_daftar", Judul: "Daftar layanan", Metode: "GET", Jalur: "/layanan", Izin: IzinBaca,
 			Ket: "Layanan penting di STB dan layanan yang sedang gagal.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
@@ -340,6 +340,11 @@ func (p *Panel) periksaCadangan(ctx context.Context, tambah func(tingkat, bagian
 		for _, s := range server {
 			if s.Keadaan == "gagal" {
 				tambah("bahaya", "database", "Buka log-nya di bagian Server untuk melihat penyebab, lalu coba mulai ulang.", "Server MariaDB %s gagal", s.Nama)
+			}
+			if s.Replika != nil && s.Keadaan == "jalan" {
+				if k, err := p.keadaanReplika(ctx, s.Nama); err == nil && !(k.Tersambung && k.Jalan) {
+					tambah("awas", "database", "Buka server itu di halaman Database, bagian Server, untuk melihat penyebabnya.", "Replika MariaDB %s tidak mengikuti server utamanya", s.Nama)
+				}
 			}
 		}
 	}

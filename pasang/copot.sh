@@ -69,6 +69,7 @@ if [ "$hapus" != 1 ]; then
 	echo "Memasang AzzuraPanel lagi akan memakai data itu kembali."
 fi
 [ ! -e /etc/mysql/mariadb.conf.d/90-azzurapanel.cnf ] || echo "MariaDB dan isinya tidak disentuh. Setelan hematnya ada di /etc/mysql/mariadb.conf.d/90-azzurapanel.cnf."
+[ ! -e /etc/mysql/mariadb.conf.d/91-azzurapanel-replikasi.cnf ] || echo "Replikasi MariaDB masih terbuka. Setelannya ada di /etc/mysql/mariadb.conf.d/91-azzurapanel-replikasi.cnf."
 if command -v podman >/dev/null 2>&1 && [ -n "$(podman ps -a -q 2>/dev/null)" ]; then
 	echo "Container yang ada tetap berjalan. Daftarnya: podman ps -a"
 fi

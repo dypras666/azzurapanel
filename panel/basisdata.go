@@ -50,7 +50,7 @@ var (
 	// Tanda petik dan garis miring terbalik sengaja tidak diterima, jadi sandi tidak bisa keluar dari teks SQL.
 	polaSandiDB = regexp.MustCompile(`^[A-Za-z0-9!@#$%^&*()_+=.,:;?/~-]{8,128}$`)
 	dbBawaan    = map[string]bool{"mysql": true, "information_schema": true, "performance_schema": true, "sys": true, "test": true}
-	orangBawaan = map[string]bool{"root": true, "mysql": true, "mariadb": true, "public": true, "healthcheck": true}
+	orangBawaan = map[string]bool{akunReplika: true, "root": true, "mysql": true, "mariadb": true, "public": true, "healthcheck": true}
 )
 
 func cekNamaDB(nama string) error {
@@ -468,6 +468,9 @@ func (p *Panel) pulihkanDB(ctx context.Context, berkas, server, db string, lapor
 	if err != nil {
 		return err
 	}
+	if err := p.bolehTulis(server); err != nil {
+		return err
+	}
 	b, err := p.adaDB(ctx, server, db)
 	if err != nil {
 		return err
@@ -521,6 +524,11 @@ func (p *Panel) cadanganOtomatis(ctx context.Context, kini time.Time) {
 	if err != nil || len(l) == 0 {
 		return
 	}
+	// Replika dari server di STB ini isinya sama persis, jadi tidak perlu dicadangkan dua kali.
+	l = slices.DeleteFunc(l, func(x DB) bool {
+		s, err := p.spekMaria(x.Server)
+		return err == nil && s.Replika != nil && s.Replika.Dari != ""
+	})
 	var gagal, berkas []string
 	for _, x := range l {
 		c, err := p.cadangkanDB(ctx, x.Server, x.Nama, "otomatis")

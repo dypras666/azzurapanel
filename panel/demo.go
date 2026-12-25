@@ -21,6 +21,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -29,19 +30,21 @@ import (
 
 // Mode demo berisi data contoh di memori, supaya tampilan bisa dicoba di PC tanpa menyentuh STB.
 type demo struct {
-	mu    sync.Mutex
-	mulai time.Time
-	wadah []*Container
-	rinci map[string]SpekContainer
-	image []Image
-	db    map[string][]DB // menurut nama server
-	maria map[string]KeadaanMaria
-	versi map[string]string // versi lengkap tiap server MariaDB
-	app   map[string]KeadaanApp
-	unit  []Layanan
-	data  string // folder data panel
-	zona  string
-	utama bool // replika PostgreSQL demo sudah dijadikan server utama
+	mu     sync.Mutex
+	mulai  time.Time
+	wadah  []*Container
+	rinci  map[string]SpekContainer
+	image  []Image
+	db     map[string][]DB // menurut nama server
+	maria  map[string]KeadaanMaria
+	versi  map[string]string        // versi lengkap tiap server MariaDB
+	binlog map[string]bool          // server MariaDB yang perubahannya dicatat untuk replika
+	ikut   map[string]SumberReplika // replika MariaDB beserta server utamanya
+	app    map[string]KeadaanApp
+	unit   []Layanan
+	data   string // folder data panel
+	zona   string
+	utama  bool // replika PostgreSQL demo sudah dijadikan server utama
 }
 
 // alatDemo menyiapkan seluruh tiruan mode demo, termasuk npm, Cloudflare, dan Let's Encrypt tiruan.
@@ -74,7 +77,7 @@ func buatDemo() *demo {
 	kini := time.Now()
 	lalu := func(j float64) time.Time { return kini.Add(-time.Duration(j * float64(time.Hour))) }
 	d := &demo{mulai: lalu(75.4), rinci: map[string]SpekContainer{}, app: map[string]KeadaanApp{},
-		maria: map[string]KeadaanMaria{serverUtama: {"jalan", 136 * mb, 0.6}}, versi: map[string]string{serverUtama: "11.8.9"}}
+		maria: map[string]KeadaanMaria{serverUtama: {"jalan", 136 * mb, 0.6}}, versi: map[string]string{serverUtama: "11.8.9"}, binlog: map[string]bool{}, ikut: map[string]SumberReplika{}}
 	d.wadah = []*Container{
 		{ID: "3f1c0a9be7d2", Nama: "adminer", Image: "docker.io/library/adminer:latest", Keadaan: "berhenti", Port: []string{"8081:8080/tcp"}, Dibuat: lalu(70)},
 		{ID: "a94d7be01c33", Nama: "pantau", Image: "docker.io/louislam/uptime-kuma:1", Keadaan: "jalan", Port: []string{"3001:3001/tcp"}, Dibuat: lalu(74), Mulai: lalu(74), Memori: 118 * mb, CPU: 1.4, PakaiProgram: PakaiProgram{256 * mb, 12, 96 * mb, 310 * mb, 84 * mb, 41 * mb, true, true}},
@@ -504,6 +507,9 @@ func (d mariaDemo) Pasang(ctx context.Context, s SpekMaria, lapor func(string)) 
 
 func (d mariaDemo) Pindah(ctx context.Context, s SpekMaria, lapor func(string)) error {
 	lapor("Membuat server " + s.Nama)
+	d.mu.Lock()
+	d.binlog[s.Nama] = s.Binlog
+	d.mu.Unlock()
 	return d.Aksi(ctx, s.Nama, "mulai")
 }
 
@@ -525,6 +531,78 @@ func (d mariaDemo) Lepas(_ context.Context, nama string) error {
 	delete(d.maria, nama)
 	delete(d.versi, nama)
 	delete(d.db, nama)
+	delete(d.binlog, nama)
+	delete(d.ikut, nama)
+	return nil
+}
+
+func (d mariaDemo) SQL(ctx context.Context, nama string, q ...string) (*HasilSQL, error) {
+	jeda(ctx, 30)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := (dbDemo{d.demo, nama}).hidup(); err != nil {
+		return nil, err
+	}
+	h := &HasilSQL{}
+	for _, x := range q {
+		h = &HasilSQL{}
+		switch {
+		case x == "SELECT @@log_bin":
+			h = hasilDemo(nil, [][]string{{map[bool]string{true: "1", false: "0"}[d.binlog[nama]]}})
+		case x == "SHOW SLAVE STATUS":
+			if _, ada := d.ikut[nama]; ada {
+				h = hasilDemo([]string{"Slave_IO_Running", "Slave_SQL_Running", "Seconds_Behind_Master"}, [][]string{{"Yes", "Yes", "0"}})
+			}
+		case x == "RESET SLAVE ALL":
+			delete(d.ikut, nama)
+		case strings.Contains(x, "PROCESSLIST"):
+			b := [][]string{}
+			for _, s := range d.ikut {
+				if s.Dari == nama {
+					b = append(b, []string{"127.0.0.1:40112", "Master has sent all binlog to slave; waiting for more updates"})
+				}
+			}
+			h = hasilDemo(nil, b)
+		}
+	}
+	return h, nil
+}
+
+func (d mariaDemo) BinlogUtama(ctx context.Context, nyala bool, lapor func(string)) error {
+	lapor("Memulai ulang MariaDB")
+	jeda(ctx, 900)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.binlog[serverUtama] = nyala
+	return nil
+}
+
+func (d mariaDemo) Sumber(ctx context.Context, s SumberReplika) (InfoSumber, error) {
+	jeda(ctx, 200)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if s.Dari == "" {
+		return InfoSumber{Versi: "11.8.9"}, nil
+	}
+	i := InfoSumber{Versi: d.versi[s.Dari]}
+	for _, x := range d.db[s.Dari] {
+		i.DB = append(i.DB, x.Nama)
+	}
+	return i, nil
+}
+
+func (d mariaDemo) Salin(ctx context.Context, nama string, s SumberReplika, lapor func(string)) error {
+	i, err := d.Sumber(ctx, s)
+	if err != nil {
+		return err
+	}
+	for _, x := range []string{"Menyalin pengguna database", fmt.Sprintf("Menyalin %d database", len(i.DB)), "Menyambungkan ke server utama"} {
+		lapor(x)
+		jeda(ctx, 600)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.db[nama], d.ikut[nama] = slices.Clone(d.db[s.Dari]), s
 	return nil
 }
 

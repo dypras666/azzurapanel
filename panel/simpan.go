@@ -22,8 +22,10 @@ type Data struct {
 	Sesi    []Sesi      `json:"sesi"`
 	Setelan Setelan     `json:"setelan"`
 	MariaDB []SpekMaria `json:"mariadb,omitempty"` // server tambahan di samping server utama
-	Lokasi  []Lokasi    `json:"lokasi,omitempty"`  // disk USB dan NAS untuk data database
-	Panduan bool        `json:"panduan,omitempty"` // wizard penyiapan belum diselesaikan
+	// Sandi replikasi tiap server MariaDB yang replikasinya terbuka. Disimpan apa adanya, karena dipakai lagi saat menambah replika.
+	ReplikasiMaria map[string]string `json:"replikasi_maria,omitempty"`
+	Lokasi         []Lokasi          `json:"lokasi,omitempty"`  // disk USB dan NAS untuk data database
+	Panduan        bool              `json:"panduan,omitempty"` // wizard penyiapan belum diselesaikan
 
 	DuaLangkah *DuaLangkah       `json:"dua_langkah,omitempty"` // masuk butuh kode dari aplikasi autentikator
 	Cloudflare *AkunCloudflare   `json:"cloudflare,omitempty"`
