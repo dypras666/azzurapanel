@@ -43,7 +43,12 @@ func buatUji(t *testing.T) *uji {
 		t.Fatal(err)
 	}
 	u := &uji{T: t, p: p, s: httptest.NewServer(p), token: map[string]string{}}
-	t.Cleanup(u.s.Close)
+	t.Cleanup(func() {
+		u.s.Close()
+		// Panel mencatat riwayat di latar setelah tugas selesai. Kuncinya ditahan seterusnya, supaya catatan yang terlambat
+		// tidak membuat berkas baru saat folder ujinya sedang dihapus.
+		p.riwayat.mu.Lock()
+	})
 	kode, _ := p.kodeAwal()
 	r, isi := u.minta("POST", "/api/v1/siapkan", map[string]any{"kode": kode, "sandi": sandiUji}, tajukWeb)
 	if r.StatusCode != 200 || len(r.Cookies()) != 1 {
