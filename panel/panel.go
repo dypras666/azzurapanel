@@ -213,7 +213,7 @@ func (p *Panel) Jalankan(ctx context.Context, o *Pelaku, op *Operasi, isian map[
 		c := Catatan{Pelaku: o.Nama, Lewat: o.Lewat, IP: o.IP, Aksi: op.Judul, Isian: ringkasIsian(op, a)}
 		if t, ok := hasil.(*Tugas); ok {
 			go func() {
-				akhir, e := p.tugas.Tunggu(context.Background(), t.ID, 3*time.Hour)
+				akhir, e := p.tugas.Tunggu(context.Background(), t.ID, 7*time.Hour) // lebih lama dari tugas mana pun
 				p.segarkanFirewall(context.Background())
 				if e == nil && akhir.Galat != "" {
 					e = errors.New(akhir.Galat)

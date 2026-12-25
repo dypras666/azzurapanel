@@ -365,7 +365,7 @@ func (p *Panel) periksaCadangan(ctx context.Context, tambah func(tingkat, bagian
 	}
 	var lama []string
 	for _, d := range l {
-		if d.Tabel > 0 && time.Since(akhir[d.Server+"@"+d.Nama]) > 48*time.Hour {
+		if d.Tabel > 0 && !p.replikaSini(d.Server) && time.Since(akhir[d.Server+"@"+d.Nama]) > 48*time.Hour {
 			lama = append(lama, d.Nama)
 		}
 	}

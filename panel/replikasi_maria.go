@@ -151,7 +151,8 @@ func (m *mariaPodman) salur(ctx context.Context, nama string, s SumberReplika, a
 	ctx, batal := context.WithCancel(ctx)
 	defer batal()
 	asal, galatAsal := klienSumber(ctx, s, "mariadb-dump", arg...)
-	tujuan, galatTujuan := perintah(ctx, "mariadb", append([]string{"--sandbox", "--batch"}, m.Basis(nama).(mariaDB).argKlien()...)...)
+	// Isinya dari server lain, jadi dibatasi seperti berkas cadangan di Pulihkan.
+	tujuan, galatTujuan := perintah(ctx, "mariadb", append([]string{"--sandbox", "--skip-local-infile", "--batch"}, m.Basis(nama).(mariaDB).argKlien()...)...)
 	r, w := io.Pipe()
 	asal.Stdout, tujuan.Stdin = w, r
 	selesai := make(chan error, 1)
@@ -184,8 +185,7 @@ func (m *mariaPodman) Salin(ctx context.Context, nama string, s SumberReplika, l
 	}
 	if len(i.DB) > 0 {
 		lapor(fmt.Sprintf("Menyalin %d database", len(i.DB)))
-		// Potretnya diambil tanpa mengunci server utama, dan titik GTID-nya ikut tertulis di awal salinan.
-		if err := m.salur(ctx, nama, s, append([]string{"--single-transaction", "--quick", "--routines", "--triggers", "--events", "--hex-blob", "--master-data=1", "--gtid", "--databases"}, i.DB...)...); err != nil {
+		if err := m.salur(ctx, nama, s, argSalinDB(i.DB)...); err != nil {
 			return err
 		}
 	} else if _, err := m.SQL(ctx, nama, "SET GLOBAL gtid_slave_pos="+teksSQL(i.GTID)); err != nil {
@@ -211,6 +211,12 @@ func (m *mariaPodman) Salin(ctx context.Context, nama string, s SumberReplika, l
 			return ctx.Err()
 		}
 	}
+}
+
+// argSalinDB menyalin semua database sekaligus. Potretnya diambil tanpa mengunci server utama, dan titik GTID-nya ikut tertulis
+// di awal salinan. Tanda -- wajib ada: nama database datang dari server utama, dan yang diawali -- akan dibaca sebagai opsi.
+func argSalinDB(db []string) []string {
+	return append([]string{"--single-transaction", "--quick", "--routines", "--triggers", "--events", "--hex-blob", "--master-data=1", "--gtid", "--databases", "--"}, db...)
 }
 
 func sqlSambungReplika(s SumberReplika, tls bool) string {

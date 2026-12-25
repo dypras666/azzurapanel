@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReplikasiMaria(t *testing.T) {
@@ -49,6 +51,13 @@ func TestReplikasiMaria(t *testing.T) {
 	if d := urai(t, mau(200, "baca", "GET", salinan, nil)); d["peran"] != "replika" || d["tersambung"] != true {
 		t.Errorf("%v", d)
 	}
+	// Cadangan harian melewati replika dari server di STB ini, jadi peringatannya juga.
+	u.p.cadanganOtomatis(contextUji, time.Date(2026, 12, 24, 3, 5, 0, 0, time.Local))
+	u.p.periksaCadangan(contextUji, func(_, _, _, judul string, a ...any) {
+		if s := fmt.Sprintf(judul, a...); strings.Contains(s, "cadangan") {
+			t.Error(s)
+		}
+	})
 	s, err := u.p.spekMaria("salinan")
 	if err != nil || s.Seri != "11.8" || s.IDServer < 1000 || s.Replika == nil || s.Replika.Alamat != "127.0.0.1" || s.Replika.Port != PortDB {
 		t.Fatalf("%v %+v", err, s)
@@ -93,6 +102,10 @@ func TestSetelanReplikaMaria(t *testing.T) {
 	}
 	if _, ada := uraiReplika(&HasilSQL{}); ada {
 		t.Error("server biasa dikira replika")
+	}
+	// Nama database datang dari server utama, jadi tidak boleh terbaca sebagai opsi mariadb-dump.
+	if a := argSalinDB([]string{"blog", "--result-file=x"}); !slices.Equal(a[len(a)-4:], []string{"--databases", "--", "blog", "--result-file=x"}) {
+		t.Error(a)
 	}
 	if q := sqlSambungReplika(SumberReplika{Alamat: "192.0.2.5", Port: 3306, Sandi: "a"}, true); !strings.Contains(q, "MASTER_SSL=1,") || !strings.Contains(q, "MASTER_HOST='192.0.2.5'") {
 		t.Error(q)

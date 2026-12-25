@@ -68,7 +68,8 @@ export function replikasiMaria(s, d, rahasia, segarkan) {
         d.galat && h('p.bantu.awas', null, d.galat), !d.jalan && h('p.bantu', null, tj('Isinya sudah berbeda dari server utama. Hapus replika ini, lalu buat lagi.')),
         h('p.bantu', null, tj('Replika hanya bisa dibaca. Ubah datanya di server utama.')), h('div.deret', jarak, tombol(tj('Jadikan server utama'), jadikan))];
     }
-    if (!d.terbuka) return [h('p.redup', null, tj('Salinan semua database di server ini yang selalu ikut berubah, di disk lain atau di STB lain. Bukan pengganti cadangan: data yang terhapus di sini ikut terhapus di sana.')), h('div.deret', jarak, tombol(tj('Buka replikasi'), buka))];
+    // Catatan perubahannya bisa mati di luar panel. Menyalakannya lagi memulai ulang server, jadi lewat tombol yang bertanya dulu.
+    if (!d.terbuka || d.mulai_ulang) return [h('p.redup', null, tj('Salinan semua database di server ini yang selalu ikut berubah, di disk lain atau di STB lain. Bukan pengganti cadangan: data yang terhapus di sini ikut terhapus di sana.')), h('div.deret', jarak, tombol(tj('Buka replikasi'), buka))];
     return [d.replika.length ? h('ul.daftar.kotak', null, d.replika.map((r) => h('li', null, h('div.utama-baris', null, h('span.nama', null, r.alamat === '127.0.0.1' ? tj('STB ini') : r.alamat),
       h('div.ket', null, status('jalan', tj('Tersambung')), h('span', null, r.terkirim ? tj('semua perubahan sudah terkirim') : tj('sedang mengirim perubahan')))))))
       : h('p.redup', null, tj('Tidak ada replika yang sedang tersambung.')),

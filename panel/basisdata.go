@@ -330,8 +330,9 @@ func (m mariaDB) Pulihkan(ctx context.Context, nama string, r io.Reader) error {
 	if err := cekNamaDB(nama); err != nil {
 		return err
 	}
-	// --sandbox mencegah berkas cadangan menjalankan perintah sistem lewat klien MariaDB.
-	c, e := perintah(ctx, "mariadb", append(append([]string{"--sandbox", "--batch"}, m.argKlien()...), nama)...)
+	// Berkas cadangan bisa datang dari luar. --sandbox mencegahnya menjalankan perintah sistem lewat klien MariaDB, dan
+	// --skip-local-infile mencegahnya membaca berkas di STB dengan LOAD DATA LOCAL.
+	c, e := perintah(ctx, "mariadb", append(append([]string{"--sandbox", "--skip-local-infile", "--batch"}, m.argKlien()...), nama)...)
 	c.Stdin = r
 	return galatPerintah("mariadb", c.Run(), e)
 }
@@ -509,6 +510,12 @@ func bacaCadangan(path string, f func(*saringSQL) error) error {
 	return f(buatSaring(z))
 }
 
+// replikaSini benar untuk replika dari server di STB ini. Isinya sama persis, jadi tidak perlu dicadangkan dua kali.
+func (p *Panel) replikaSini(server string) bool {
+	s, err := p.spekMaria(server)
+	return err == nil && s.Replika != nil && s.Replika.Dari != ""
+}
+
 // cadanganOtomatis berjalan sekali sehari di jam yang dipilih, lalu membuang cadangan otomatis yang sudah lama.
 func (p *Panel) cadanganOtomatis(ctx context.Context, kini time.Time) {
 	st := p.simpan.Lihat().Setelan
@@ -524,11 +531,7 @@ func (p *Panel) cadanganOtomatis(ctx context.Context, kini time.Time) {
 	if err != nil || len(l) == 0 {
 		return
 	}
-	// Replika dari server di STB ini isinya sama persis, jadi tidak perlu dicadangkan dua kali.
-	l = slices.DeleteFunc(l, func(x DB) bool {
-		s, err := p.spekMaria(x.Server)
-		return err == nil && s.Replika != nil && s.Replika.Dari != ""
-	})
+	l = slices.DeleteFunc(l, func(x DB) bool { return p.replikaSini(x.Server) })
 	var gagal, berkas []string
 	for _, x := range l {
 		c, err := p.cadangkanDB(ctx, x.Server, x.Nama, "otomatis")
