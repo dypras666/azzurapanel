@@ -29,7 +29,7 @@ const sandiUji = "kucing-lompat-42"
 
 func init() {
 	cepatDemo, putaranSandi = true, 1000
-	alamatRegistri, nextTeruji, goTeruji, _ = registriDemo()
+	_ = registriDemo()
 	alamatCloudflare, alamatACME, _ = cloudflareDemo()
 	jedaTunnel, jedaPindai, jedaACME, jedaSebar = time.Millisecond, time.Millisecond, time.Millisecond, []time.Duration{0, 0}
 }
@@ -555,7 +555,7 @@ func TestOpenAPIdanOperasi(t *testing.T) {
 				t.Errorf("%s: isian %s di alamat tidak terdaftar", op.ID, m[1])
 			}
 		}
-		if op.mengubah() == (op.Izin == IzinBaca) && !op.Senyap && !slices.Contains([]string{"aplikasi_baca", "plugin_rahasia", "dbm_baris", "dbm_satu", "fm_baca"}, op.ID) { // isi berkas, keterangan plugin, isi tabel, dan obrolan pribadi bisa memuat rahasia
+		if op.mengubah() == (op.Izin == IzinBaca) && !op.Senyap && !slices.Contains([]string{"aplikasi_baca", "aplikasi_perintah_log", "plugin_rahasia", "dbm_baris", "dbm_satu", "fm_baca"}, op.ID) { // isi berkas, keluaran perintah, keterangan plugin, isi tabel, dan obrolan pribadi bisa memuat rahasia
 			t.Errorf("%s: izin %s tidak cocok dengan %s", op.ID, op.Izin, op.Metode)
 		}
 		if op.Metode == "DELETE" && op.Izin != IzinPenuh {

@@ -152,7 +152,7 @@ func (p *Panel) isiFM(s string) ([]ButirFM, bool, error) {
 	for _, d := range isi[:min(len(isi), maksIsiFM)] {
 		st, err := d.Info()
 		// Tautan, soket, dan pipa buatan program tidak ditampilkan.
-		if err != nil || !st.IsDir() && !st.Mode().IsRegular() || akar == akarSistemFM && p.tertutupFM(path.Join(dalam, d.Name())) {
+		if err != nil || !st.IsDir() && (!st.Mode().IsRegular() || berkasSesi(d.Name())) || akar == akarSistemFM && p.tertutupFM(path.Join(dalam, d.Name())) {
 			continue
 		}
 		b := ButirFM{Nama: d.Name(), Folder: st.IsDir(), Waktu: st.ModTime()}

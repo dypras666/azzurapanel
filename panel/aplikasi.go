@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -27,13 +28,15 @@ type Aplikasi struct {
 	KeadaanApp
 	Sibuk bool              `json:"sibuk"` // sedang dipasang atau diubah
 	Hasil *HasilSiap        `json:"hasil,omitempty"`
-	Mesin map[string]string `json:"mesin,omitempty"` // situs Next.js: versi azzuranext dan Node
+	Mesin map[string]string `json:"mesin,omitempty"`          // versi lengkap azzuranext dan Node, atau azzuraphp dan PHP
+	Saran string            `json:"saran_perintah,omitempty"` // yang masih harus dijalankan supaya situsnya bisa dibuka
 }
 
 const (
 	maksIsiBerkas   = 512 << 10
 	maksUnggahanApp = 512 << 20
 	maksDaftarIsi   = 400
+	maksCatatan     = 2 << 20
 	memoriApp       = 256 // MB, batas bawaan
 )
 
@@ -110,8 +113,12 @@ func (p *Panel) susunApp(s SpekAplikasi, k KeadaanApp) Aplikasi {
 	} else if a.Keadaan != "jalan" {
 		a.Keadaan = "belum dipasang"
 	}
-	if s.Jenis == appNext {
+	switch s.Jenis {
+	case appNext:
 		a.Mesin = p.versiNext()
+	case appPHP:
+		t := p.versiPHP(s.PHP)
+		a.Mesin, a.Saran = map[string]string{"php": t.Versi, "azzuraphp": t.Azzuraphp}, p.saranPerintah(&s)
 	}
 	return a
 }
@@ -267,6 +274,12 @@ func cekJalur(s string) (string, error) {
 	return s, nil
 }
 
+// berkasSesi mengenali berkas sesi PHP dan CodeIgniter. Namanya memuat isi cookie pengunjung yang sedang masuk ke situs itu, jadi
+// tidak ikut di daftar berkas, yang terbuka untuk izin baca.
+func berkasSesi(nama string) bool {
+	return strings.HasPrefix(nama, "sess_") || strings.HasPrefix(nama, "ci_session")
+}
+
 type BerkasApp struct {
 	Jalur  string    `json:"jalur"`
 	Ukuran int64     `json:"ukuran"`
@@ -285,9 +298,12 @@ func (p *Panel) isiFolderApp(nama string) (out []BerkasApp, lebih bool, err erro
 			return nil // folder yang hilang di tengah jalan dilewati
 		}
 		if d.IsDir() {
-			if folderMilikLain[d.Name()] {
+			if folderMilikLain[d.Name()] || s == "vendor" && adaBerkas(r.FS(), berkasMuat) { // pustaka Composer
 				return fs.SkipDir
 			}
+			return nil
+		}
+		if berkasSesi(d.Name()) {
 			return nil
 		}
 		if len(out) >= maksDaftarIsi {
@@ -324,6 +340,29 @@ func (p *Panel) bacaBerkasApp(nama, jalur string, maks int64) (string, error) {
 		return "", galat(415, "%s bukan berkas teks", jalur)
 	}
 	return string(b), nil
+}
+
+// polaWarna adalah kode terminal. Sebagian perintah, misalnya artisan, tetap menulisnya walau keluarannya bukan terminal.
+var polaWarna = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]")
+
+// catatanApp membaca baris terakhir sebuah catatan di folder aplikasi. Kosong kalau catatannya belum ada.
+func (p *Panel) catatanApp(nama, berkas string, baris int) (string, error) {
+	r, err := p.akarApp(nama)
+	if err == nil {
+		defer r.Close()
+		var f *os.File
+		var st os.FileInfo
+		if f, st, err = bukaBiasa(r, berkas); err == nil {
+			defer f.Close()
+			b, err := io.ReadAll(io.NewSectionReader(f, max(0, st.Size()-maksCatatan), maksCatatan))
+			l := strings.Split(strings.TrimSpace(polaWarna.ReplaceAllString(strings.ToValidUTF8(string(b), "\uFFFD"), "")), "\n")
+			return strings.Join(l[max(0, len(l)-baris):], "\n"), err
+		}
+	}
+	if g := (*Galat)(nil); errors.As(err, &g) && g.Status == 404 {
+		err = nil
+	}
+	return "", err
 }
 
 // tulisBerkasApp menulis lewat berkas sementara, jadi aplikasi yang sedang jalan tidak pernah membaca berkas setengah jadi.
@@ -385,6 +424,8 @@ func (p *Panel) tulisContoh(nama, contoh string) error {
 
 // ---- memasang dan menjalankan ----
 
+const maksBarisCatatan = 64 << 10
+
 // ikutiCatatan meneruskan catatan pemasangan ke daftar kemajuan tugas selama pemasangan berjalan.
 func (p *Panel) ikutiCatatan(nama string, lapor func(string)) (selesai func() string) {
 	berhenti, beres := make(chan struct{}), make(chan struct{})
@@ -406,12 +447,13 @@ func (p *Panel) ikutiCatatan(nama string, lapor func(string)) (selesai func() st
 		for {
 			baris, lain, ada := strings.Cut(sisa, "\n")
 			if !ada {
+				sisa = sisa[max(0, len(sisa)-maksBarisCatatan):] // keluaran tanpa ganti baris tidak boleh menumpuk di RAM
 				return
 			}
 			sisa = lain
 			if g, ok := strings.CutPrefix(baris, "GAGAL: "); ok {
-				gagal = g
-			} else if baris = strings.TrimSpace(baris); baris != "" {
+				gagal = potong(g, 300)
+			} else if baris = strings.TrimSpace(polaWarna.ReplaceAllString(baris, "")); baris != "" {
 				lapor(potong(baris, 200))
 			}
 		}
@@ -437,17 +479,24 @@ func (p *Panel) ikutiCatatan(nama string, lapor func(string)) (selesai func() st
 	}
 }
 
-// pasangApp menyiapkan kode aplikasi, lalu menjalankannya.
-func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(string)) (any, error) {
-	var err error
+// pasangMesin memasang yang menjalankan aplikasinya kalau belum ada: Bun, azzuranext, Go, atau PHP.
+func (p *Panel) pasangMesin(ctx context.Context, s *SpekAplikasi, lapor func(string)) error {
 	switch s.Jenis {
 	case "":
-		err = p.pasangBun(ctx, s.Bun, lapor)
+		return p.pasangBun(ctx, s.Bun, lapor)
 	case appNext:
-		err = p.pasangNext(ctx, lapor)
+		return p.pasangNext(ctx, lapor)
 	case appGo:
-		err = p.pasangGo(ctx, lapor)
+		return p.pasangGo(ctx, lapor)
+	case appPHP:
+		return p.pasangPHP(ctx, s.PHP, lapor)
 	}
+	return nil
+}
+
+// pasangApp menyiapkan kode aplikasi, lalu menjalankannya.
+func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(string)) (any, error) {
+	err := p.pasangMesin(ctx, s, lapor)
 	if err != nil {
 		return nil, err
 	}
@@ -467,13 +516,18 @@ func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(strin
 	hasil, err := p.jalankanApp(ctx, s, lapor)
 	if err == nil && s.Jenis == appNext { // kalau gagal menyala, buangBasi masih membutuhkan hasil build yang lama
 		p.buangLama(s.Nama)
+	}
+	if saran := p.saranPerintah(s); err == nil && saran != "" {
+		return beres("Aplikasi %s terpasang di port %d. Sebelum dibuka, jalankan ini di bagian Perintah: %s", s.Nama, s.Port, saran), nil
+	}
+	if err == nil && (s.Jenis == appNext || s.Jenis == appPHP) {
 		err = p.cobaDepan(ctx, s, lapor)
 	}
 	return hasil, err
 }
 
-// cobaDepan membuka halaman depan situs Next.js. azzuranext membuka port-nya seketika, jadi baru di sini ketahuan apakah
-// Node bisa menyusun halaman. Halamannya sekaligus tersimpan sebelum pengunjung pertama datang.
+// cobaDepan membuka halaman depan situs Next.js atau PHP. Port keduanya terbuka seketika, jadi baru di sini ketahuan apakah
+// halamannya bisa disusun. Halaman Next.js sekaligus tersimpan sebelum pengunjung pertama datang.
 func (p *Panel) cobaDepan(ctx context.Context, s *SpekAplikasi, lapor func(string)) error {
 	lapor("Membuka halaman depan")
 	kode := p.mesin.Jawab(ctx, s.Port)
@@ -558,7 +612,11 @@ func (p *Panel) databaseApp(ctx context.Context, s *SpekAplikasi, server string)
 	if err := db.Buat(ctx, nama, orang, sandi, false); err != nil {
 		return nil, err
 	}
-	s.Env["DATABASE_URL"] = fmt.Sprintf("mysql://%s:%s@127.0.0.1:%d/%s", orang, sandi, port, nama)
+	alamat := "127.0.0.1"
+	if s.Jenis == appPHP && port == PortDB {
+		alamat = "localhost" // bagi PHP artinya soket Unix (setelanPHP), yang memakai CPU lebih sedikit daripada TCP
+	}
+	s.Env["DATABASE_URL"] = fmt.Sprintf("mysql://%s:%s@%s:%d/%s", orang, sandi, alamat, port, nama)
 	return func() {
 		c, selesai := context.WithTimeout(context.Background(), 20*time.Second)
 		defer selesai()
@@ -571,10 +629,13 @@ var polaEnvApp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 func (p *Panel) opsAplikasi() []*Operasi {
 	nama := Param{Nama: "nama", Jenis: "string", Ket: "Nama aplikasi: huruf kecil, angka, dan tanda hubung", Wajib: true, Pola: polaAplikasi, PolaKet: "pakai huruf kecil, angka, dan tanda hubung, diawali huruf", Maks: 32}
 	setelan := []Param{
-		{Nama: "jenis", Jenis: "string", Ket: "bun: kode JavaScript atau TypeScript yang dijalankan Bun. biner: program jadi untuk Linux arm64 (misalnya hasil Rust, Go, atau C) yang dibangun di luar STB dan diunggah sebagai arsip. next: situs Next.js yang sudah dibangun di luar STB dengan output standalone dan diunggah sebagai arsip, dilayani azzuranext yang hemat RAM. go: kode Go dengan go.mod, dari arsip atau GitHub, dibangun di STB oleh AzzrGo tanpa cgo. Versi Bun dan kompilasi hanya untuk jenis bun", Pilihan: []string{"bun", appBiner, appNext, appGo}},
+		{Nama: "jenis", Jenis: "string", Ket: "bun: kode JavaScript atau TypeScript yang dijalankan Bun. biner: program jadi untuk Linux arm64 (misalnya hasil Rust, Go, atau C) yang dibangun di luar STB dan diunggah sebagai arsip. next: situs Next.js yang sudah dibangun di luar STB dengan output standalone dan diunggah sebagai arsip, dilayani azzuranext yang hemat RAM. go: kode Go dengan go.mod, dari arsip atau GitHub, dibangun di STB oleh AzzrGo tanpa cgo. php: situs atau API PHP, dengan OPcache menyala; pustaka di composer.json dipasang di STB kalau folder vendor tidak ikut. Versi Bun dan kompilasi hanya untuk jenis bun", Pilihan: []string{"bun", appBiner, appNext, appGo, appPHP}},
 		{Nama: "bun", Jenis: "string", Ket: "Versi Bun, misalnya 1.5.0. Dipasang sendiri kalau belum ada. Kosongkan untuk versi terbaru yang sudah terpasang; aplikasi dengan versi yang sama berbagi RAM", Pola: polaVersiBun, PolaKet: "contoh yang benar 1.5.0"},
+		{Nama: "php", Jenis: "string", Ket: "Seri PHP untuk jenis php, misalnya 8.3. Dipasang sendiri kalau belum ada. Daftarnya ada di php_daftar", Pola: polaSeriPHP, PolaKet: "contoh yang benar 8.3"},
+		{Nama: "pekerja", Jenis: "integer", Ket: fmt.Sprintf("Untuk jenis php: berapa permintaan yang dikerjakan bersamaan, sisanya antre. Tiap pekerja memakai RAM sendiri, tetapi hanya menyala selama dibutuhkan. Bawaannya %d", pekerjaPHP), Min: 1, Maks: maksPekerja},
+		{Nama: "tanpa_ekstensi", Jenis: "daftar", Ket: "Untuk jenis php: ekstensi yang tidak dimuat, supaya RAM-nya lebih hemat, misalnya intl, curl, dan gd. Daftar ini menggantikan yang lama, dan kosong berarti semua ekstensi dimuat. Ekstensi yang dibutuhkan ekstensi lain tetap dimuat. Pilihannya ada di php_daftar", Pola: polaEkstensiPHP, PolaKet: "contoh yang benar intl"},
 		{Nama: "port", Jenis: "integer", Ket: "Port aplikasi, diberikan ke kode sebagai process.env.PORT. Kosongkan supaya dipilihkan mulai dari 3000. 0 untuk aplikasi tanpa port, misalnya bot", Min: 0, Maks: 65535},
-		{Nama: "jalankan", Jenis: "string", Ket: "Berkas utama seperti index.ts, atau nama skrip di package.json. Untuk jenis biner: nama programnya di folder aplikasi. Untuk jenis next: folder situsnya di monorepo, misalnya apps/web. Untuk jenis go: folder yang berisi package main, misalnya cmd/server. Kosongkan supaya dicari sendiri", Pola: polaJalankan, PolaKet: "contoh yang benar src/index.ts atau start"},
+		{Nama: "jalankan", Jenis: "string", Ket: "Berkas utama seperti index.ts, atau nama skrip di package.json. Untuk jenis biner: nama programnya di folder aplikasi. Untuk jenis next: folder situsnya di monorepo, misalnya apps/web. Untuk jenis go: folder yang berisi package main, misalnya cmd/server. Untuk jenis php: folder web yang dibuka ke pengunjung, bawaannya public kalau ada, dan titik berarti folder aplikasinya sendiri. Kosongkan supaya dicari sendiri", Pola: polaJalankan, PolaKet: "contoh yang benar src/index.ts, start, atau public"},
 		{Nama: "env", Jenis: "peta", Ket: "Variabel lingkungan. Daftar ini menggantikan yang lama; nilai " + tersamar + " berarti tidak diubah", Pola: polaEnvApp, PolaKet: "pakai huruf, angka, dan garis bawah", Rahasia: true},
 		{Nama: "memori_mb", Jenis: "integer", Ket: "Batas memori dalam MB. 0 berarti tanpa batas", Min: 0, Maks: 8192},
 		{Nama: "otomatis", Jenis: "boolean", Ket: "Ikut menyala saat STB menyala"},
@@ -614,6 +675,23 @@ func (p *Panel) opsAplikasi() []*Operasi {
 				return err
 			}
 			s.Bun = v
+		}
+		if s.Jenis != appPHP {
+			s.PHP, s.Pekerja, s.Tanpa = "", 0, nil
+		} else {
+			s.Pekerja = cmp.Or(a.I("pekerja"), s.Pekerja, pekerjaPHP)
+			if php := cmp.Or(a.S("php"), s.PHP, phpBawaan); php != s.PHP {
+				if err := adaPHP(php); err != nil {
+					return err
+				}
+				s.PHP = php
+			}
+			if _, ada := a["tanpa_ekstensi"]; ada {
+				var err error
+				if s.Tanpa, err = tanpaEkstensi(s.PHP, a.L("tanpa_ekstensi")); err != nil {
+					return err
+				}
+			}
 		}
 		if _, ada := a["jalankan"]; ada {
 			s.Jalankan = a.S("jalankan")
@@ -664,7 +742,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 
 	return []*Operasi{
 		{ID: "aplikasi_daftar", Judul: "Daftar aplikasi", Metode: "GET", Jalur: "/aplikasi", Izin: IzinBaca,
-			Ket: "Aplikasi yang berjalan langsung di STB: kode JavaScript dan TypeScript dengan Bun, program jadi, aplikasi Go, dan situs Next.js, beserta keadaan, port, versi Bun, serta pemakaian memori, CPU, disk, dan jaringannya. Disk dan jaringan dalam byte sejak dinyalakan, dan hanya berlaku kalau disk_terhitung dan jaringan_terhitung bernilai true.",
+			Ket: "Aplikasi yang berjalan langsung di STB: kode JavaScript dan TypeScript dengan Bun, PHP, program jadi, aplikasi Go, dan situs Next.js, beserta keadaan, port, versi mesinnya, serta pemakaian memori, CPU, disk, dan jaringannya. Disk dan jaringan dalam byte sejak dinyalakan, dan hanya berlaku kalau disk_terhitung dan jaringan_terhitung bernilai true.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				l, err := p.daftarApp(ctx)
 				return map[string]any{"aplikasi": l}, err
@@ -688,7 +766,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 				return x, nil
 			}},
 		{ID: "aplikasi_buat", Judul: "Buat aplikasi", Metode: "POST", Jalur: "/aplikasi", Izin: IzinKelola,
-			Ket: "Membuat aplikasi Bun dari contoh, dari GitHub, atau kosong. Kalau kosong, isi kodenya dengan aplikasi_tulis atau unggah arsipnya, lalu panggil aplikasi_pasang. Program jadi (jenis biner) dan hasil build Next.js (jenis next) juga masuk lewat sumber kosong dan unggahan arsip. Kode Go (jenis go) lewat sumber github, atau kosong lalu unggah. Berjalan sebagai tugas.",
+			Ket: "Membuat aplikasi Bun dari contoh, dari GitHub, atau kosong. Kalau kosong, isi kodenya dengan aplikasi_tulis atau unggah arsipnya, lalu panggil aplikasi_pasang. Program jadi (jenis biner) dan hasil build Next.js (jenis next) juga masuk lewat sumber kosong dan unggahan arsip. Kode Go (jenis go) dan PHP (jenis php) lewat sumber github, atau kosong lalu unggah. Berjalan sebagai tugas.",
 			Param: append([]Param{nama,
 				{Nama: "sumber", Jenis: "string", Ket: "web: situs dengan server kecil. api-sqlite: API dengan database SQLite, paling hemat. api-mariadb: API dengan MariaDB. cbt-offline: ujian (CBT) yang dikerjakan tanpa jaringan, soal diunduh dan jawaban dikirim lewat antrean satu per satu. github: ambil dari isian github. kosong: kodenya menyusul", Pilihan: []string{"web", "api-sqlite", "api-mariadb", "cbt-offline", "github", "kosong"}, Bawaan: "web"},
 				{Nama: "database", Jenis: "string", Ket: "Nama server MariaDB, misalnya utama. Panel membuatkan database dan mengisi DATABASE_URL. Kosongkan kalau tidak perlu", Pola: polaServer, PolaKet: "pakai nama dari mariadb_daftar"}}, bawaan...),
@@ -729,7 +807,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 					}
 					s.Port = port
 				}
-				if err := s.cekNext(); err != nil {
+				if err := errorPertama(s.cekNext(), s.cekPHP()); err != nil {
 					return nil, err
 				}
 				if err := p.buatFolderApp(n); err != nil {
@@ -767,7 +845,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 				return p.tugasApp("Membuat aplikasi "+n, n, nil, func(ctx context.Context, lapor func(string)) (any, error) { return p.pasangApp(ctx, s, lapor) })
 			}},
 		{ID: "aplikasi_ubah", Judul: "Ubah setelan aplikasi", Metode: "PUT", Jalur: "/aplikasi/{nama}", Izin: IzinKelola, Param: append([]Param{nama}, setelan...),
-			Ket: "Mengubah versi Bun, port, variabel, batas memori, dan setelan lain. Isian yang tidak dikirim tidak berubah. Aplikasi dipasang ulang kalau perlu, lalu dinyalakan ulang. Berjalan sebagai tugas.",
+			Ket: "Mengubah versi Bun atau PHP, port, variabel, batas memori, dan setelan lain. Isian yang tidak dikirim tidak berubah. Aplikasi dipasang ulang kalau perlu, lalu dinyalakan ulang. Berjalan sebagai tugas.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				nama := a.S("nama")
 				if _, err := p.spekApp(nama); err != nil {
@@ -783,7 +861,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 						return err
 					}
 					lama = *s
-					if err = errorPertama(isiSpek(ctx, s, a), s.cekNext()); err != nil {
+					if err = errorPertama(isiSpek(ctx, s, a), s.cekNext(), s.cekPHP()); err != nil {
 						return err
 					}
 					if s.Port == 0 && lama.Port > 0 && p.adaAlamat("aplikasi", nama) {
@@ -794,13 +872,19 @@ func (p *Panel) opsAplikasi() []*Operasi {
 					}
 					return p.simpanSpek(s)
 				}, func(ctx context.Context, lapor func(string)) (any, error) {
+					siap := p.hasilApp(nama).terpasang()
+					if siap && (s.Jenis != lama.Jenis || s.Bun != lama.Bun || s.PHP != lama.PHP) {
+						// Dengan setelan lama aplikasinya masih bisa dinyalakan, misalnya kalau unduhannya gagal.
+						if err := p.pasangMesin(ctx, s, lapor); err != nil {
+							return nil, errorPertama(p.simpanSpek(&lama), err)
+						}
+					}
 					if s.Port != lama.Port {
 						if err := p.pindahkanPort(ctx, nama, s.Port); err != nil {
 							lapor("Alamat publiknya belum ikut pindah port, dicoba lagi sendiri: " + err.Error())
 						}
 					}
-					siap := p.hasilApp(nama).terpasang()
-					if siap && (s.Jenis != lama.Jenis || s.Bun != lama.Bun || s.Kompilasi != lama.Kompilasi || s.Jalankan != lama.Jalankan) {
+					if siap && (s.Jenis != lama.Jenis || s.Bun != lama.Bun || s.PHP != lama.PHP || s.Kompilasi != lama.Kompilasi || s.Jalankan != lama.Jalankan) {
 						return p.pasangApp(ctx, s, lapor)
 					}
 					if siap && k[nama].Keadaan != "berhenti" {
@@ -863,17 +947,11 @@ func (p *Panel) opsAplikasi() []*Operasi {
 					l, err := p.mesin.Log(ctx, s.Nama, a.I("baris"))
 					return map[string]any{"log": l}, err
 				}
-				l, err := p.bacaBerkasApp(s.Nama, berkasCatatan, 2<<20)
-				if g := (*Galat)(nil); errors.As(err, &g) && g.Status == 404 {
-					l, err = "", nil
-				}
-				if b := strings.Split(strings.TrimSpace(l), "\n"); len(b) > a.I("baris") {
-					l = strings.Join(b[len(b)-a.I("baris"):], "\n")
-				}
+				l, err := p.catatanApp(s.Nama, berkasCatatan, a.I("baris"))
 				return map[string]any{"log": l}, err
 			}},
 		{ID: "aplikasi_berkas", Judul: "Daftar berkas aplikasi", Metode: "GET", Jalur: "/aplikasi/{nama}/berkas", Izin: IzinBaca, Param: []Param{nama},
-			Ket: "Berkas di folder aplikasi, tanpa node_modules dan .next.",
+			Ket: "Berkas di folder aplikasi, tanpa node_modules, vendor buatan Composer, dan .next.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				if _, err := p.spekApp(a.S("nama")); err != nil {
 					return nil, err

@@ -48,7 +48,7 @@ const (
 )
 
 var daftarModul = []Modul{
-	{ID: "aplikasi", Kelompok: "utama", Nama: "Aplikasi Bun", Ket: "Situs (termasuk Next.js), API, dan bot dari JavaScript atau Go, langsung di STB tanpa container.", Paket: []string{}},
+	{ID: "aplikasi", Kelompok: "utama", Nama: "Aplikasi Bun", Ket: "Situs (termasuk Next.js dan PHP), API, dan bot dari JavaScript atau Go, langsung di STB tanpa container.", Paket: []string{}},
 	{ID: "database", Kelompok: "utama", Nama: "MariaDB", Ket: "Server database dengan setelan hemat RAM, cadangan harian, dan beberapa versi berdampingan.", Disk: 200, RAM: 71, Paket: []string{"mariadb-server"},
 		unit: []string{unitMaria}, program: "/usr/sbin/mariadbd", tanda: folderNyala + unitMaria},
 	{ID: "container", Kelompok: "utama", Nama: "Container", Ket: "Program siap pakai dari Docker Hub, dijalankan Podman. Tidak memakai RAM selama tidak ada container yang jalan.", Disk: 110, Paket: []string{"podman", "aardvark-dns", "nftables", "catatonit"},
@@ -82,7 +82,7 @@ func cariModul(id string) *Modul {
 }
 
 // modulOperasi menentukan operasi mana yang ikut mati bersama bagiannya, menurut awalan ID operasi.
-var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", "next": "aplikasi", "go": "aplikasi", "berkas": "aplikasi", "container": "container", "image": "container", "replikasi": "container",
+var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", "next": "aplikasi", "go": "aplikasi", "php": "aplikasi", "berkas": "aplikasi", "container": "container", "image": "container", "replikasi": "container",
 	"database": "database", "mariadb": "database", "cadangan": "database", "domain": "domain", "dns": "domain", "alamat": "domain", "tunnel": "domain", "ssl": "domain"}
 
 // MesinPlugin mengerjakan yang tidak bisa dilakukan panel dari dalam kotak pasirnya: memasang paket Debian,

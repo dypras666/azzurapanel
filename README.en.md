@@ -10,7 +10,7 @@
 
 ## What it does
 
-- **Apps:** run Bun, Next.js, and Go apps, each with its own RAM limit and logs.
+- **Apps:** run Bun, PHP, Next.js, and Go apps, each with its own RAM limit and logs.
 - **Databases:** run several MariaDB servers side by side, with daily backups. PostgreSQL, Valkey, and Mosquitto are available as plugins.
 - **Containers:** run ready-made images such as Nginx or Redis with Podman.
 - **Domains:** put apps on the internet through Cloudflare Tunnel, without a public IP.
@@ -94,9 +94,17 @@ The build tools are downloaded once and take 112 MB of storage. The first build 
 
 Libraries that need cgo can't be built on the device. Build those on your PC and choose **Prebuilt program** instead.
 
-## Run PHP apps
+## Deploy a PHP app
 
-The panel doesn't have a PHP app type yet. For PHP on the same kind of device, see [azzuraphp](https://github.com/dypras666/azzuraphp/blob/main/README.en.md), a separate program that runs PHP-FPM without nginx or a container and supports most common `.htaccess` rules. You install it from the terminal.
+Pack the project folder as a `.zip` or `.tar.gz` and upload it on the **Apps** page (**Create app**, then **PHP app**), or get it from GitHub. Visitors can only reach the `public` folder, or another folder that you enter as **Web folder**. If `public` has no index file, the project folder itself is served, so don't keep database backups there.
+
+Projects that use Composer don't need to include the `vendor` folder. The libraries are installed on the device, and installed again only when `composer.json` or `composer.lock` changes. Laravel with 78 packages takes half a minute and 96 MB of RAM on the HG680P. Include `composer.lock` to get the same versions as on your PC, and so they don't have to be worked out on the device first. If the site uses Vite, also include `public/build` from `npm run build`, because that part isn't built on the device.
+
+Run commands such as `php artisan migrate --force` in the **Command** section of the app's page. They run as the app's own user in its sandbox, not as root. A new Laravel project still needs an encryption key and database tables, and the commands that create them are already filled in there. If you choose a MariaDB database when you create the app, Laravel uses it right away. Otherwise it uses SQLite.
+
+PHP 8.3 and 8.4 are available with OPcache and the common extensions, including MySQL, GD, and intl. Sites are served by [azzuraphp](https://github.com/dypras666/azzuraphp/blob/main/README.en.md) without a container or nginx, and `.htaccess` rules are applied. PHP workers start when a visitor arrives and stop after one idle minute.
+
+PHP itself is [built for TV boxes](https://github.com/dypras666/azzuraphp-mesin). Turn off the extensions that an app doesn't use in its settings to save RAM.
 
 ## Keep database data on USB or a NAS
 

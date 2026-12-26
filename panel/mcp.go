@@ -22,10 +22,10 @@ const (
 
 var mcpLama = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
 
-const petunjukMCP = "AzzuraPanel mengelola satu server kecil (STB Linux arm64): aplikasi Bun, database MariaDB, container Podman, serta alamat internet, DNS, dan sertifikat SSL lewat Cloudflare. " +
+const petunjukMCP = "AzzuraPanel mengelola satu server kecil (STB Linux arm64): aplikasi Bun, PHP, dan Go, database MariaDB, container Podman, serta alamat internet, DNS, dan sertifikat SSL lewat Cloudflare. " +
 	"Kalau ada keluhan, mulai dari server_periksa. Pekerjaan panjang mengembalikan tugas: kalau keadaannya masih \"jalan\", panggil tugas_lihat dengan id-nya sampai selesai. " +
-	"RAM-nya terbatas. Untuk kode JavaScript atau TypeScript pakai aplikasi_buat, karena jauh lebih hemat daripada container. Untuk program lain pakai container dengan batas memori dan image yang tersedia untuk arm64. " +
-	"Menulis kode aplikasi: aplikasi_tulis untuk tiap berkas, lalu aplikasi_pasang supaya dipasang dan dinyalakan ulang. Programnya harus memakai port dari variabel PORT. Kalau gagal, baca aplikasi_log. " +
+	"RAM-nya terbatas. Untuk kode JavaScript, TypeScript, PHP, atau Go pakai aplikasi_buat, karena jauh lebih hemat daripada container. Untuk program lain pakai container dengan batas memori dan image yang tersedia untuk arm64. " +
+	"Menulis kode aplikasi: aplikasi_tulis untuk tiap berkas, lalu aplikasi_pasang supaya dipasang dan dinyalakan ulang. Programnya harus memakai port dari variabel PORT. Kalau gagal, baca aplikasi_log. Migrasi database dan perintah lain di aplikasi PHP dijalankan dengan aplikasi_perintah. " +
 	"Aplikasi menghubungi database di 127.0.0.1, container di host.containers.internal, port 3306 untuk server utama. Server MariaDB lain punya versi dan port sendiri, lihat mariadb_daftar. " +
 	"Sandi dari database_buat hanya muncul sekali, jadi sampaikan ke pengguna. " +
 	"Yang dibuka dengan alamat_buat atau tunnel_cepat bisa dibuka siapa saja di internet, jadi lakukan hanya kalau pengguna memintanya. " +
@@ -41,7 +41,7 @@ func menyentuhLuar(id string) bool {
 	case "domain", "dns", "alamat", "tunnel", "ssl":
 		return true
 	}
-	return slices.Contains([]string{"aplikasi_buat", "aplikasi_ubah", "aplikasi_pasang", "bun_daftar", "bun_pasang", "next_pasang", "container_buat", "image_tarik", "mariadb_buat", "mariadb_perbarui", "modul_nyalakan", "plugin_daftar", "plugin_pasang", "plugin_jalankan", "panel_versi", "panel_perbarui", "keamanan_jalankan"}, id)
+	return slices.Contains([]string{"aplikasi_buat", "aplikasi_ubah", "aplikasi_pasang", "aplikasi_perintah", "bun_daftar", "bun_pasang", "next_pasang", "php_pasang", "container_buat", "image_tarik", "mariadb_buat", "mariadb_perbarui", "modul_nyalakan", "plugin_daftar", "plugin_pasang", "plugin_jalankan", "panel_versi", "panel_perbarui", "keamanan_jalankan"}, id)
 }
 
 // petunjukUntuk menjelaskan kenapa sebagian alat tidak terlihat, supaya asisten tidak menyuruh pengguna mengutak-atik server secara manual.

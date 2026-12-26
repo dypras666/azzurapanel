@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,10 +33,12 @@ type Mesin interface {
 	Siapkan(ctx context.Context, nama, jenis string) error
 	Atur(ctx context.Context, s SpekAplikasi) error
 	Aksi(ctx context.Context, nama, aksi string) error
+	Perintah(ctx context.Context, nama string, mulai func()) error // mulai: sudah pasti tidak ada perintah lain. errPerintah: sebabnya ada di catatannya
 	Lepas(ctx context.Context, nama string) error
 	Log(ctx context.Context, nama string, baris int) (string, error)
 	UjiBun(ctx context.Context, versi string) error
 	UjiNext(ctx context.Context) error
+	UjiPHP(ctx context.Context, seri string) error
 	Terbuka(port int) bool                   // ada yang menjawab di port itu
 	Jawab(ctx context.Context, port int) int // kode jawaban halaman depannya. 0: tidak dijawab
 }
@@ -133,25 +136,52 @@ func (m *mesinSystemd) Siapkan(ctx context.Context, nama, jenis string) error {
 	if jenis == appGo {
 		unit = "azzura-go@" + nama + ".service"
 	}
-	_, err := jalankan(ctx, nil, "systemctl", "start", unit)
-	if ctx.Err() != nil {
-		c, batal := context.WithTimeout(context.Background(), 30*time.Second)
-		defer batal()
-		_, _ = jalankan(c, nil, "systemctl", "stop", unit)
-		return galat(504, "pemasangan terlalu lama, dihentikan")
-	}
-	if err == nil {
+	switch sebab := sekaliJalan(ctx, unit); sebab {
+	case "":
 		return nil
-	}
-	s, _ := jalankan(ctx, nil, "systemctl", "show", "-P", "Result", unit)
-	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", unit)
-	switch strings.TrimSpace(s) {
 	case "oom-kill":
 		return galat(507, "pemasangan dihentikan karena kehabisan RAM. Bangun aplikasinya di PC, lalu unggah hasilnya")
 	case "timeout":
 		return galat(504, "pemasangan terlalu lama, dihentikan")
 	}
 	return errPasang
+}
+
+// sekaliJalan menyalakan layanan yang berhenti sendiri, lalu menunggu sampai selesai. Hasilnya kosong kalau berhasil, atau kata
+// systemd untuk penyebab gagalnya, misalnya oom-kill.
+func sekaliJalan(ctx context.Context, unit string) (sebab string) {
+	_, err := jalankan(ctx, nil, "systemctl", "start", unit)
+	if ctx.Err() != nil {
+		c, batal := context.WithTimeout(context.Background(), 30*time.Second)
+		defer batal()
+		_, _ = jalankan(c, nil, "systemctl", "stop", unit)
+		return "timeout"
+	}
+	if err == nil {
+		return ""
+	}
+	s, _ := jalankan(ctx, nil, "systemctl", "show", "-P", "Result", unit)
+	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", unit)
+	return cmp.Or(strings.TrimSpace(s), "gagal")
+}
+
+func (m *mesinSystemd) Perintah(ctx context.Context, nama string, mulai func()) error {
+	unit := "azzura-perintah@" + nama + ".service"
+	// Perintah tetap berjalan kalau panelnya dimulai ulang. Tanpa pemeriksaan ini, yang ditunggu perintah lama itu dan yang baru
+	// tidak pernah dijalankan.
+	if s, _ := jalankan(ctx, nil, "systemctl", "show", "-P", "ActiveState", unit); strings.TrimSpace(s) == "activating" {
+		return galat(409, "perintah sebelumnya masih berjalan, tunggu sampai selesai")
+	}
+	mulai()
+	switch sebab := sekaliJalan(ctx, unit); sebab {
+	case "":
+		return nil
+	case "oom-kill":
+		return galat(507, "perintahnya dihentikan karena kehabisan RAM")
+	case "timeout":
+		return galat(504, "perintahnya terlalu lama, dihentikan")
+	}
+	return errPerintah
 }
 
 // errPasang: penyebabnya sudah ditulis peluncur di catatan pemasangan.
@@ -192,7 +222,7 @@ func (m *mesinSystemd) Lepas(ctx context.Context, nama string) error {
 	if _, err := jalankan(ctx, nil, "systemctl", "--quiet", "disable", "--now", u); err != nil {
 		return err
 	}
-	_, _ = jalankan(ctx, nil, "systemctl", "stop", "azzura-siap@"+nama+".service", "azzura-go@"+nama+".service")
+	_, _ = jalankan(ctx, nil, "systemctl", "stop", "azzura-siap@"+nama+".service", "azzura-go@"+nama+".service", "azzura-perintah@"+nama+".service")
 	_, _ = jalankan(ctx, nil, "systemctl", "reset-failed", u)
 	_, err := jalankan(ctx, nil, "systemctl", "revert", u)
 	return err
@@ -214,6 +244,14 @@ func (m *mesinSystemd) UjiNext(ctx context.Context) error {
 	takJalan, err := m.uji(ctx, appNext, "Mesin Next.js")
 	if takJalan {
 		return galat(409, "situs Next.js tidak bisa dijalankan di STB ini, karena prosesornya tidak punya instruksi AES, SHA-2, dan CRC yang dipakai azzuranext")
+	}
+	return err
+}
+
+func (m *mesinSystemd) UjiPHP(ctx context.Context, seri string) error {
+	takJalan, err := m.uji(ctx, appPHP+"-"+seri, "PHP "+seri)
+	if takJalan {
+		return galat(409, "PHP %s tidak bisa jalan di prosesor STB ini (Illegal instruction). Pilih versi lain", seri)
 	}
 	return err
 }

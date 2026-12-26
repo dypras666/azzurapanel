@@ -131,6 +131,9 @@ func milikCgroup(isi string) (jenis, nama, unit string) {
 	if s, ok := antara("azzura-go@"); ok {
 		return "aplikasi", s, unit
 	}
+	if s, ok := antara("azzura-perintah@"); ok {
+		return "aplikasi", s, unit
+	}
 	if s, ok := antara("azzura-plugin@"); ok {
 		return "plugin", s, unit
 	}
@@ -138,18 +141,20 @@ func milikCgroup(isi string) (jenis, nama, unit string) {
 }
 
 // ringkasPerintah hanya mengambil program dan berkas yang dijalankannya. Isian lain dibuang, karena sering
-// berisi sandi atau token yang tidak boleh ikut terbaca oleh pemegang izin baca.
+// berisi sandi atau token yang tidak boleh ikut terbaca oleh pemegang izin baca. Isian yang memuat spasi bukan nama berkas,
+// misalnya perintah utuh sesudah sh -c.
 func ringkasPerintah(cmdline, nama string) string {
 	f := strings.Split(strings.TrimRight(cmdline, "\x00"), "\x00")
 	if f[0] == "" {
 		return nama
 	}
-	if len(f) == 1 && !strings.HasPrefix(f[0], "/") { // judul yang ditulis ulang programnya sendiri, misalnya "nginx: worker process"
-		return potong(strings.ToValidUTF8(f[0], "?"), maksPerintah)
+	if !strings.HasPrefix(f[0], "/") && (len(f) == 1 || strings.Contains(f[0], ": ")) { // judul yang ditulis ulang programnya sendiri, misalnya "php-fpm: pool situs". Sisa isian lamanya bisa masih tertinggal
+		judul, _, _ := strings.Cut(f[0], " (")
+		return potong(strings.ToValidUTF8(judul, "?"), maksPerintah)
 	}
 	out := filepath.Base(f[0])
 	for _, x := range f[1:] {
-		if x == "" || strings.HasPrefix(x, "-") || strings.ContainsAny(x, "=@") {
+		if x == "" || strings.HasPrefix(x, "-") || strings.ContainsAny(x, "=@ \t\n") {
 			continue
 		}
 		if x == "run" || x == "start" { // bun run index.js

@@ -29,7 +29,7 @@ const (
 var (
 	polaAplikasi = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`)
 	polaVersiBun = regexp.MustCompile(`^\d{1,2}\.\d{1,3}\.\d{1,3}$`)
-	polaJalankan = regexp.MustCompile(`^[A-Za-z0-9@_][A-Za-z0-9@_./:-]{0,199}$`)
+	polaJalankan = regexp.MustCompile(`^(?:\.|[A-Za-z0-9@_][A-Za-z0-9@_./:-]{0,199})$`)
 	polaGitHub   = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?/?(?:/tree/([A-Za-z0-9][A-Za-z0-9._/-]{0,199}))?$`)
 	akhiranKode  = regexp.MustCompile(`\.(?:[cm]?[jt]s|[jt]sx)$`)
 )
@@ -37,10 +37,13 @@ var (
 // SpekAplikasi adalah setelan satu aplikasi. Disimpan di folder data panel, hanya bisa dibaca root.
 type SpekAplikasi struct {
 	Nama       string            `json:"nama"`
-	Jenis      string            `json:"jenis,omitempty"` // kosong: kode yang dijalankan Bun. appBiner: program jadi. appNext: situs Next.js. appGo: kode Go yang dibangun di STB
+	Jenis      string            `json:"jenis,omitempty"` // kosong: kode yang dijalankan Bun. appBiner: program jadi. appNext: situs Next.js. appGo: kode Go yang dibangun di STB. appPHP: situs PHP
 	Bun        string            `json:"bun"`
+	PHP        string            `json:"php,omitempty"`            // seri PHP, misalnya 8.3
+	Pekerja    int               `json:"pekerja,omitempty"`        // permintaan PHP yang dikerjakan bersamaan
+	Tanpa      []string          `json:"tanpa_ekstensi,omitempty"` // ekstensi PHP yang tidak dimuat. Kosong: semuanya dimuat
 	Port       int               `json:"port"`
-	Jalankan   string            `json:"jalankan"` // berkas seperti index.ts, nama skrip di package.json, programnya, folder situs Next.js, atau folder package main. Kosong: dicari sendiri
+	Jalankan   string            `json:"jalankan"` // berkas seperti index.ts, nama skrip di package.json, programnya, folder situs Next.js, folder package main, atau folder web PHP. Kosong: dicari sendiri
 	Env        map[string]string `json:"env"`
 	MemoriMB   int               `json:"memori_mb"`
 	Kompilasi  bool              `json:"kompilasi"`

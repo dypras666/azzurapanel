@@ -1,7 +1,7 @@
 #!/bin/sh
 # Mencopot AzzuraPanel. Jalankan sebagai root: sh /opt/azzurapanel/copot.sh
 #
-# Yang dibuang: panel, layanannya, Bun, mesin Next.js, alat bangun Go, cloudflared, dan skrip plugin. Aturan firewall dan setelan optimasi ikut dilepas.
+# Yang dibuang: panel, layanannya, Bun, PHP, mesin Next.js, alat bangun Go, cloudflared, dan skrip plugin. Aturan firewall dan setelan optimasi ikut dilepas.
 # Yang dibiarkan: data panel, kode aplikasi, data plugin, container, serta MariaDB dan isinya.
 #
 #   AZZURA_HAPUS_DATA=1 sh /opt/azzurapanel/copot.sh
@@ -15,7 +15,7 @@ hapus=${AZZURA_HAPUS_DATA:-0}
 
 echo "Menghentikan AzzuraPanel"
 # Aplikasi, pemasangan, dan plugin yang sedang jalan.
-for u in $(systemctl list-units --all --plain --no-legend 'azzura-app@*' 'azzura-siap@*' 'azzura-go@*' 'azzura-bun@*' 'azzura-plugin@*' 'azzuramodul@*' 'azzuraterminal@*' 'azzurapenyimpanan@*' 'azzurapenyimpanan-atur@*' 2>/dev/null | sed -n 's/^\([^ ]*\.service\).*/\1/p'); do
+for u in $(systemctl list-units --all --plain --no-legend 'azzura-app@*' 'azzura-siap@*' 'azzura-go@*' 'azzura-perintah@*' 'azzura-bun@*' 'azzura-plugin@*' 'azzuramodul@*' 'azzuraterminal@*' 'azzurapenyimpanan@*' 'azzurapenyimpanan-atur@*' 2>/dev/null | sed -n 's/^\([^ ]*\.service\).*/\1/p'); do
 	systemctl -q disable --now "$u" 2>/dev/null || systemctl -q stop "$u" 2>/dev/null || true
 done
 # Menghentikan firewall melepas aturannya, menghentikan optimasi mengembalikan setelan kernel yang semula.
@@ -33,7 +33,7 @@ fi
 
 # Semua jalur ditulis lengkap, supaya tidak ada perintah hapus yang bergantung pada isi variabel.
 cd /etc/systemd/system
-rm -f azzurapanel.socket azzurapanel.service azzura-app@.service azzura-siap@.service azzura-go@.service azzura-bun@.service azzura-plugin@.service \
+rm -f azzurapanel.socket azzurapanel.service azzura-app@.service azzura-siap@.service azzura-go@.service azzura-perintah@.service azzura-bun@.service azzura-plugin@.service \
 	azzuramodul@.service azzuraoptimasi.service azzuraperbarui.service azzurafirewall.service azzurakeamanan.service \
 	azzurakeamanan.timer azzuradesktop.service azzurawifi.service azzurawifi-pindai.service azzuraterminal.socket azzuraterminal@.service azzurapenyimpanan@.service azzurapenyimpanan-atur@.service \
 	azzurapanel-tunnel.service azzurapanel-tunnel-cepat.service

@@ -69,7 +69,7 @@ func main() {
 		fmt.Println(Versi)
 	case "sehat": // dipakai pemasang untuk menunggu panel siap
 		err = cekSehat(*alamat)
-	case "app": // dipanggil layanan azzura-app@, azzura-siap@, dan azzura-bun@
+	case "app": // dipanggil layanan azzura-app@, azzura-siap@, azzura-perintah@, dan azzura-bun@
 		if f.NArg() != 2 {
 			err = errors.New("perintah ini hanya untuk dipakai systemd")
 			break
@@ -134,7 +134,7 @@ func tampilkanKode(folder string, hapus bool) error {
 
 func layani(folder, alamat, aman, soket string, demo bool) error {
 	w := buatPodman(soket)
-	x := alat{sistem: &sistemAsli{akar: "/"}, wadah: w, maria: &mariaPodman{podman: w}, mesin: buatMesin(), tunnel: buatCloudflared(FolderCloudflared, folder), folderApp: FolderAplikasi, folderBun: FolderBun, folderNext: FolderNext, folderGo: FolderGo,
+	x := alat{sistem: &sistemAsli{akar: "/"}, wadah: w, maria: &mariaPodman{podman: w}, mesin: buatMesin(), tunnel: buatCloudflared(FolderCloudflared, folder), folderApp: FolderAplikasi, folderBun: FolderBun, folderNext: FolderNext, folderGo: FolderGo, folderPHP: FolderPHP,
 		mesinPlugin: mesinPluginAsli{}, folderPlugin: FolderPlugin, folderLokasi: FolderLokasi, simpananLuar: buatMesinLokasi(), folderSkrip: FolderSkrip, folderSistem: "/", shell: bukaShell}
 	if demo {
 		// Mode demo tidak pernah dibuka ke jaringan.

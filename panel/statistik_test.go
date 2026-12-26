@@ -29,6 +29,7 @@ func TestMilikCgroup(t *testing.T) {
 	id := strings.Repeat("ab12", 16)
 	for _, x := range [][4]string{
 		{"0::/system.slice/azzura-app@toko-api.service\n", "aplikasi", "toko-api", "azzura-app@toko-api.service"},
+		{"0::/system.slice/system-azzura\\x2dperintah.slice/azzura-perintah@toko-api.service\n", "aplikasi", "toko-api", "azzura-perintah@toko-api.service"},
 		{"0::/system.slice/system-azzura\\x2dplugin.slice/azzura-plugin@uji-kecepatan.service\n", "plugin", "uji-kecepatan", "azzura-plugin@uji-kecepatan.service"},
 		{"0::/machine.slice/libpod-" + id + ".scope/container\n", "container", id[:12], ""},
 		{"0::/machine.slice/libpod-conmon-" + id + ".scope\n", "container", id[:12], ""},
@@ -54,7 +55,10 @@ func TestRingkasPerintah(t *testing.T) {
 		{"mysql\x00-uroot\x00-prahasia-sekali\x00toko\x00", "mysql", "mysql toko"},
 		{"curl\x00-H\x00Authorization: Bearer kunci=rahasia\x00https://pengguna:sandi@contoh.test/\x00", "curl", "curl"},
 		{"/usr/bin/python3\x00/srv/alat/kerja.py\x00--token\x00abc\x00", "python3", "python3 kerja.py"},
+		{"/bin/sh\x00-c\x00php artisan down && php artisan pengguna:buat admin rahasia-sekali\x00", "sh", "sh"},
 		{"nginx: worker process\x00", "nginx", "nginx: worker process"},
+		{"php-fpm: pool situs\x00/8.4/php-fpm\x00-F\x00", "php-fpm", "php-fpm: pool situs"},
+		{"php-fpm: master process (/srv/aplikasi/toko/.azzura/fpm.conf)\x00-F\x00", "php-fpm", "php-fpm: master process"},
 		{"", "kworker/0:1", "kworker/0:1"},
 	} {
 		if s := ringkasPerintah(x[0], x[1]); s != x[2] {

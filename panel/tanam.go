@@ -10,4 +10,6 @@ var (
 	pluginBawaan    = azzurapanel.Plugin
 	isiSetelanMaria = azzurapanel.SetelanMaria
 	skripUjiBun     = azzurapanel.UjiBun
+	skripUjiPHP     = azzurapanel.UjiPHP
+	daftarPHP       = azzurapanel.PaketPHP
 )

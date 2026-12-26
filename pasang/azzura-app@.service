@@ -1,4 +1,4 @@
-# Satu aplikasi: kode yang dijalankan Bun, program jadi, atau situs Next.js. Dikelola AzzuraPanel; setelan bersama ada di azzura-.service.d/pasir.conf.
+# Satu aplikasi: kode yang dijalankan Bun, aplikasi PHP, program jadi, atau situs Next.js. Dikelola AzzuraPanel; setelan bersama ada di azzura-.service.d/pasir.conf.
 [Unit]
 Description=Aplikasi %i
 After=network.target mariadb.service

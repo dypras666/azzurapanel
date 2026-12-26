@@ -166,7 +166,7 @@ func TestAlurAplikasi(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 	s, err := u.p.spekApp("toko-api")
-	if err != nil || s.Port != 3000 || s.Bun != "1.5.0" || s.MemoriMB != 256 || !s.Otomatis || s.Env["PORT"] != "" || !strings.HasPrefix(s.Env["DATABASE_URL"], "mysql://toko_api:") || !strings.HasSuffix(s.Env["DATABASE_URL"], "@127.0.0.1:3306/toko_api") {
+	if err != nil || s.Port != 3000 || s.Bun != "1.5.0" || s.MemoriMB != 256 || !s.Otomatis || s.Env["PORT"] != "" || s.Env["DB_URL"] != "" || !strings.HasPrefix(s.Env["DATABASE_URL"], "mysql://toko_api:") || !strings.HasSuffix(s.Env["DATABASE_URL"], "@127.0.0.1:3306/toko_api") {
 		t.Fatalf("%v %+v", err, s)
 	}
 	sandi := strings.Split(strings.Split(s.Env["DATABASE_URL"], ":")[2], "@")[0]
@@ -283,6 +283,16 @@ func TestBerkasAplikasi(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(u.p.folderApp, "web-ku", "gambar.png"), []byte{0x89, 'P', 0, 1}, 0o644)
 	if r, _ := u.web("GET", alamat+"/berkas/isi?jalur=gambar.png", nil); r.StatusCode != 415 {
 		t.Errorf("berkas biner: %d", r.StatusCode)
+	}
+	// Folder vendor hanya disembunyikan kalau buatan Composer, dan nama berkas sesi memuat isi cookie pengunjungnya.
+	ku := filepath.Join(u.p.folderApp, "web-ku")
+	tulisUji(t, ku, map[string]string{"vendor/pustaka.js": "x", "writable/session/ci_sessionrahasia": "x"})
+	if _, isi := u.api("baca", "GET", alamat+"/berkas", nil); !strings.Contains(isi, `"vendor/pustaka.js"`) || strings.Contains(isi, "rahasia") {
+		t.Errorf("daftar berkas: %s", isi)
+	}
+	tulisUji(t, ku, map[string]string{berkasMuat: "x"})
+	if _, isi := u.api("baca", "GET", alamat+"/berkas", nil); strings.Contains(isi, "vendor") {
+		t.Errorf("pustaka Composer ikut didaftar: %s", isi)
 	}
 	// Tautan buatan aplikasi tidak boleh membawa panel keluar dari foldernya.
 	luar := filepath.Join(t.TempDir(), "rahasia.txt")

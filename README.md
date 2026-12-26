@@ -69,9 +69,17 @@ Kode Go cukup diunggah sebagai arsip (Buat aplikasi, lalu Aplikasi Go) atau diam
 
 Alat bangunnya diunduh sekali dan memakai 112 MB penyimpanan. Bangun pertama butuh sekitar dua menit dan 340 MB RAM, sesudahnya beberapa detik. Program yang sedang jalan baru diganti kalau bangunnya berhasil. Pustaka yang butuh cgo tidak bisa dibangun di STB. Untuk itu, bangun di PC dan pakai jenis **Program jadi**.
 
-## Aplikasi PHP
+## Contoh: situs PHP
 
-Panel ini belum punya jenis aplikasi PHP. Untuk PHP di perangkat yang sama, ada [azzuraphp](https://github.com/dypras666/azzuraphp), program terpisah yang menjalankan PHP-FPM tanpa nginx dan tanpa container, serta mengikuti `.htaccess`. Memasangnya lewat terminal.
+Arsipkan folder proyeknya menjadi `.zip` atau `.tar.gz`, lalu unggah di halaman **Aplikasi** (Buat aplikasi, lalu Aplikasi PHP), atau ambil dari GitHub. Yang dibuka ke pengunjung hanya folder `public`, atau folder lain yang diisi di kolom Folder web. Kalau index-nya tidak ada di `public`, yang dibuka folder utamanya, jadi jangan menaruh cadangan database di sana.
+
+Proyek yang memakai Composer boleh tanpa folder `vendor`. Pustakanya dipasang di STB, dan baru dipasang ulang kalau `composer.json` atau `composer.lock` berubah. Laravel dengan 78 paket selesai dalam setengah menit dan memakai 96 MB RAM di HG680P. Sertakan `composer.lock` supaya versinya sama dengan di PC dan tidak perlu disusun dulu di STB. Kalau tampilannya memakai Vite, sertakan juga `public/build` hasil `npm run build`, karena bagian itu tidak dibangun di STB.
+
+Perintah seperti `php artisan migrate --force` dijalankan dari bagian **Perintah** di halaman aplikasinya, sebagai pengguna aplikasi di kotak pasirnya, bukan root. Proyek Laravel yang baru dipasang masih butuh kunci enkripsi dan tabel database. Perintah untuk membuat keduanya sudah terisi di sana. Kalau database MariaDB dipilih saat aplikasinya dibuat, Laravel langsung memakainya. Kalau tidak, yang dipakai SQLite.
+
+Tersedia PHP 8.3 dan 8.4 dengan OPcache dan ekstensi yang lazim, termasuk MySQL, GD, dan intl. Situsnya dilayani [azzuraphp](https://github.com/dypras666/azzuraphp) tanpa container dan tanpa nginx, dan aturan di `.htaccess` ikut dijalankan. Pekerja PHP dinyalakan saat ada pengunjung, lalu dihentikan setelah satu menit menganggur.
+
+PHP-nya [dibangun khusus untuk STB](https://github.com/dypras666/azzuraphp-mesin). Ekstensi yang tidak dipakai bisa dilepas di setelan aplikasinya supaya RAM-nya lebih hemat.
 
 ## Contoh: ujian sekolah (CBT)
 
