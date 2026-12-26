@@ -12,7 +12,7 @@ Panel server yang ringan untuk STB dan server kecil berprosesor arm64. Satu prog
 
 | Untuk aplikasi | Versi |
 | --- | --- |
-| PHP | **8.3** dan **8.4**, dipilih per aplikasi. Ada OPcache, Composer 2, dan ekstensi seperti MySQL, SQLite, Redis, GD, intl, dan SOAP. Cocok untuk Laravel |
+| PHP | **8.3**, **8.4**, **8.5**, dan **8.6**, dipilih per aplikasi. Ada OPcache, Composer 2, dan ekstensi seperti MySQL, SQLite, Redis, GD, intl, dan SOAP. Cocok untuk Laravel |
 | JavaScript dan TypeScript | **Bun 1.3.9** sampai yang terbaru, dipilih per aplikasi |
 | Next.js | hasil build `standalone`, dijalankan dengan **Node.js 24** |
 | Go | **1.27**, dibangun langsung di perangkat |

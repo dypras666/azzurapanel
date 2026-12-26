@@ -24,7 +24,7 @@ You choose which parts to turn on. Parts you don't use take no RAM.
 
 | For your apps | Versions |
 | --- | --- |
-| PHP | **8.3** and **8.4**, chosen per app. Includes OPcache, Composer 2, and extensions such as MySQL, SQLite, Redis, GD, intl, and SOAP. Works with Laravel |
+| PHP | **8.3**, **8.4**, **8.5**, and **8.6**, chosen per app. Includes OPcache, Composer 2, and extensions such as MySQL, SQLite, Redis, GD, intl, and SOAP. Works with Laravel |
 | JavaScript and TypeScript | **Bun 1.3.9** up to the latest, chosen per app |
 | Next.js | `standalone` builds, run with **Node.js 24** |
 | Go | **1.27**, built on the device |
