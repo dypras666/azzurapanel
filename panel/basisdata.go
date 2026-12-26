@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -50,7 +51,7 @@ var (
 	// Tanda petik dan garis miring terbalik sengaja tidak diterima, jadi sandi tidak bisa keluar dari teks SQL.
 	polaSandiDB = regexp.MustCompile(`^[A-Za-z0-9!@#$%^&*()_+=.,:;?/~-]{8,128}$`)
 	dbBawaan    = map[string]bool{"mysql": true, "information_schema": true, "performance_schema": true, "sys": true, "test": true}
-	orangBawaan = map[string]bool{"root": true, "mysql": true, "mariadb": true, "public": true, "healthcheck": true}
+	orangBawaan = map[string]bool{akunReplika: true, "root": true, "mysql": true, "mariadb": true, "public": true, "healthcheck": true}
 )
 
 func cekNamaDB(nama string) error {
@@ -82,6 +83,15 @@ const soketUtama = "/run/mysqld/mysqld.sock"
 func (m mariaDB) argKlien() []string {
 	// Lewat soket di STB sendiri tidak perlu enkripsi, dan server sebelum 11.4 menolak klien baru yang menuntutnya.
 	return []string{"--protocol=socket", "--socket=" + m.soket, "--user=root", "--default-character-set=utf8mb4", "--skip-ssl"}
+}
+
+// klienPenerima menyiapkan klien MariaDB untuk SQL yang datang dari luar: berkas cadangan atau salinan dari server lain.
+// --sandbox mencegah isinya menjalankan perintah sistem, dan --skip-local-infile mencegahnya membaca berkas di STB dengan
+// LOAD DATA LOCAL. Perintah \e untuk membuka penyunting lolos dari keduanya, jadi penyuntingnya diganti yang tidak berbuat apa-apa.
+func (m mariaDB) klienPenerima(ctx context.Context, arg ...string) (*exec.Cmd, *batasTulis) {
+	c, e := perintah(ctx, "mariadb", slices.Concat([]string{"--sandbox", "--skip-local-infile", "--batch"}, m.argKlien(), arg)...)
+	c.Env = append(c.Env, "EDITOR=/bin/true", "VISUAL=/bin/true")
+	return c, e
 }
 
 // sql menjalankan perintah satu per satu dan memberi hasil yang terakhir.
@@ -330,8 +340,7 @@ func (m mariaDB) Pulihkan(ctx context.Context, nama string, r io.Reader) error {
 	if err := cekNamaDB(nama); err != nil {
 		return err
 	}
-	// --sandbox mencegah berkas cadangan menjalankan perintah sistem lewat klien MariaDB.
-	c, e := perintah(ctx, "mariadb", append(append([]string{"--sandbox", "--batch"}, m.argKlien()...), nama)...)
+	c, e := m.klienPenerima(ctx, nama)
 	c.Stdin = r
 	return galatPerintah("mariadb", c.Run(), e)
 }
@@ -468,6 +477,9 @@ func (p *Panel) pulihkanDB(ctx context.Context, berkas, server, db string, lapor
 	if err != nil {
 		return err
 	}
+	if err := p.bolehTulis(server); err != nil {
+		return err
+	}
 	b, err := p.adaDB(ctx, server, db)
 	if err != nil {
 		return err
@@ -506,6 +518,12 @@ func bacaCadangan(path string, f func(*saringSQL) error) error {
 	return f(buatSaring(z))
 }
 
+// replikaSini benar untuk replika dari server di STB ini. Isinya sama persis, jadi tidak perlu dicadangkan dua kali.
+func (p *Panel) replikaSini(server string) bool {
+	s, err := p.spekMaria(server)
+	return err == nil && s.Replika != nil && s.Replika.Dari != ""
+}
+
 // cadanganOtomatis berjalan sekali sehari di jam yang dipilih, lalu membuang cadangan otomatis yang sudah lama.
 func (p *Panel) cadanganOtomatis(ctx context.Context, kini time.Time) {
 	st := p.simpan.Lihat().Setelan
@@ -521,6 +539,7 @@ func (p *Panel) cadanganOtomatis(ctx context.Context, kini time.Time) {
 	if err != nil || len(l) == 0 {
 		return
 	}
+	l = slices.DeleteFunc(l, func(x DB) bool { return p.replikaSini(x.Server) })
 	var gagal, berkas []string
 	for _, x := range l {
 		c, err := p.cadangkanDB(ctx, x.Server, x.Nama, "otomatis")

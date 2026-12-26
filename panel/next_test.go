@@ -5,15 +5,18 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -201,6 +204,115 @@ func TestSiapkanNext(t *testing.T) {
 	}
 }
 
+// monorepoNextDemo seperti situsNextDemo, tetapi situsnya ada di apps/web.
+func monorepoNextDemo(build string) map[string]string {
+	m := map[string]string{}
+	for n, s := range situsNextDemo(build) {
+		if sisa, ok := strings.CutPrefix(n, ".next/standalone/"); ok && !strings.HasPrefix(sisa, "node_modules/") {
+			n = ".next/standalone/apps/web/" + sisa
+		}
+		m[n] = s
+	}
+	return m
+}
+
+// TestSimpananNext: simpanan azzuranext ikut ke build yang baru, kecuali kalau nomor build-nya sama.
+func TestSimpananNext(t *testing.T) {
+	t.Parallel()
+	d := t.TempDir()
+	taruh := func(n, isi string) {
+		p := filepath.Join(d, filepath.FromSlash(n))
+		if err := errorPertama(os.MkdirAll(filepath.Dir(p), 0o755), os.WriteFile(p, []byte(isi), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const simpanan = "/.next/cache/azzuranext/"
+	dulu, bawaan := "", situsNextDemo("empat")
+	bawaan[".next/standalone"+simpanan+"dariPC/aa/x"] = "simpanan dari PC"
+	siapkan := func() HasilSiap {
+		h, err := siapkanNext(contextUji, SpekAplikasi{Nama: "a", Jenis: appNext}, d, func(string, ...any) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(h)
+		taruh(berkasHasil, string(b))
+		return h
+	}
+	for _, x := range []struct {
+		build, situs string
+		isi          map[string]string
+		ikut, sisa   bool
+	}{
+		{"satu", ".", situsNextDemo("satu"), false, false}, // belum ada build sebelumnya
+		{"dua", ".", situsNextDemo("dua"), true, false},
+		{"tiga", "apps/web", monorepoNextDemo("tiga"), true, false}, // letak situsnya berganti
+		{"tiga", "apps/web", monorepoNextDemo("tiga"), false, false},
+		{"empat", ".", bawaan, true, false},
+		{"lima", ".", situsNextDemo("lima"), false, true}, // situs lain yang memakai nama aplikasi yang sudah dihapus
+		{"enam", ".", situsNextDemo("enam"), true, false},
+	} {
+		if x.sisa {
+			if err := os.Remove(filepath.Join(d, filepath.FromSlash(berkasHasil))); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 { // hasil build yang tertinggal dipasang begitu namanya dipakai, lalu dipasang ulang
+				if h := siapkan(); !h.Sisa || h.Build != dulu {
+					t.Errorf("%+v", h)
+				}
+			}
+		}
+		taruh(berkasUnggahan, string(tarDemo(x.isi)))
+		if h := siapkan(); h.Build != x.build || h.Berkas != x.situs || h.Sisa {
+			t.Fatalf("%s: %+v", x.build, h)
+		}
+		var ada []string
+		for _, n := range bukaUji(t, d) {
+			if strings.Contains(n, "/cache/") && !strings.HasPrefix(n, folderLama) {
+				ada = append(ada, n)
+			}
+		}
+		awalan := strings.TrimPrefix(x.situs+simpanan, "./")
+		if harus := []string{awalan + "aaaaaaaaaaaa/bb/gambar"}; x.ikut && !slices.Equal(ada, harus) || !x.ikut && len(ada) > 0 {
+			t.Errorf("%s: simpanannya %v", x.build, ada)
+		}
+		// Pelayan lama masih sempat menyimpan halaman sebelum yang baru dijalankan.
+		taruh(awalan+"cccccccccccc/dd/halaman", "halaman")
+		buangBasi(d, filepath.Join(d, x.situs))
+		_, err := os.Stat(filepath.Join(d, filepath.FromSlash(awalan+"cccccccccccc/dd/halaman")))
+		if sama := x.build == dulu; errors.Is(err, os.ErrNotExist) != sama {
+			t.Errorf("%s sesudah %q: %v", x.build, dulu, err)
+		}
+		// Pemasangannya terputus sebelum hasil build lama dibuang, lalu situsnya menyala lagi: simpanan yang baru terkumpul tetap ada.
+		taruh(awalan+"cccccccccccc/dd/halaman", "halaman")
+		buangBasi(d, filepath.Join(d, x.situs))
+		if _, err := os.Stat(filepath.Join(d, filepath.FromSlash(awalan+"cccccccccccc/dd/halaman"))); err != nil {
+			t.Errorf("%s menyala kedua kali: %v", x.build, err)
+		}
+		dulu = x.build
+		if err := os.RemoveAll(filepath.Join(d, filepath.FromSlash(awalan))); err != nil {
+			t.Fatal(err)
+		}
+		taruh(awalan+"aaaaaaaaaaaa/bb/gambar", "gambar")
+	}
+}
+
+// TestJawabNext: panel membuka halaman depan sebagai browser, karena azzuranext boleh memberi bot halaman dari build lama.
+func TestJawabNext(t *testing.T) {
+	t.Parallel()
+	var tajuk http.Header
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tajuk = r.Header.Clone()
+		http.Redirect(w, r, "/id", http.StatusTemporaryRedirect)
+	}))
+	defer s.Close()
+	if kode := (&mesinSystemd{}).Jawab(contextUji, portDari(t, s)); kode != 307 {
+		t.Errorf("kode %d", kode)
+	}
+	if ua := tajuk.Get("User-Agent"); !strings.HasPrefix(ua, "Mozilla/5.0 (") {
+		t.Errorf("%q", ua)
+	}
+}
+
 // TestArsipNextRusak: hasil build yang tidak lengkap ditolak sebelum situs yang sedang jalan disentuh.
 func TestArsipNextRusak(t *testing.T) {
 	t.Parallel()
@@ -289,6 +401,13 @@ func TestTautanArsip(t *testing.T) {
 }
 
 // TestAplikasiNext menjalankan alurnya dari halaman web: dibuat kosong, diunggah, jalan, lalu dihapus bersama mesinnya.
+// mesinMacet tidak bisa mengubah setelan aplikasi, misalnya karena systemd tidak menjawab.
+type mesinMacet struct{ Mesin }
+
+func (mesinMacet) Atur(context.Context, SpekAplikasi) error {
+	return galat(502, "systemd tidak menjawab")
+}
+
 func TestAplikasiNext(t *testing.T) {
 	t.Parallel()
 	u := buatUji(t)
@@ -360,6 +479,40 @@ func TestAplikasiNext(t *testing.T) {
 	if r, isi := u.web("PUT", alamat, map[string]any{"port": 0}); r.StatusCode != 400 || !strings.Contains(isi, "harus punya port") {
 		t.Errorf("%d %s", r.StatusCode, isi)
 	}
+	// Gagal menyala: hasil build lama ditinggal, karena nomornya masih diperiksa saat situsnya akhirnya menyala.
+	mesinnya := u.p.mesin
+	u.p.mesin = mesinMacet{mesinnya}
+	if x := kirim(situsNextDemo("dua")); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "systemd") {
+		t.Fatalf("%+v", x)
+	}
+	u.p.mesin = mesinnya
+	if d := filepath.Join(u.p.folderApp, "berita"); len(nomorSama(d, d)) != 1 {
+		t.Error("nomor build lama sudah hilang")
+	}
+	// Aplikasi yang diganti jenisnya lalu dihapus tanpa foldernya tidak mewariskan halamannya ke situs lain yang memakai nama itu.
+	if x := kirim(situsNextDemo("tiga")); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	halaman := filepath.Join(u.p.folderApp, "berita", ".next", "cache", "azzuranext", "aaaaaaaaaaaa", "bb", "halaman")
+	if err := errorPertama(os.MkdirAll(filepath.Dir(halaman), 0o755), os.WriteFile(halaman, []byte("milik situs lama"), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	if x := u.selesai("PUT", alamat, map[string]any{"jenis": "bun"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if r, isi := u.web("DELETE", alamat, nil); r.StatusCode != 200 {
+		t.Fatalf("%d %s", r.StatusCode, isi)
+	}
+	// Hasil build yang tertinggal dipasang lagi begitu namanya dipakai.
+	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "berita", "jenis": "next", "sumber": "kosong"}); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if x := kirim(situsNextDemo("empat")); x.Keadaan != "selesai" {
+		t.Fatalf("%+v", x)
+	}
+	if _, err := os.Stat(halaman); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("simpanan aplikasi yang dihapus terbawa: %v", err)
+	}
 	// Aplikasi Bun dari GitHub diubah menjadi situs Next.js: tinggal menunggu unggahannya.
 	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "lama", "sumber": "github", "github": "https://github.com/contoh/situs", "jalankan": "index.ts"}); x.Keadaan != "selesai" {
 		t.Fatalf("%+v", x)
@@ -386,7 +539,7 @@ func TestMesinNext(t *testing.T) {
 		t.Errorf("yang sudah terpasang tidak diunduh lagi: %+v", x)
 	}
 	// Panel yang baru membawa Node lain: hanya Node yang diunduh lagi.
-	if err := os.WriteFile(filepath.Join(u.p.folderNext, "versi.json"), []byte(`{"azzuranext":"0.1.0","node":"24.1.0"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(u.p.folderNext, "versi.json"), []byte(`{"azzuranext":"`+nextTeruji[runtime.GOARCH][0].versi+`","node":"24.1.0"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if m := u.p.mesinNext(); !m.Usang {

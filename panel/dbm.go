@@ -724,6 +724,9 @@ func (p *Panel) opsDBM() []*Operasi {
 				{Nama: "nilai", Jenis: "teks", Ket: `Objek JSON kolom dan isinya, misalnya {"nama": "Sari", "catatan": null}. null berarti NULL. Kolom yang tidak disebut tidak diubah, atau memakai nilai bawaannya di baris baru`, Wajib: true, Maks: 2 << 20, Rahasia: true}},
 			Ket: "Mengubah satu baris yang ditunjuk kunci utamanya, atau menambah baris baru kalau kunci dikosongkan. Kolom biner tidak bisa diubah dari sini.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				t, l, err := denganKolom(ctx, a)
 				if err != nil {
 					return nil, err
@@ -756,6 +759,9 @@ func (p *Panel) opsDBM() []*Operasi {
 			Param: []Param{db, tabel, server, {Nama: "kunci", Jenis: "teks", Ket: kunci.Ket, Wajib: true, Maks: 8 << 10}},
 			Ket:   "Menghapus satu baris yang ditunjuk kunci utamanya. Tidak bisa dibatalkan.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				t, l, err := denganKolom(ctx, a)
 				if err != nil {
 					return nil, err
@@ -784,6 +790,9 @@ func (p *Panel) opsDBM() []*Operasi {
 			Ket: fmt.Sprintf("Menjalankan satu perintah SQL di database itu sebagai root MariaDB, jadi bisa mengubah dan menghapus apa saja: cadangkan dulu sebelum perintah yang berisiko. "+
 				"Jawabannya dibatasi (lagi bernilai true kalau ada baris yang tidak diambil, sel yang panjang dipotong) dan perintah dihentikan setelah %d detik.", detikSQL),
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				t, _, err := buka(a)
 				if err != nil {
 					return nil, err

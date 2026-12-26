@@ -1,16 +1,19 @@
 // Dimuat sebelum halaman panel. Panggilan ke API panel dibelokkan ke pekerja.js, tempat panel demonya berjalan.
 (() => {
   // ---- bahasa: ikut pilihan di situs, atau bahasa browser pada kunjungan pertama ----
-  let en = false;
+  // Dulu bahasa Indonesia ditandai dengan menghapus "bahasa", jadi kunjungan lama yang hanya punya "situs-bahasa"
+  // berarti Indonesia.
+  let en = !/^(id|in|ms|jv|su)\b/i.test(navigator.language);
   try {
-    const q = new URLSearchParams(location.search).get('bahasa'), mau = q || (localStorage.getItem('situs-bahasa') ? '' : /^(id|ms|jv|su)\b/i.test(navigator.language) ? 'id' : 'en');
+    const q = new URLSearchParams(location.search).get('bahasa');
+    const mau = q || (localStorage.getItem('bahasa') ? '' : !localStorage.getItem('situs-bahasa') && en ? 'en' : 'id');
     if (mau) {
       localStorage.setItem('situs-bahasa', mau === 'en' ? 'en' : 'id');
-      if (mau === 'en') localStorage.setItem('bahasa', 'en'); else localStorage.removeItem('bahasa');
+      localStorage.setItem('bahasa', mau === 'en' ? 'en' : 'id');
     }
     if (q) history.replaceState(null, '', location.pathname + location.hash);
     en = localStorage.getItem('bahasa') === 'en';
-  } catch { /* penyimpanan browser dimatikan: tampil dalam bahasa Indonesia */ }
+  } catch { /* penyimpanan browser dimatikan: ikut bahasa browser */ }
   const T = en ? {
     muat: 'Loading the demo panel', ket: 'The whole panel runs in this browser tab. Nothing is sent to a server.', gagal: 'The demo could not start', coba: 'Try again', kembali: 'Back to the site',
     lokal: 'This address only exists in the example data, so it cannot be opened in the demo.', sandi: 'Demo password: ',

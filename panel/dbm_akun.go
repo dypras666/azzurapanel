@@ -426,6 +426,9 @@ func (p *Panel) opsAkunDBM() []*Operasi {
 				{Nama: "jaringan", Jenis: "boolean", Ket: "true: boleh masuk dari container dan perangkat lain di rumah. false: hanya dari program di STB ini", Bawaan: false}, server},
 			Ket: "Membuat pengguna MariaDB baru tanpa izin apa pun. Beri izinnya dengan dbm_akun_izin. Sandinya hanya diberikan sekali di jawaban ini.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				u, port, err := buka(a)
 				if err != nil {
 					return nil, err
@@ -441,6 +444,9 @@ func (p *Panel) opsAkunDBM() []*Operasi {
 				{Nama: "tingkat", Jenis: "string", Ket: "baca: hanya SELECT. tulis: SELECT, INSERT, UPDATE, DELETE. penuh: semua, termasuk mengubah tabel. cabut: tidak boleh memakai database itu lagi", Wajib: true, Pilihan: tingkatIzin}, server},
 			Ket: "Mengganti izin satu pengguna di satu database. Izin lamanya di database itu dicabut dulu, jadi hasilnya tepat seperti tingkat yang diminta. Berlaku langsung, juga untuk sambungan yang sedang terbuka.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				u, _, err := buka(a)
 				if err != nil {
 					return nil, err
@@ -450,6 +456,9 @@ func (p *Panel) opsAkunDBM() []*Operasi {
 		{ID: "dbm_akun_hapus", Judul: "Hapus pengguna database", Metode: "DELETE", Jalur: "/dbm-akun/{nama}", Izin: IzinPenuh, Param: []Param{nama, server},
 			Ket: "Menghapus satu pengguna MariaDB beserta semua izinnya. Databasenya tidak dihapus. Aplikasi yang masih memakai pengguna ini akan gagal tersambung.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				if err := p.bolehTulis(a.S("server")); err != nil {
+					return nil, err
+				}
 				u, _, err := buka(a)
 				if err != nil {
 					return nil, err

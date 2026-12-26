@@ -2,7 +2,7 @@
 	"id": "azzrmysqlrust",
 	"nama": "AzzrMySqlRust",
 	"versi": "1.0.0",
-	"ket": "Database berbahasa MySQL 8 yang ditulis dengan Rust (Wodenbase 1.1.5), dengan setelan khusus supaya muat di STB. Memakai RAM lebih sedikit dan menulis lebih cepat dari MariaDB, sedangkan membacanya setara. Masih baru dan pembuatnya menyarankan mulai dari data yang tidak penting, jadi pakai untuk mencoba saja.",
+	"ket": "Database berbahasa MySQL 8 yang ditulis dengan Rust (Wodenbase 1.1.5), dengan setelan khusus supaya muat di STB. Memakai RAM lebih sedikit dan menulis lebih cepat dari MariaDB, sedangkan membacanya setara. Pemasangan pertama perlu 1 sampai 2 menit, dan sebelum itu belum bisa disambungi. Masih baru dan pembuatnya menyarankan mulai dari data yang tidak penting, jadi pakai untuk mencoba saja.",
 	"kelompok": "database",
 	"jenis": "container",
 	"ukuran_mb": 370,

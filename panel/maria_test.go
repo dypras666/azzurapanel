@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -250,6 +251,26 @@ func TestKlienMariaDB(t *testing.T) {
 	mu.Unlock()
 	if _, err := (mariaDB{filepath.Join(d, "tidak-ada")}).Daftar(contextUji); sebagaiGalat(err).Status != 503 {
 		t.Errorf("%v", err)
+	}
+}
+
+// TestKlienPenerima: isi cadangan atau salinan dari luar tidak bisa membuka penyunting, juga kalau lingkungan panel menyebut satu.
+func TestKlienPenerima(t *testing.T) {
+	t.Setenv("EDITOR", "vi")
+	t.Setenv("VISUAL", "vi")
+	c, _ := mariaDB{soket: "/run/uji.sock"}.klienPenerima(contextUji, "toko")
+	for _, n := range []string{"--sandbox", "--skip-local-infile", "--batch", "--socket=/run/uji.sock"} {
+		if !slices.Contains(c.Args[:len(c.Args)-1], n) {
+			t.Errorf("%s tidak ada: %v", n, c.Args)
+		}
+	}
+	if c.Args[len(c.Args)-1] != "toko" {
+		t.Errorf("%v", c.Args)
+	}
+	for _, x := range c.Environ() {
+		if n, isi, _ := strings.Cut(x, "="); (n == "EDITOR" || n == "VISUAL") && isi != "/bin/true" {
+			t.Error(x)
+		}
 	}
 }
 

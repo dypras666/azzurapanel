@@ -1,0 +1,15 @@
+# Dijalankan AzzuraPanel sebagai root, di luar kotak pasirnya: "pasang-<nama>" dan "lepas-<nama>" untuk satu lokasi
+# penyimpanan, atau "salin" untuk memindahkan data satu database.
+[Unit]
+Description=AzzuraPanel: mengatur penyimpanan (%i)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel penyimpanan %i
+# Kemajuannya dibaca panel dari berkas ini.
+StandardOutput=truncate:/run/azzurapanel/penyimpanan.log
+StandardError=inherit
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h

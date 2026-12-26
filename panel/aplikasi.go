@@ -497,7 +497,7 @@ func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(strin
 		return nil, err
 	}
 	hasil, err := p.jalankanApp(ctx, s, lapor)
-	if s.Jenis == appNext {
+	if err == nil && s.Jenis == appNext { // kalau gagal menyala, buangBasi masih membutuhkan hasil build yang lama
 		p.buangLama(s.Nama)
 	}
 	if saran := p.saranPerintah(s); err == nil && saran != "" {
@@ -579,6 +579,9 @@ func (p *Panel) tungguApp(ctx context.Context, s *SpekAplikasi) (any, error) {
 
 // databaseApp membuatkan database untuk aplikasi dan mengisi DATABASE_URL. Fungsi batal membuangnya lagi selagi masih kosong.
 func (p *Panel) databaseApp(ctx context.Context, s *SpekAplikasi, server string) (batal func(), err error) {
+	if err := p.bolehTulis(server); err != nil {
+		return nil, err
+	}
 	db, port, err := p.basis(server)
 	if err != nil {
 		return nil, err
@@ -623,7 +626,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 		{Nama: "memori_mb", Jenis: "integer", Ket: "Batas memori dalam MB. 0 berarti tanpa batas", Min: 0, Maks: 8192},
 		{Nama: "otomatis", Jenis: "boolean", Ket: "Ikut menyala saat STB menyala"},
 		{Nama: "kompilasi", Jenis: "boolean", Ket: "Kompilasi AOT dari Bun 1.5 (masih eksperimen): aplikasi dengan banyak pustaka lebih cepat menyala dan lebih hemat RAM. Kalau gagal, dijalankan dengan cara biasa"},
-		{Nama: "github", Jenis: "string", Ket: "Alamat repositori GitHub yang terbuka untuk umum, misalnya https://github.com/nama/proyek atau .../tree/cabang", Pola: polaGitHub, PolaKet: "contoh yang benar https://github.com/nama/proyek"},
+		{Nama: "github", Jenis: "string", Ket: "Alamat repositori GitHub yang terbuka untuk umum, misalnya https://github.com/nama/proyek, .../tree/cabang, atau .../tree/cabang/folder untuk satu folder saja", Pola: polaGitHub, PolaKet: "contoh yang benar https://github.com/nama/proyek"},
 	}
 	bawaan := append([]Param{}, setelan...)
 	for i := range bawaan {
@@ -967,7 +970,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 			}},
 		{ID: "aplikasi_hapus", Judul: "Hapus aplikasi", Metode: "DELETE", Jalur: "/aplikasi/{nama}", Izin: IzinPenuh, Param: []Param{nama,
 			{Nama: "hapus_berkas", Jenis: "boolean", Ket: "true: folder kode dan datanya ikut dihapus selamanya. false: foldernya dibiarkan", Bawaan: false}},
-			Ket: "Menghentikan dan menghapus aplikasi beserta alamat publiknya. Foldernya tetap ada kecuali diminta ikut dihapus. Database tidak ikut dihapus.",
+			Ket: "Menghentikan dan menghapus aplikasi beserta alamat publiknya. Rekap statistiknya ikut dihapus. Foldernya tetap ada kecuali diminta ikut dihapus. Database tidak ikut dihapus.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				s, err := p.spekApp(a.S("nama"))
 				if err != nil {
@@ -987,17 +990,18 @@ func (p *Panel) opsAplikasi() []*Operasi {
 				if err := os.Remove(p.berkasSpek(s.Nama)); err != nil {
 					return nil, err
 				}
+				lupa := p.lalin.lupakan(s.Nama) // galatnya dilaporkan paling akhir, supaya foldernya tetap diurus
 				r, err := os.OpenRoot(p.folderApp)
 				if err != nil {
 					return nil, err
 				}
 				defer r.Close()
 				if a.B("hapus_berkas") {
-					return beres("Aplikasi %s dan foldernya dihapus", s.Nama), r.RemoveAll(s.Nama)
+					return beres("Aplikasi %s dan foldernya dihapus", s.Nama), errorPertama(r.RemoveAll(s.Nama), lupa)
 				}
 				// Tanpa hasil pemasangan, folder yang dipakai lagi nanti akan dipasang dari awal.
 				_ = r.Remove(s.Nama + "/" + berkasHasil)
-				return beres("Aplikasi %s dihapus. Foldernya masih ada di %s/%s", s.Nama, FolderAplikasi, s.Nama), nil
+				return beres("Aplikasi %s dihapus. Foldernya masih ada di %s/%s", s.Nama, FolderAplikasi, s.Nama), lupa
 			}},
 	}
 }

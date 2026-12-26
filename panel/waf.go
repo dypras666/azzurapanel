@@ -695,6 +695,9 @@ func (p *Panel) saringWAF(w http.ResponseWriter, r *http.Request, a AlamatPublik
 	if pantau {
 		return false
 	}
+	if a.Tujuan == "aplikasi" {
+		p.lalin.ditolak(a.Nama, status, r.Method, jalur, aturan)
+	}
 	pesan := "Permintaan ini ditolak."
 	switch status {
 	case http.StatusTooManyRequests:

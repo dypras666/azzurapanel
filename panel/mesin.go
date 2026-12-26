@@ -279,6 +279,8 @@ func (m *mesinSystemd) Jawab(ctx context.Context, port int) int {
 	if err != nil {
 		return 0
 	}
+	// Bot boleh mendapat halaman dari build sebelumnya, sedangkan yang harus dicoba halaman untuk pengunjung.
+	r.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux aarch64) AzzuraPanel/"+Versi)
 	resp, err := (&http.Transport{DisableKeepAlives: true}).RoundTrip(r) // alihan ke alamat lain tidak diikuti
 	if err != nil {
 		return 0

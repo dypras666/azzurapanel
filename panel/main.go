@@ -38,7 +38,7 @@ func main() {
 	folder := f.String("data", "/var/lib/azzurapanel", "folder data panel")
 	alamat := f.String("http", ":8088", "alamat HTTP")
 	aman := f.String("https", ":8443", "alamat HTTPS dengan sertifikat buatan sendiri, kosongkan untuk mematikan")
-	soket := f.String("podman", "/run/podman/podman.sock", "soket Podman")
+	soket := f.String("podman", soketPodman, "soket Podman")
 	demo := f.Bool("demo", false, "pakai data contoh, hanya bisa dibuka dari komputer ini")
 	f.Usage = func() { fmt.Fprintf(f.Output(), bantuan, Versi); f.PrintDefaults() }
 	kata, sisa := "", os.Args[1:]
@@ -58,7 +58,7 @@ func main() {
 		err = infoPanel(*folder)
 	case "perbarui":
 		err = perbaruiRoot(*folder)
-	case "modul", "optimasi", "firewall", "keamanan", "wifi": // dipanggil layanan azzuramodul@, azzuraoptimasi, azzurafirewall, azzurakeamanan, dan azzurawifi
+	case "modul", "optimasi", "firewall", "keamanan", "wifi", "penyimpanan": // dipanggil layanan azzuramodul@, azzuraoptimasi, azzurafirewall, azzurakeamanan, dan azzurawifi
 		if err = sebagaiRoot(kata, f.Arg(0), *folder); err != nil {
 			fmt.Println("GAGAL: " + err.Error()) // dibaca panel dari catatan layanannya
 			os.Exit(1)
@@ -95,6 +95,8 @@ func sebagaiRoot(kata, arg, folder string) error {
 		return firewallRoot(folder, arg)
 	case kata == "keamanan" && arg == "":
 		return keamananRoot(folder)
+	case kata == "penyimpanan" && arg != "":
+		return penyimpananRoot(folder, arg)
 	case kata == "wifi" && arg == "siapkan": // dipakai pemasang, satu kali di pemasangan pertama
 		s, err := siapkanWifiAwal(folder, (&Panel{}).antarmukaWifi())
 		if err == nil {
@@ -133,7 +135,7 @@ func tampilkanKode(folder string, hapus bool) error {
 func layani(folder, alamat, aman, soket string, demo bool) error {
 	w := buatPodman(soket)
 	x := alat{sistem: &sistemAsli{akar: "/"}, wadah: w, maria: &mariaPodman{podman: w}, mesin: buatMesin(), tunnel: buatCloudflared(FolderCloudflared, folder), folderApp: FolderAplikasi, folderBun: FolderBun, folderNext: FolderNext, folderGo: FolderGo, folderPHP: FolderPHP,
-		mesinPlugin: mesinPluginAsli{}, folderPlugin: FolderPlugin, folderSkrip: FolderSkrip, folderSistem: "/", shell: bukaShell}
+		mesinPlugin: mesinPluginAsli{}, folderPlugin: FolderPlugin, folderLokasi: FolderLokasi, simpananLuar: buatMesinLokasi(), folderSkrip: FolderSkrip, folderSistem: "/", shell: bukaShell}
 	if demo {
 		// Mode demo tidak pernah dibuka ke jaringan.
 		for _, a := range []*string{&alamat, &aman} {
@@ -209,6 +211,9 @@ func layani(folder, alamat, aman, soket string, demo bool) error {
 	defer batal2()
 	for _, h := range jalan {
 		_ = h.Shutdown(tutup)
+	}
+	if err := p.lalin.simpan(true); err != nil {
+		log.Print("rekap lalu lintas tidak tersimpan: ", err)
 	}
 	return nil
 }

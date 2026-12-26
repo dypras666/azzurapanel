@@ -14,7 +14,15 @@ function simpan(k, v) {
   try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* hanya berlaku sampai halaman ditutup */ }
 }
 
-export const bahasa = daftarBahasa.some(([k]) => k === ingat('bahasa')) ? ingat('bahasa') : 'id';
+// Pilihan yang tersimpan selalu menang. Tanpa pilihan, dipakai bahasa pertama di browser yang ada di daftarBahasa,
+// atau bahasa Inggris kalau tidak ada yang cocok. Browser lama menyebut bahasa Indonesia "in", bukan "id".
+const didukung = (k) => daftarBahasa.some(([d]) => d === k);
+function bahasaBrowser() {
+  const l = (navigator.languages || []).map((x) => x.toLowerCase().split('-')[0]);
+  return l.map((k) => (k === 'in' ? 'id' : k)).find(didukung) || 'en';
+}
+
+export const bahasa = didukung(ingat('bahasa')) ? ingat('bahasa') : bahasaBrowser();
 export const lokal = lokalBahasa[bahasa];
 
 let teks = null, server = null, bentuk = [];
@@ -28,9 +36,10 @@ if (bahasa !== 'id') {
 }
 document.documentElement.lang = bahasa;
 
+// Bahasa Indonesia juga disimpan, supaya tetap terpakai di browser yang berbahasa lain.
 // Halaman dimuat ulang karena judul halaman dan daftar pilihan disusun sekali saat modul dimuat.
 export function gantiBahasa(k) {
-  simpan('bahasa', k === 'id' ? '' : k);
+  simpan('bahasa', k);
   location.reload();
 }
 

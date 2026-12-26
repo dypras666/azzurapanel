@@ -82,7 +82,7 @@ func cariModul(id string) *Modul {
 }
 
 // modulOperasi menentukan operasi mana yang ikut mati bersama bagiannya, menurut awalan ID operasi.
-var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", "next": "aplikasi", "go": "aplikasi", "php": "aplikasi", "berkas": "aplikasi", "container": "container", "image": "container",
+var modulOperasi = map[string]string{"aplikasi": "aplikasi", "bun": "aplikasi", "next": "aplikasi", "go": "aplikasi", "php": "aplikasi", "berkas": "aplikasi", "container": "container", "image": "container", "replikasi": "container",
 	"database": "database", "mariadb": "database", "cadangan": "database", "domain": "domain", "dns": "domain", "alamat": "domain", "tunnel": "domain", "ssl": "domain"}
 
 // MesinPlugin mengerjakan yang tidak bisa dilakukan panel dari dalam kotak pasirnya: memasang paket Debian,
@@ -600,6 +600,9 @@ const awalanCopot = "copot-"
 func pasangModul(nama string) error {
 	if id, ya := strings.CutPrefix(nama, awalanCopot); ya {
 		return copotModul(id)
+	}
+	if apa, ya := strings.CutPrefix(nama, modulReplikasi); ya {
+		return replikasiRoot(apa)
 	}
 	paket, unit := []string{}, []string{}
 	for _, id := range strings.Split(nama, "-") {

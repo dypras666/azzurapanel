@@ -103,7 +103,7 @@ const bagianPerintah = (a, mulai, selesai) => h('section.bagian', null, h('div.j
 
 async function hapusApp(e, nama, L) {
   const t = e.currentTarget, ikut = h('input', { type: 'checkbox' });
-  if (!(await tanya({ judul: tj`Hapus aplikasi ${nama}?`, isi: tj('Aplikasi dihentikan dan dihapus dari daftar. Foldernya dibiarkan, jadi aplikasi bisa dibuat lagi dengan kode yang sama. Database tidak ikut dihapus.'),
+  if (!(await tanya({ judul: tj`Hapus aplikasi ${nama}?`, isi: tj('Aplikasi dihentikan dan dihapus dari daftar. Foldernya dibiarkan, jadi aplikasi bisa dibuat lagi dengan kode yang sama. Rekap statistiknya ikut dihapus, databasenya tidak.'),
     tambahan: h('label.centang', null, ikut, tj('Hapus juga folder kode dan datanya untuk selamanya')), ya: tj('Hapus aplikasi'), jenis: 'bahaya' }))) return;
   await kerjakan(t, async () => {
     const r = await minta('DELETE', 'aplikasi/' + en(nama), { hapus_berkas: ikut.checked });
@@ -246,9 +246,12 @@ async function siapkanAppBaru(L) {
   const nama = kolom({ name: 'nama', nilai: terisi, maxlength: 32 }), github = kolom({ name: 'github', placeholder: 'https://github.com/nama/proyek', inputmode: 'url' }), berkas = h('input', { type: 'file', accept: '.zip,.tar.gz,.tgz', name: 'berkas' });
   const db = pilih({ name: 'database' }, [['', tj('Tidak perlu')], ...server.map((s) => [s.nama, tj`MariaDB ${s.versi || s.seri}, server ${s.nama}`])], '');
   const isiNama = (v) => { if (nama.value === '' || nama.value === terisi) nama.value = terisi = v; }; // ketikan sendiri tidak ditimpa
-  github.addEventListener('input', () => isiNama(jadikanNama(github.value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//, '').split('/')[1]?.replace(/\.git$/, '') || '')));
+  github.addEventListener('input', () => {
+    const r = github.value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//, '').split('/').filter(Boolean);
+    isiNama(jadikanNama((r.length > 4 ? r.at(-1) : r[1])?.replace(/\.git$/, '') || '')); // alamat folder: nama foldernya
+  });
   berkas.addEventListener('change', () => isiNama(jadikanNama((berkas.files[0]?.name || '').replace(/\.(zip|tgz|tar\.gz)$/i, ''))));
-  const rGithub = ruang(tj('Alamat GitHub'), github, tj('Untuk cabang tertentu, tempel alamat halamannya, misalnya .../tree/dev.')), rBerkas = ruang(tj('Berkas'), berkas, ' '), rNext = petunjukNext(), rDB = ruang(tj('Database MariaDB'), db, tj('Panel membuatkan database beserta sandinya, lalu mengisi DATABASE_URL.'));
+  const rGithub = ruang(tj('Alamat GitHub'), github, tj('Untuk cabang atau folder tertentu, tempel alamat halamannya, misalnya .../tree/main/contoh/api.')), rBerkas = ruang(tj('Berkas'), berkas, ' '), rNext = petunjukNext(), rDB = ruang(tj('Database MariaDB'), db, tj('Panel membuatkan database beserta sandinya, lalu mengisi DATABASE_URL.'));
   const contoh = h('div.contoh', null, sumberApp.map((s) => h('button', { type: 'button', 'aria-pressed': String(s.id === sumber), onclick: () => {
     sumber = s.id;
     for (const b of contoh.children) b.setAttribute('aria-pressed', String(b.dataset.id === sumber));

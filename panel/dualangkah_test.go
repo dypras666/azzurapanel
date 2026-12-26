@@ -86,7 +86,8 @@ func TestDuaLangkah(t *testing.T) {
 		}
 	}
 	u.p.batas.Berhasil("127.0.0.1")
-	r, isi = u.web("POST", "/api/v1/dua-langkah", map[string]any{"sandi": sandiUji, "rahasia": rahasia, "kode": kodeKini(t, rahasia, 0)})
+	terpakai := kodeKini(t, rahasia, 0)
+	r, isi = u.web("POST", "/api/v1/dua-langkah", map[string]any{"sandi": sandiUji, "rahasia": rahasia, "kode": terpakai})
 	if r.StatusCode != 200 {
 		t.Fatalf("nyalakan: %d %s", r.StatusCode, isi)
 	}
@@ -129,7 +130,8 @@ func TestDuaLangkah(t *testing.T) {
 		t.Errorf("kode salah: %d %v", r.StatusCode, m)
 	}
 	// Kode yang dipakai saat menyalakan tidak berlaku lagi; kode langkah berikutnya masih diterima, tetapi hanya sekali.
-	if r, _ := masuk(map[string]any{"sandi": sandiUji, "kode": kodeKini(t, rahasia, 0)}); r.StatusCode != 403 {
+	// Kodenya tidak dihitung ulang: kalau jam sudah masuk langkah berikutnya, hasilnya kode lain yang memang sah.
+	if r, _ := masuk(map[string]any{"sandi": sandiUji, "kode": terpakai}); r.StatusCode != 403 {
 		t.Errorf("kode dipakai ulang: %d", r.StatusCode)
 	}
 	u.p.batas.Berhasil("127.0.0.1")

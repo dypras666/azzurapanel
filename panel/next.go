@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha512"
 	"encoding/base64"
@@ -41,7 +42,7 @@ type bagianNext struct {
 // nextTeruji sudah dicoba di STB, dengan sidik jari dari halaman rilisnya masing-masing.
 var nextTeruji = map[string][]bagianNext{
 	"arm64": {
-		{"azzuranext", "azzuranext", rilisProgram{"0.1.0", "https://github.com/dypras666/azzuranext/releases/download/v0.1.0/azzuranext-linux-arm64", "176207d5d543d8b769d603f2265bedfabb4b56f3d4d0237068298abc93097c2b", 2802568}, ""},
+		{"azzuranext", "azzuranext", rilisProgram{"0.2.2", "https://github.com/dypras666/azzuranext/releases/download/v0.2.2/azzuranext-linux-arm64", "4c1813a3ce0a7880a16c13cbf894f8a09482617104e16dad7b3a48ad1c8892a1", 4154696}, ""},
 		{"node", "Node", rilisProgram{"24.24.0", "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.gz", "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8", 58151492}, "node-v24.24.0-linux-arm64/bin/node"},
 	},
 }
@@ -308,7 +309,9 @@ func periksaNext(f fs.FS, sub string) error {
 // siapkanNext membuka unggahan kalau ada, memeriksa hasil build-nya, dan melengkapi yang kurang. Situs yang sedang jalan
 // tidak disentuh sampai langkah terakhir, saat hasil build yang lama dan yang baru bertukar tempat.
 func siapkanNext(ctx context.Context, s SpekAplikasi, folder string, lapor func(string, ...any)) (HasilSiap, error) {
-	h := HasilSiap{Jenis: appNext}
+	h, dulu := HasilSiap{Jenis: appNext}, bacaHasil(folder)
+	// Folder aplikasi yang dihapus bisa dipakai lagi oleh situs lain yang memakai nama itu.
+	milik := dulu.Jenis == appNext && !dulu.Sisa
 	lengkapi := func(akar string) (err error) {
 		f := os.DirFS(akar)
 		if h.Berkas, err = folderNext(f, s.Jalankan); err != nil {
@@ -324,6 +327,7 @@ func siapkanNext(ctx context.Context, s SpekAplikasi, folder string, lapor func(
 	}
 	arsip := filepath.Join(folder, filepath.FromSlash(berkasUnggahan))
 	if _, err := os.Stat(arsip); err != nil {
+		h.Sisa = !milik
 		if err := lengkapi(folder); err != nil {
 			return h, err
 		}
@@ -337,7 +341,13 @@ func siapkanNext(ctx context.Context, s SpekAplikasi, folder string, lapor func(
 			if err := lengkapi(akar); err != nil {
 				return "", err
 			}
-			return akar, sisihkanLama(folder, h.Berkas)
+			if err := sisihkanLama(folder, h.Berkas); err != nil {
+				return "", err
+			}
+			if milik {
+				bawaSimpanan(folder, filepath.Join(akar, filepath.FromSlash(h.Berkas)))
+			}
+			return akar, nil
 		})
 		_ = os.Remove(arsip)
 		if err != nil {
@@ -369,6 +379,48 @@ func sisihkanLama(folder, sub string) error {
 		}
 	}
 	return nil
+}
+
+// bawaSimpanan memindahkan simpanan azzuranext ke hasil build yang baru. Gambar di sana masih berlaku, dan halamannya masih
+// cukup untuk bot, jadi tidak semuanya disusun lagi.
+func bawaSimpanan(folder, situs string) {
+	if len(nomorSama(folder, situs)) > 0 {
+		return
+	}
+	l, _ := fs.Glob(os.DirFS(filepath.Join(folder, filepath.FromSlash(folderLama))), "*/cache/azzuranext")
+	for _, x := range l {
+		a, b := filepath.Join(folder, filepath.FromSlash(folderLama), filepath.FromSlash(x)), filepath.Join(situs, ".next", "cache", "azzuranext")
+		// Kalau gagal, situsnya hanya mulai dari simpanan kosong.
+		if errorPertama(os.RemoveAll(b), os.MkdirAll(filepath.Dir(b), 0o755), os.Rename(a, b)) == nil {
+			return
+		}
+	}
+}
+
+// nomorSama mencari BUILD_ID di hasil build yang baru saja diganti yang isinya sama dengan nomor yang sekarang. azzuranext
+// mengenali build dari nomornya, jadi halaman lama akan dikira milik build ini.
+func nomorSama(folder, situs string) (sama []string) {
+	kini, _ := os.ReadFile(filepath.Join(situs, ".next", "BUILD_ID"))
+	lama := filepath.Join(folder, filepath.FromSlash(folderLama))
+	l, _ := fs.Glob(os.DirFS(lama), "*/BUILD_ID")
+	for _, x := range l {
+		x = filepath.Join(lama, filepath.FromSlash(x))
+		if dulu, err := os.ReadFile(x); err == nil && bytes.Equal(bytes.TrimSpace(dulu), bytes.TrimSpace(kini)) {
+			sama = append(sama, x)
+		}
+	}
+	return sama
+}
+
+// buangBasi dipanggil tepat sebelum azzuranext dijalankan. Selama build ditukar, pelayan lama masih melayani dan bisa menyimpan
+// halamannya di folder yang baru. Hasil build yang lama baru dihapus buangLama sesudah ini, jadi keadaan itu masih terlihat.
+// Nomornya dibuang di sini, supaya simpanannya tidak dikosongkan lagi setiap menyala kalau buangLama tidak sempat jalan.
+func buangBasi(folder, situs string) {
+	if l := nomorSama(folder, situs); len(l) > 0 && os.RemoveAll(filepath.Join(situs, ".next", "cache", "azzuranext")) == nil {
+		for _, x := range l {
+			_ = os.Remove(x)
+		}
+	}
 }
 
 // buangLama menghapus hasil build sebelumnya. Dikerjakan setelah situsnya menyala lagi, karena isinya bisa puluhan ribu berkas.
@@ -445,7 +497,7 @@ func unduhPaketNpm(ctx context.Context, nama, versi, tujuan string) error {
 	defer os.RemoveAll(baru)
 	h := sha512.New()
 	isi := io.TeeReader(io.LimitReader(resp.Body, 100<<20), h)
-	if _, err := bukaTar(isi, baru, nil); err != nil {
+	if _, err := bukaTar(isi, "", baru, nil); err != nil {
 		return err
 	}
 	if _, err := io.Copy(io.Discard, isi); err != nil {

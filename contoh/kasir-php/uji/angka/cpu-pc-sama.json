@@ -1,0 +1,17 @@
+{
+ "nama": "PC, setelan sama dengan STB",
+ "php": "8.3.13",
+ "mesin": "AMD64",
+ "sistem": "Windows",
+ "aman_utas": true,
+ "opcache": true,
+ "ms": {
+  "Hitungan": 29.53,
+  "Array dan urut": 72.04,
+  "Teks dan regex": 28.24,
+  "JSON": 44.03,
+  "Objek dan fungsi": 77.7,
+  "Sidik SHA-256": 80.44,
+  "Kata sandi (bcrypt)": 48.64
+ }
+}

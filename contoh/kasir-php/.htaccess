@@ -1,0 +1,4 @@
+# Dipakai kalau seluruh folder ini ditaruh di folder web, misalnya di hosting bersama. Semua permintaan masuk ke public/,
+# jadi berkas .env, src/, dan skema/ tidak bisa dibuka dari luar.
+RewriteEngine On
+RewriteRule ^(.*)$ public/$1 [L]

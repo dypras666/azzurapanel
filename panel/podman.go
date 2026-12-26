@@ -90,6 +90,7 @@ type SpekContainer struct {
 	MemoriMB    int
 	CPU         float64
 	Otomatis    bool
+	lokasi      string // lokasi penyimpanan luar tempat datanya
 	plugin      string // ID plugin pemiliknya, yang boleh memakai folder datanya sendiri
 }
 
@@ -100,6 +101,7 @@ type Wadah interface {
 	Aksi(ctx context.Context, id, aksi string) error
 	Hapus(ctx context.Context, id string) error
 	Log(ctx context.Context, id string, baris int) (string, error)
+	Jalankan(ctx context.Context, id, pengguna string, perintah, env []string) (string, error) // di dalam container yang sedang jalan
 	Buat(ctx context.Context, s SpekContainer, lapor func(string)) (*Container, error)
 	Image(ctx context.Context) ([]Image, error)
 	TarikImage(ctx context.Context, ref string, lapor func(string)) error
@@ -119,6 +121,8 @@ type sampelStat struct {
 	usec uint64
 	pct  float64
 }
+
+const soketPodman = "/run/podman/podman.sock"
 
 func buatPodman(soket string) *podman {
 	return &podman{akar: "/", stat: map[string]sampelStat{}, klien: &http.Client{Transport: &http.Transport{
@@ -469,6 +473,44 @@ func (p *podman) Log(ctx context.Context, id string, baris int) (string, error) 
 	return uraiLog(b), nil
 }
 
+// Jalankan menjalankan satu perintah di dalam container sampai selesai dan memberi keluarannya.
+func (p *podman) Jalankan(ctx context.Context, id, pengguna string, perintah, env []string) (string, error) {
+	var x struct{ ID string }
+	if err := p.json(ctx, "POST", "/containers/"+id+"/exec", nil, map[string]any{"AttachStdout": true, "AttachStderr": true, "Cmd": perintah, "Env": env, "User": pengguna}, &x); err != nil {
+		return "", err
+	}
+	r, err := p.minta(ctx, "POST", "/exec/"+x.ID+"/start", nil, map[string]any{"Detach": false, "Tty": false})
+	if err != nil {
+		return "", err
+	}
+	b, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	r.Body.Close()
+	if err != nil {
+		return "", err
+	}
+	var h struct{ ExitCode int }
+	if err := p.json(ctx, "GET", "/exec/"+x.ID+"/json", nil, nil, &h); err != nil {
+		return "", err
+	}
+	s := ""
+	if len(b) > 0 {
+		s = uraiLog(b)
+	}
+	if h.ExitCode != 0 {
+		return s, galat(502, "perintah di dalam container gagal: %s", potong(strings.TrimSpace(s), 300))
+	}
+	return s, nil
+}
+
+// labelWadah menandai container buatan panel. Yang datanya di lokasi luar dicari pembantu root lewat label ini.
+func labelWadah(jenis, lokasi string) map[string]string {
+	l := map[string]string{"azzurapanel": jenis}
+	if lokasi != "" {
+		l[labelLokasi] = lokasi
+	}
+	return l
+}
+
 // uraiLog melepas kepala 8 byte di tiap potongan log Podman (jenis aliran dan panjangnya).
 func uraiLog(b []byte) string {
 	var out strings.Builder
@@ -586,7 +628,11 @@ func (p *podman) siapkanVolume(l []string, plugin string) (vol, ikat []map[strin
 		if asal = path.Clean(asal); !strings.HasPrefix(asal, FolderWadah+"/") {
 			return nil, nil, galat(403, "folder %q ditolak: hanya folder di dalam %s yang boleh dipasang", asal, FolderWadah)
 		}
-		for _, milik := range []string{FolderAplikasi, folderMaria, FolderPlugin} {
+		luar := strings.HasPrefix(asal, FolderLokasi+"/")
+		for _, milik := range []string{FolderAplikasi, folderMaria, FolderPlugin, FolderLokasi} {
+			if r := strings.Split(strings.TrimPrefix(asal, FolderLokasi+"/"), "/"); milik == FolderLokasi && luar && plugin != "" && len(r) > 3 && r[1] == isiPlugin && r[2] == plugin {
+				continue
+			}
 			if milik == FolderPlugin && plugin != "" && strings.HasPrefix(asal, FolderPlugin+"/"+plugin+"/") {
 				continue
 			}
@@ -595,6 +641,9 @@ func (p *podman) siapkanVolume(l []string, plugin string) (vol, ikat []map[strin
 			}
 		}
 		asli := filepath.Join(p.akar, asal)
+		if _, err := os.Stat(asli); luar && err != nil { // tidak dibuatkan: disknya mungkin sedang tidak terpasang
+			return nil, nil, galat(409, "folder %s tidak ada", asal)
+		}
 		if err := os.MkdirAll(asli, 0o755); err != nil {
 			return nil, nil, galat(500, "gagal membuat folder %s: %v", asal, err)
 		}
@@ -633,7 +682,7 @@ func (p *podman) Buat(ctx context.Context, s SpekContainer, lapor func(string)) 
 			return nil, err
 		}
 	}
-	isi := map[string]any{"name": s.Nama, "image": ref, "env": s.Env, "portmappings": port, "volumes": vol, "mounts": ikat, "labels": map[string]string{"azzurapanel": "1"}}
+	isi := map[string]any{"name": s.Nama, "image": ref, "env": s.Env, "portmappings": port, "volumes": vol, "mounts": ikat, "labels": labelWadah("1", s.lokasi)}
 	if s.Otomatis {
 		isi["restart_policy"] = "always"
 	}

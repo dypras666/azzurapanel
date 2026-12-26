@@ -82,13 +82,13 @@ func (m mesinTahan) Perintah(ctx context.Context, nama string, mulai func()) err
 	return m.Mesin.Perintah(ctx, nama, mulai)
 }
 
-// mesinMacet meniru dua kegagalan sebelum perintahnya sempat berjalan: perintah lama belum selesai, dan peluncur yang gagal mulai.
-type mesinMacet struct {
+// perintahMacet meniru dua kegagalan sebelum perintahnya sempat berjalan: perintah lama belum selesai, dan peluncur yang gagal mulai.
+type perintahMacet struct {
 	Mesin
 	sibuk bool
 }
 
-func (m mesinMacet) Perintah(_ context.Context, _ string, mulai func()) error {
+func (m perintahMacet) Perintah(_ context.Context, _ string, mulai func()) error {
 	if m.sibuk {
 		return galat(409, "perintah sebelumnya masih berjalan, tunggu sampai selesai")
 	}
@@ -201,11 +201,11 @@ func TestPerintahAplikasi(t *testing.T) {
 	// Catatan perintah yang masih berjalan tidak boleh hilang, dan catatan lama tidak boleh dikira milik perintah yang gagal mulai.
 	u.p.mesin = asli
 	jalankan("exit 3")
-	u.p.mesin = mesinMacet{asli, true}
+	u.p.mesin = perintahMacet{asli, true}
 	if x := jalankan("php -v"); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "masih berjalan") || !strings.HasPrefix(log(), "$ exit 3") {
 		t.Errorf("%+v %q", x, log())
 	}
-	u.p.mesin = mesinMacet{asli, false}
+	u.p.mesin = perintahMacet{asli, false}
 	if x := jalankan("php -v"); x.Keadaan != "gagal" || !strings.HasPrefix(x.Galat, "perintahnya gagal dijalankan") || log() != "" {
 		t.Errorf("%+v %q", x, log())
 	}

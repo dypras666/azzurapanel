@@ -138,8 +138,9 @@ type Manifes struct {
 	Berkas     *BerkasPlugin           `json:"berkas,omitempty"`
 	Web        map[string]BerkasPlugin `json:"web,omitempty"` // halaman plugin layar, menurut nama berkasnya
 	Container  *WadahPlugin            `json:"container,omitempty"`
-	Database   bool                    `json:"database,omitempty"` // dibuatkan database MariaDB
-	Halaman    string                  `json:"halaman,omitempty"`  // kunci halaman bawaan panel yang dinyalakan plugin jenis halaman atau container
+	Database   bool                    `json:"database,omitempty"`  // dibuatkan database MariaDB
+	Replikasi  string                  `json:"replikasi,omitempty"` // utama atau replika, hanya untuk plugin PostgreSQL. Lihat replikasi.go
+	Halaman    string                  `json:"halaman,omitempty"`   // kunci halaman bawaan panel yang dinyalakan plugin jenis halaman atau container
 	Info       []InfoPlugin            `json:"info,omitempty"`
 }
 
@@ -151,6 +152,8 @@ type PluginTerpasang struct {
 	Port         int               `json:"port,omitempty"`
 	Sandi        string            `json:"sandi,omitempty"`         // dibuat panel, dipakai manifes sebagai {sandi}
 	VersiProgram string            `json:"versi_program,omitempty"` // nama pilihan versi yang dipasang, tetap sampai plugin dihapus
+	Lokasi       string            `json:"lokasi,omitempty"`        // lokasi penyimpanan datanya, kosong berarti di STB
+	SandiReplika string            `json:"sandi_replika,omitempty"` // terisi selama replikasi dibuka
 	DB           string            `json:"db,omitempty"`
 	DBSandi      string            `json:"db_sandi,omitempty"`
 	Dipasang     time.Time         `json:"dipasang"`
@@ -262,6 +265,9 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 	}
 	if _, ada := halamanPlugin[m.Halaman]; m.Halaman != "" && (!ada || m.Jenis != "halaman" && m.Jenis != "container") {
 		return salah("halaman %q tidak ada di panel ini, atau jenis pluginnya tidak boleh punya halaman", potong(m.Halaman, 40))
+	}
+	if m.Replikasi != "" && (m.Jenis != "container" || m.Replikasi != replikasiUtama && m.Replikasi != replikasiReplika) {
+		return salah("replikasi %q tidak dikenal", potong(m.Replikasi, 20))
 	}
 	switch m.Jenis {
 	case "halaman":
@@ -680,7 +686,7 @@ func (p *Panel) tugasPlugin(judul, id string, f func(ctx context.Context, lapor 
 
 func (p *Panel) spekPlugin(x *PluginTerpasang) (SpekContainer, error) {
 	c, n := x.Manifes.Container, p.nilaiPola(x)
-	s := SpekContainer{Nama: awalanPlugin + x.Manifes.ID, Image: c.Image, Env: map[string]string{}, MemoriMB: c.MemoriMB, Otomatis: true, plugin: x.Manifes.ID}
+	s := SpekContainer{Nama: awalanPlugin + x.Manifes.ID, Image: c.Image, Env: map[string]string{}, MemoriMB: c.MemoriMB, Otomatis: true, plugin: x.Manifes.ID, lokasi: x.Lokasi}
 	if c.Port > 0 {
 		s.Port = []string{fmt.Sprintf("%d:%d", x.Port, c.Port)}
 	}
@@ -692,7 +698,7 @@ func (p *Panel) spekPlugin(x *PluginTerpasang) (SpekContainer, error) {
 	}
 	for _, v := range c.Volume {
 		nama, tujuan, _ := strings.Cut(v, ":")
-		s.Volume = append(s.Volume, FolderPlugin+"/"+x.Manifes.ID+"/"+nama+":"+tujuan)
+		s.Volume = append(s.Volume, jalurData(x.Manifes.ID, x.Lokasi)+"/"+nama+":"+tujuan)
 	}
 	for _, v := range c.Perintah {
 		if v, err = isiPola(v, n); err != nil {
@@ -717,9 +723,18 @@ func (p *Panel) nyalakanWadah(ctx context.Context, x *PluginTerpasang, lapor fun
 	if err != nil {
 		return err
 	}
+	data := p.folderData(x.Manifes.ID, x.Lokasi)
+	if x.Lokasi != "" {
+		if err := p.lokasiSiap(x.Lokasi); err != nil {
+			return err
+		}
+		if _, err := os.Stat(data); err != nil { // dibuat ulang berarti database kosong, padahal datanya hanya sedang tidak ada
+			return galat(409, "data %s tidak ada di lokasi %s. Pastikan disk atau folder NAS-nya yang benar", x.Manifes.Nama, x.Lokasi)
+		}
+	}
 	for _, v := range x.Manifes.Container.Volume {
 		nama, _, _ := strings.Cut(v, ":")
-		d := filepath.Join(p.folderPlugin, x.Manifes.ID, nama)
+		d := filepath.Join(data, nama)
 		if err := os.MkdirAll(d, 0o777); err != nil {
 			return err
 		}
@@ -832,7 +847,25 @@ func pilihVersi(m *Manifes, x *PluginTerpasang, minta string) (*VersiWadah, erro
 	return nil, galat(409, "%s sudah tidak ada di katalog, jadi %s tidak diperbarui dan tetap berjalan seperti sekarang. Untuk pindah versi: %s dengan versi yang tersedia", sebut, m.Nama, caraPindahVersi)
 }
 
-func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, minta string, setelan map[string]string, lapor func(string)) (any, error) {
+// berfolder menjawab apakah plugin ini menyimpan data di folder yang letaknya bisa dipilih.
+func (m *Manifes) berfolder() bool {
+	return m.Jenis == "container" && m.Container != nil && len(m.Container.Volume) > 0
+}
+
+// cekLokasi: lokasi data hanya dipilih saat pemasangan pertama.
+func cekLokasi(m *Manifes, x *PluginTerpasang, lokasi string) error {
+	switch {
+	case lokasi == "":
+		return nil
+	case !m.berfolder():
+		return galat(400, "plugin %s tidak punya folder data yang letaknya bisa dipilih", m.Nama)
+	case x != nil && x.Lokasi != lokasi:
+		return galat(409, "%s sudah terpasang. Pakai Pindahkan data untuk mengganti lokasinya", m.Nama)
+	}
+	return nil
+}
+
+func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, minta, lokasi string, setelan map[string]string, lapor func(string)) (any, error) {
 	kini := time.Now()
 	x, _ := p.bacaPlugin(m.ID)
 	// Diputuskan lagi di sini, saat plugin ini sudah dipegang, supaya dua pemasangan yang hampir bersamaan tidak saling mengganti versi.
@@ -842,15 +875,25 @@ func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, minta string, sete
 	}
 	baru := x == nil
 	if baru {
-		x = &PluginTerpasang{Aktif: true, Dipasang: kini}
+		x = &PluginTerpasang{Aktif: true, Dipasang: kini, Lokasi: lokasi}
+	}
+	if err := cekLokasi(m, x, lokasi); err != nil {
+		return nil, err
 	}
 	x.Manifes, x.Setelan, x.Diperbarui, x.VersiProgram = *m, setelan, kini, ""
 	if v != nil {
 		x.Manifes.Container, x.VersiProgram = m.Container.resep(v), v.Nama
 	}
 	data := filepath.Join(p.folderPlugin, m.ID)
+	_, err = os.Stat(data)
+	adaLama := err == nil
 	if err := os.MkdirAll(data, 0o770); err != nil {
 		return nil, err
+	}
+	if baru && lokasi != "" {
+		if err := p.buatFolderLokasi(isiPlugin, m.ID, lokasi); err != nil {
+			return nil, err
+		}
 	}
 	switch m.Jenis {
 	case "alat":
@@ -902,7 +945,12 @@ func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, minta string, sete
 				_ = db.Hapus(c, x.DB)
 			}
 			_ = os.Remove(p.berkasPlugin(m.ID))
-			_ = os.RemoveAll(data)
+			if !adaLama { // data dari pemasangan sebelumnya bukan milik pemasangan yang gagal ini
+				_ = os.RemoveAll(data)
+			}
+			if lokasi != "" {
+				_ = os.RemoveAll(p.folderData(m.ID, lokasi))
+			}
 		}
 		if m.Container.Port > 0 && x.Port == 0 {
 			p.kunciPort.Lock()
@@ -950,6 +998,11 @@ func (p *Panel) pasangPlugin(ctx context.Context, m *Manifes, minta string, sete
 
 func (p *Panel) hapusPlugin(ctx context.Context, x *PluginTerpasang, hapusData bool, lapor func(string)) (any, error) {
 	m, pesan := &x.Manifes, "Plugin "+x.Manifes.Nama+" dihapus"
+	if x.Lokasi != "" && hapusData {
+		if err := p.lokasiSiap(x.Lokasi); err != nil {
+			return nil, fmt.Errorf("datanya belum bisa dihapus: %w", err)
+		}
+	}
 	if err := p.matikanHalaman(ctx, m, lapor); err != nil {
 		return nil, err
 	}
@@ -1004,6 +1057,13 @@ func (p *Panel) hapusPlugin(ctx context.Context, x *PluginTerpasang, hapusData b
 		if err := os.RemoveAll(filepath.Join(p.folderPlugin, m.ID)); err != nil {
 			return nil, err
 		}
+		if x.Lokasi != "" {
+			if err := os.RemoveAll(p.folderData(m.ID, x.Lokasi)); err != nil {
+				return nil, err
+			}
+		}
+	} else if x.Lokasi != "" {
+		pesan += ". Datanya masih ada di " + jalurData(m.ID, x.Lokasi)
 	} else if l, _ := os.ReadDir(filepath.Join(p.folderPlugin, m.ID)); len(l) > 0 {
 		pesan += ". Datanya masih ada di " + FolderPlugin + "/" + m.ID
 	} else {
@@ -1278,7 +1338,7 @@ func (p *Panel) periksaPlugin(tambah func(tingkat, bagian, saran, judul string, 
 // ---- operasi ----
 
 func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]Container) map[string]any {
-	out := map[string]any{"id": m.ID, "nama": m.Nama, "versi": m.Versi, "ket": m.Ket, "kelompok": m.Kelompok, "jenis": m.Jenis, "ukuran_mb": m.Ukuran, "ram_mb": m.RAM, "situs": m.Situs,
+	out := map[string]any{"berdata": m.berfolder(), "id": m.ID, "nama": m.Nama, "versi": m.Versi, "ket": m.Ket, "kelompok": m.Kelompok, "jenis": m.Jenis, "ukuran_mb": m.Ukuran, "ram_mb": m.RAM, "situs": m.Situs,
 		"setelan": m.Setelan, "tombol": m.Tombol, "pemicu": m.Pemicu, "terpasang": x != nil}
 	butuh := []string{}
 	if m.Jenis == "container" && !p.modulAktif("container") {
@@ -1329,6 +1389,7 @@ func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]C
 		}
 	}
 	out["setelan"], out["tombol"], out["pemicu"] = t.Setelan, t.Tombol, t.Pemicu
+	out["lokasi"], out["berdata"], out["replikasi"] = x.Lokasi, t.berfolder(), t.Replikasi
 	out["aktif"], out["port"], out["dipasang"], out["terakhir"] = x.Aktif, x.Port, x.Dipasang, x.Terakhir
 	if t.Jenis == "layar" { // paket browsernya bisa dicopot selama plugin ini dimatikan, lihat modul_copot
 		out["mesin_terpasang"], _ = p.mesinPlugin.Modul(cariModul("desktop"))
@@ -1378,6 +1439,7 @@ func (p *Panel) opsPlugin() []*Operasi {
 	id := Param{Nama: "id", Jenis: "string", Ket: "ID plugin dari plugin_daftar", Wajib: true, Pola: polaIDPlugin, PolaKet: "pakai ID dari plugin_daftar"}
 	setelan := Param{Nama: "setelan", Jenis: "peta", Ket: "Isian plugin menurut daftar setelan di plugin_daftar. Yang tidak disebut tidak diubah; isian rahasia yang dikosongkan juga tidak diubah", Pola: polaNamaSetelan, PolaKet: "pakai nama setelan dari plugin_daftar", Rahasia: true}
 	versi := Param{Nama: "versi_program", Jenis: "string", Ket: "Versi program yang dipasang: salah satu nama di pilihan_versi plugin itu, misalnya 17. Kosong berarti yang pertama, yaitu yang disarankan. Hanya untuk pemasangan pertama, karena plugin yang sudah terpasang tetap di versinya", Pola: polaNamaVersi, PolaKet: "pakai nama dari pilihan_versi di plugin_daftar"}
+	lokasi := paramLokasi("Tempat menyimpan data plugin container: nama lokasi dari penyimpanan_daftar. Kosong berarti di STB. Hanya untuk pemasangan pertama; sesudahnya pakai plugin_pindah")
 	syarat := func(m *Manifes) error {
 		if m.butuhPanel() {
 			return galat(409, "plugin %s butuh AzzuraPanel %s atau lebih baru. Perbarui panel dulu", m.Nama, m.Panel)
@@ -1445,7 +1507,7 @@ func (p *Panel) opsPlugin() []*Operasi {
 				}
 				return map[string]any{"info": p.rinciPlugin(x, true)["info"]}, nil
 			}},
-		{ID: "plugin_pasang", Judul: "Pasang atau perbarui plugin", Metode: "POST", Jalur: "/plugin/{id}", Izin: IzinKelola, Param: []Param{id, versi, setelan},
+		{ID: "plugin_pasang", Judul: "Pasang atau perbarui plugin", Metode: "POST", Jalur: "/plugin/{id}", Izin: IzinKelola, Param: []Param{id, versi, setelan, lokasi},
 			Ket: "Memasang plugin dari katalog lalu mengaktifkannya, atau memperbaruinya ke versi katalog kalau sudah terpasang. Berjalan sebagai tugas. " +
 				"Pembaruan hanya mengganti image untuk versi program yang sama. Versi program plugin yang sudah terpasang tidak bisa diganti: cadangkan datanya, hapus plugin itu beserta datanya, lalu pasang lagi dengan versi_program yang diinginkan.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
@@ -1464,12 +1526,15 @@ func (p *Panel) opsPlugin() []*Operasi {
 				if _, err := pilihVersi(m, x, a.S("versi_program")); err != nil {
 					return nil, err
 				}
+				if err := errorPertama(cekLokasi(m, x, a.S("lokasi")), p.lokasiSiap(a.S("lokasi"))); err != nil {
+					return nil, err
+				}
 				nilai, err := rapikanSetelan(m, a.P("setelan"), lama)
 				if err != nil {
 					return nil, err
 				}
 				return p.tugasPlugin("Memasang plugin "+m.Nama, m.ID, func(ctx context.Context, lapor func(string)) (any, error) {
-					return p.pasangPlugin(ctx, m, a.S("versi_program"), nilai, lapor)
+					return p.pasangPlugin(ctx, m, a.S("versi_program"), a.S("lokasi"), nilai, lapor)
 				})
 			}},
 		{ID: "plugin_aktif", Judul: "Aktifkan atau matikan plugin", Metode: "PUT", Jalur: "/plugin/{id}/aktif", Izin: IzinKelola,
@@ -1553,6 +1618,26 @@ func (p *Panel) opsPlugin() []*Operasi {
 						}
 					}
 					return beres("Setelan %s disimpan", m.Nama), nil
+				})
+			}},
+		{ID: "plugin_pindah", Judul: "Pindahkan data plugin", Metode: "POST", Jalur: "/plugin/{id}/pindah", Izin: IzinPenuh,
+			Param: []Param{id, paramLokasi("Nama lokasi tujuan dari penyimpanan_daftar. Kosong berarti kembali ke penyimpanan STB"),
+				{Nama: "hapus_lama", Jenis: "boolean", Ket: "true: data lama dihapus setelah salinannya terbukti jalan. false: data lama disimpan dengan nama lain", Bawaan: false}},
+			Ket: "Memindahkan data plugin container, misalnya PostgreSQL, ke disk USB, NAS, atau kembali ke STB. Plugin berhenti selama datanya disalin dan diperiksa. Kalau gagal, plugin menyala lagi dengan data lama. Berjalan sebagai tugas.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				ke := a.S("lokasi")
+				if !x.Manifes.berfolder() {
+					return nil, galat(409, "plugin %s tidak punya folder data yang bisa dipindah", x.Manifes.Nama)
+				}
+				if err := errorPertama(p.butuhModul("container"), p.lokasiSiap(x.Lokasi), p.lokasiSiap(ke)); err != nil {
+					return nil, err
+				}
+				return p.tugasPlugin("Memindahkan data "+x.Manifes.Nama, x.Manifes.ID, func(ctx context.Context, lapor func(string)) (any, error) {
+					return p.pindahPlugin(ctx, x.Manifes.ID, ke, a.B("hapus_lama"), lapor)
 				})
 			}},
 		{ID: "plugin_jalankan", Judul: "Jalankan tombol plugin", Metode: "POST", Jalur: "/plugin/{id}/jalankan", Izin: IzinKelola,

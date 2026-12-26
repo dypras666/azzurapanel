@@ -11,7 +11,8 @@ function batasRapi(maks, dasar) {
 }
 
 // tinggi dalam piksel. Yang lebih tinggi dipakai di halaman yang lega.
-export function grafik({ judul, seri, puncak, dasar = 10, tulis, tinggi: T = 188 }) {
+// batang: jumlah per jam, hari, atau bulan digambar sebagai batang. label(waktu, panjang) menulis nama tiap batangnya.
+export function grafik({ judul, seri, puncak, dasar = 10, tulis, tinggi: T = 188, batang = false, label = (t) => jam(t * 1000), judulLabel = tj('Jam') }) {
   const legenda = h('ul.legenda');
   const kanvas = h('svg.lukisan', { role: 'img', tabindex: '0', 'aria-label': judul, gaya: { height: T + 'px' } });
   const petunjuk = h('div.petunjuk', { hidden: true });
@@ -19,10 +20,10 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis, tinggi: T = 188
   const tabel = h('details', { ontoggle: () => tabel.open && isiTabel() }, h('summary', null, tj('Lihat sebagai tabel')), badanTabel);
   const el = h('figure.grafik.kotak', { 'data-tetap': '1' }, h('figcaption', null, h('h3', null, judul), legenda), kanvas, petunjuk, tabel);
   let data = { waktu: [], nilai: seri.map(() => []) }, lebar = 0, maks = 1, pilih = -1;
-  const PAD = { kiri: 44, kanan: 12 + 6.8 * Math.max(...seri.map((s) => s.nama.length)), atas: 10, bawah: 22 };
+  const PAD = { kiri: 44, kanan: 12 + (batang ? 0 : 6.8 * Math.max(...seri.map((s) => s.nama.length))), atas: 10, bawah: 22 };
 
   const nilai = (v) => (v == null ? '-' : tulis(v));
-  const x = (i) => PAD.kiri + (lebar - PAD.kiri - PAD.kanan) * (data.waktu.length < 2 ? 1 : (data.waktu[i] - data.waktu[0]) / (data.waktu.at(-1) - data.waktu[0] || 1));
+  const x = (i) => PAD.kiri + (lebar - PAD.kiri - PAD.kanan) * (batang ? (i + 0.5) / data.waktu.length : data.waktu.length < 2 ? 1 : (data.waktu[i] - data.waktu[0]) / (data.waktu.at(-1) - data.waktu[0] || 1));
   const y = (v) => PAD.atas + (T - PAD.atas - PAD.bawah) * (1 - Math.min(v, maks) / maks);
 
   function gambar() {
@@ -33,7 +34,8 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis, tinggi: T = 188
     const isi = [], tanda = [0, maks / 2, maks];
     PAD.kiri = 12 + 5.8 * Math.max(...tanda.map((v) => tulis(v).length)); // selebar label terpanjang
     for (const v of tanda) isi.push(h('line.kisi', { x1: PAD.kiri, x2: lebar - PAD.kanan, y1: y(v), y2: y(v) }), h('text', { x: PAD.kiri - 8, y: y(v) + 4, 'text-anchor': 'end' }, tulis(v)));
-    if (n > 1) {
+    if (batang && n) gambarBatang(isi, n);
+    else if (n > 1) {
       const banyak = lebar < 420 ? 3 : 5;
       for (let i = 0; i < banyak; i++) {
         const t = data.waktu[0] + (data.waktu.at(-1) - data.waktu[0]) * i / (banyak - 1);
@@ -65,8 +67,20 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis, tinggi: T = 188
       for (const u of ujung) isi.push(!u.kosong && h('circle.ujung' + u.k, { cx: x(n - 1), cy: u.py, r: 5 }), h('text.nama', { x: lebar - PAD.kanan + 9, y: Math.min(T - PAD.bawah, Math.max(12, u.ny + 4)) }, seri[u.s].nama));
     } else isi.push(h('text', { x: lebar / 2, y: T / 2, 'text-anchor': 'middle' }, tj('Mengumpulkan data, tunggu sebentar')));
     kanvas.replaceChildren(...isi.filter(Boolean));
-    legenda.replaceChildren(...seri.map((s, i) => h('li', null, h('i.kunci-seri' + (i ? '.s2' : '')), s.nama, h('b', null, n ? nilai(data.nilai[i][n - 1]) : '-'))));
+    legenda.replaceChildren(...(batang && seri.length < 2 ? [] : seri).map((s, i) => h('li', null, h('i.kunci-seri' + (i ? '.s2' : '')), s.nama, !batang && h('b', null, n ? nilai(data.nilai[i][n - 1]) : '-'))));
     if (pilih >= 0) tunjuk(Math.min(pilih, n - 1));
+  }
+
+  function gambarBatang(isi, n) {
+    const petak = (lebar - PAD.kiri - PAD.kanan) / n, tebal = Math.min(28, petak * 0.72 / seri.length), sela = Math.ceil(n / Math.max(2, Math.floor((lebar - PAD.kiri) / 52)));
+    for (let i = 0; i < n; i++) {
+      if (i % sela === 0) isi.push(h('text', { x: x(i), y: T - 5, 'text-anchor': 'middle' }, label(data.waktu[i])));
+      data.nilai.forEach((l, s) => {
+        if (!l[i]) return;
+        const tinggi = Math.max(1.5, y(0) - y(l[i])); // yang kecil tetap kelihatan ada
+        isi.push(h('rect.batang' + (s ? '.s2' : ''), { x: x(i) + tebal * (s - seri.length / 2), y: y(0) - tinggi, width: Math.max(1, tebal - 1), height: tinggi, rx: Math.min(2, tebal / 4) }));
+      });
+    }
   }
 
   function tunjuk(i) {
@@ -75,8 +89,8 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis, tinggi: T = 188
     petunjuk.hidden = i < 0 || data.waktu.length < 2;
     if (petunjuk.hidden) return;
     const px = x(i);
-    kanvas.append(h('line.tunjuk', { x1: px, x2: px, y1: PAD.atas, y2: T - PAD.bawah }), ...data.nilai.flatMap((l, s) => (l[i] == null ? [] : h('circle.ujung.tunjuk' + (s ? '.s2' : ''), { cx: px, cy: y(l[i]), r: 5 }))));
-    petunjuk.replaceChildren(h('div.redup', null, jam(data.waktu[i] * 1000)), h('dl', null, seri.map((s, k) => [h('i.kunci-seri' + (k ? '.s2' : '')), h('dt', null, s.nama), h('dd', null, nilai(data.nilai[k][i]))])));
+    kanvas.append(h('line.tunjuk', { x1: px, x2: px, y1: PAD.atas, y2: T - PAD.bawah }), ...data.nilai.flatMap((l, s) => (batang || l[i] == null ? [] : h('circle.ujung.tunjuk' + (s ? '.s2' : ''), { cx: px, cy: y(l[i]), r: 5 }))));
+    petunjuk.replaceChildren(h('div.redup', null, label(data.waktu[i], true)), h('dl', null, seri.map((s, k) => [h('i.kunci-seri' + (k ? '.s2' : '')), h('dt', null, s.nama), h('dd', null, nilai(data.nilai[k][i]))])));
     const kotak = kanvas.getBoundingClientRect(), induk = el.getBoundingClientRect(), pw = petunjuk.offsetWidth;
     const kiri = kotak.left - induk.left + px;
     petunjuk.style.left = `${Math.max(8, Math.min(induk.width - pw - 8, kiri + (kiri + pw + 20 > induk.width ? -pw - 12 : 12)))}px`;
@@ -101,9 +115,11 @@ export function grafik({ judul, seri, puncak, dasar = 10, tulis, tinggi: T = 188
   });
 
   function isiTabel() {
-    const n = data.waktu.length, lompat = Math.max(1, Math.ceil(n / 24)), baris = [];
-    for (let i = n - 1; i >= 0; i -= lompat) baris.push(h('tr', null, h('td', null, jam(data.waktu[i] * 1000)), data.nilai.map((l) => h('td', null, nilai(l[i])))));
-    badanTabel.replaceChildren(h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, tj('Jam')), seri.map((s) => h('th', { scope: 'col' }, s.nama)))), h('tbody', null, baris)));
+    const n = data.waktu.length, lompat = batang ? 1 : Math.max(1, Math.ceil(n / 24)), baris = [];
+    let akhir = n - 1;
+    while (batang && akhir > 0 && data.nilai.every((l) => l[akhir] == null)) akhir--; // yang belum terjadi tidak ditulis
+    for (let i = akhir; i >= 0; i -= lompat) baris.push(h('tr', null, h('td', null, label(data.waktu[i], true)), data.nilai.map((l) => h('td', null, nilai(l[i])))));
+    badanTabel.replaceChildren(h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, judulLabel), seri.map((s) => h('th', { scope: 'col' }, s.nama)))), h('tbody', null, baris)));
   }
 
   new ResizeObserver(([e]) => {

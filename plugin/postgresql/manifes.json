@@ -1,10 +1,12 @@
 {
 	"id": "postgresql",
 	"nama": "PostgreSQL",
-	"versi": "1.0.0",
+	"versi": "1.1.0",
+	"panel": "1.0.26",
 	"ket": "Database PostgreSQL untuk aplikasi yang tidak bisa memakai MariaDB. Setelannya sudah disesuaikan untuk STB dengan RAM 2 GB. Pemasangan pertama perlu waktu sebentar untuk menyiapkan data.",
 	"kelompok": "database",
 	"jenis": "container",
+	"replikasi": "utama",
 	"ukuran_mb": 360,
 	"ram_mb": 50,
 	"situs": "https://www.postgresql.org",

@@ -36,6 +36,8 @@ type alat struct {
 	folderGo             string // alat bangun Go dan simpanannya
 	folderPHP            string // satu folder untuk tiap seri PHP
 	folderPlugin         string // data tiap plugin
+	folderLokasi         string // tempat disk USB dan NAS dipasang
+	simpananLuar         MesinLokasi
 	folderSkrip          string // skrip plugin jenis alat
 	shell                func(ctx context.Context, kolom, baris int) (Shell, error)
 	folderSistem         string // akar seluruh isi STB untuk pengelola berkas. Kosong: tidak dibuka (mode demo)
@@ -76,6 +78,7 @@ type Panel struct {
 	kunciBun      sync.Mutex // satu pemasangan Bun atau mesin Next.js pada satu waktu
 	kunciPort     sync.Mutex // dipegang sejak port dipilih sampai tercatat, supaya tidak ada dua pemilik
 	kunciSibuk    sync.Mutex
+	kunciSalin    sync.Mutex    // satu pemindahan data pada satu waktu
 	kunciModul    sync.Mutex    // satu pemasangan bagian panel pada satu waktu
 	giliran       chan struct{} // satu perubahan tunnel, alamat publik, atau sertifikat pada satu waktu
 }
@@ -92,11 +95,12 @@ func buatPanel(folder string, x alat) (*Panel, error) {
 	if p.web, err = muatWeb(); err != nil {
 		return nil, err
 	}
+	p.lalin.muat(filepath.Join(folder, "rekap"))
 	p.daftarkan()
 	p.muatSertifikat()
 	p.pulihkanPHP()
 	// Sisa berkas yang terputus saat STB mati mendadak.
-	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(p.folderGo, ".unduh-*"), filepath.Join(p.folderPHP, ".unduh-*"), filepath.Join(p.folderPHP, "*.baru"), filepath.Join(p.folderPHP, "*.lama"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
+	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(folder, "rekap", "*", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(p.folderGo, ".unduh-*"), filepath.Join(p.folderPHP, ".unduh-*"), filepath.Join(p.folderPHP, "*.baru"), filepath.Join(p.folderPHP, "*.lama"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
 		l, _ := filepath.Glob(pola)
 		for _, f := range l {
 			_ = os.RemoveAll(f)
@@ -141,6 +145,11 @@ func (p *Panel) Latar(ctx context.Context) {
 				go p.jagaWifi(ctx)
 			}
 			go p.cekPembaruan(ctx, t)
+			go func() {
+				if err := p.lalin.simpan(false); err != nil {
+					log.Print("rekap lalu lintas tidak tersimpan: ", err)
+				}
+			}()
 		}
 	}
 }
@@ -212,7 +221,7 @@ func (p *Panel) Jalankan(ctx context.Context, o *Pelaku, op *Operasi, isian map[
 		c := Catatan{Pelaku: o.Nama, Lewat: o.Lewat, IP: o.IP, Aksi: op.Judul, Isian: ringkasIsian(op, a)}
 		if t, ok := hasil.(*Tugas); ok {
 			go func() {
-				akhir, e := p.tugas.Tunggu(context.Background(), t.ID, 3*time.Hour)
+				akhir, e := p.tugas.Tunggu(context.Background(), t.ID, 7*time.Hour) // lebih lama dari tugas mana pun
 				p.segarkanFirewall(context.Background())
 				if e == nil && akhir.Galat != "" {
 					e = errors.New(akhir.Galat)
