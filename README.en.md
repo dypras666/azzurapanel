@@ -110,7 +110,9 @@ PostgreSQL and MariaDB can also have replicas, on the same device or on another 
 
 The full guide is in the [wiki](https://github.com/dypras666/azzurapanel/wiki), currently in Indonesian only: [Installing](https://github.com/dypras666/azzurapanel/wiki/Memasang) · [Parts of the panel](https://github.com/dypras666/azzurapanel/wiki/Bagian-panel) · [Plugins](https://github.com/dypras666/azzurapanel/wiki/Plugin) · [Security](https://github.com/dypras666/azzurapanel/wiki/Keamanan) · [Server commands](https://github.com/dypras666/azzurapanel/wiki/Perintah-di-server) · [API and MCP](https://github.com/dypras666/azzurapanel/wiki/API-dan-MCP) · [Development](https://github.com/dypras666/azzurapanel/wiki/Mengembangkan)
 
-Questions in English are welcome in the [issues](https://github.com/dypras666/azzurapanel/issues).
+## Questions and bugs
+
+Ask questions in [Q&A](https://github.com/dypras666/azzurapanel/discussions/categories/q-a), in English or Indonesian. Report bugs in the [issues](https://github.com/dypras666/azzurapanel/issues).
 
 ## License
 
