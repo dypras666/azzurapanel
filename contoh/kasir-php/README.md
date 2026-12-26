@@ -30,7 +30,17 @@ Satu tabel lagi, `migrasi`, mencatat berkas skema yang sudah terpasang.
 
 ## Memasang di AzzuraPanel
 
-Panel belum punya jenis aplikasi PHP, jadi aplikasi ini berjalan sebagai container berisi nginx dan PHP 8.3.
+Butuh AzzuraPanel 1.0.31 atau yang lebih baru, dan server database utama (MariaDB) di menu Database.
+
+1. Di menu Aplikasi, pilih Buat aplikasi, lalu GitHub. Isi alamatnya dengan `https://github.com/dypras666/azzurapanel/tree/main/contoh/kasir-php`.
+2. Pilih jenis "Situs atau API PHP", versi PHP 8.3, dan database MariaDB. Panel membuatkan database beserta sandinya, lalu mengisi `DATABASE_URL`.
+3. Buat, buka alamatnya, lalu buat akun pemilik. Tabelnya dipasang saat itu juga.
+
+Tambahkan variabel `DB_TETAP` berisi `1` di setelan aplikasinya supaya sambungan database dipakai ulang. Kalau alamatnya dibuka ke internet, isi `KASIR_KUNCI_PASANG` sebelum membuat akun pemilik.
+
+### Sebagai container
+
+Untuk panel yang lebih lama, aplikasi ini bisa berjalan di container berisi nginx dan PHP 8.3. Grafik "container" di hasil uji memakai susunan ini.
 
 1. Di menu Database, buat database `kasir`. Pada "Dipakai dari mana?" pilih "Container dan perangkat lain di rumah", lalu catat sandinya.
 2. Taruh isi folder ini di `/srv/kasir-php`.
