@@ -20,6 +20,28 @@
 
 You choose which parts to turn on. Parts you don't use take no RAM.
 
+## What it runs
+
+| For your apps | Versions |
+| --- | --- |
+| PHP | **8.3** and **8.4**, chosen per app. Includes OPcache, Composer 2, and extensions such as MySQL, SQLite, Redis, GD, intl, and SOAP. Works with Laravel |
+| JavaScript and TypeScript | **Bun 1.3.9** up to the latest, chosen per app |
+| Next.js | `standalone` builds, run with **Node.js 24** |
+| Go | **1.27**, built on the device |
+| Rust, C, and others | prebuilt programs for Linux arm64 |
+| Containers | arm64 images from Docker Hub and other registries, with Podman |
+
+| Databases and services | Versions |
+| --- | --- |
+| MariaDB | **11.8** from Debian as the main server. You can add **10.11**, **11.4**, **11.8**, **12.3**, and **13.1**, running side by side |
+| PostgreSQL | **16**, **17**, **18**, and **19** |
+| Valkey (Redis replacement) | **9.2** |
+| Mosquitto (MQTT) | **2.1** |
+| AzzrMySqlRust | a database written in Rust that speaks MySQL 8 |
+| AzzrPgRust | equivalent to PostgreSQL 18, written in Rust, still in beta |
+
+MariaDB and Bun follow their official release lists, so the panel may offer newer versions than this table. Everything in the second table except MariaDB is installed from the **Plugin** page.
+
 ## Supported devices
 
 You need an **arm64 (64-bit)** processor, **Debian 13 (trixie)** or a derivative such as Armbian, and **systemd**. The panel is made for devices with 1 to 2 GB of RAM.

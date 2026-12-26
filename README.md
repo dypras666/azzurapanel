@@ -8,6 +8,28 @@ Panel server yang ringan untuk STB dan server kecil berprosesor arm64. Satu prog
 
 **[Coba demonya di browser](https://dypras666.github.io/azzurapanel/)** · [Live demo in English](https://dypras666.github.io/azzurapanel/en/)
 
+## Yang bisa dijalankan
+
+| Untuk aplikasi | Versi |
+| --- | --- |
+| PHP | **8.3** dan **8.4**, dipilih per aplikasi. Ada OPcache, Composer 2, dan ekstensi seperti MySQL, SQLite, Redis, GD, intl, dan SOAP. Cocok untuk Laravel |
+| JavaScript dan TypeScript | **Bun 1.3.9** sampai yang terbaru, dipilih per aplikasi |
+| Next.js | hasil build `standalone`, dijalankan dengan **Node.js 24** |
+| Go | **1.27**, dibangun langsung di perangkat |
+| Rust, C, dan lainnya | program jadi untuk Linux arm64 |
+| Container | image arm64 dari Docker Hub dan registry lain, lewat Podman |
+
+| Database dan layanan | Versi |
+| --- | --- |
+| MariaDB | **11.8** dari Debian sebagai server utama. Bisa ditambah **10.11**, **11.4**, **11.8**, **12.3**, dan **13.1**, berjalan berdampingan |
+| PostgreSQL | **16**, **17**, **18**, dan **19** |
+| Valkey (pengganti Redis) | **9.2** |
+| Mosquitto (MQTT) | **2.1** |
+| AzzrMySqlRust | database berbahasa MySQL 8 yang ditulis dengan Rust |
+| AzzrPgRust | setara PostgreSQL 18, ditulis dengan Rust, masih beta |
+
+MariaDB dan Bun mengikuti daftar rilis resminya, jadi pilihan di panel bisa lebih baru dari tabel ini. Selain MariaDB, semua database dan layanan di atas dipasang dari halaman **Plugin**.
+
 ## Perangkat yang cocok
 
 Syaratnya tiga: prosesor **arm64 (64-bit)**, sistem **Debian 13 (trixie)** atau turunannya seperti Armbian, dan **systemd**.
