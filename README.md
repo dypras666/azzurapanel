@@ -89,6 +89,10 @@ PHP-nya [dibangun khusus untuk STB](https://github.com/dypras666/azzuraphp-mesin
 
 Rinciannya ada di [wiki](https://github.com/dypras666/azzurapanel/wiki): [Memasang](https://github.com/dypras666/azzurapanel/wiki/Memasang) · [Bagian panel](https://github.com/dypras666/azzurapanel/wiki/Bagian-panel) · [Plugin](https://github.com/dypras666/azzurapanel/wiki/Plugin) · [Keamanan](https://github.com/dypras666/azzurapanel/wiki/Keamanan) · [Perintah di server](https://github.com/dypras666/azzurapanel/wiki/Perintah-di-server) · [API dan MCP](https://github.com/dypras666/azzurapanel/wiki/API-dan-MCP) · [Mengembangkan](https://github.com/dypras666/azzurapanel/wiki/Mengembangkan)
 
+## Tanya jawab
+
+Punya pertanyaan? Tulis di [Q&A](https://github.com/dypras666/azzurapanel/discussions/categories/q-a). Kalau menemukan kesalahan, laporkan di [Issues](https://github.com/dypras666/azzurapanel/issues).
+
 ## Lisensi
 
 [MIT](LICENSE)
