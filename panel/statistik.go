@@ -141,7 +141,8 @@ func milikCgroup(isi string) (jenis, nama, unit string) {
 }
 
 // ringkasPerintah hanya mengambil program dan berkas yang dijalankannya. Isian lain dibuang, karena sering
-// berisi sandi atau token yang tidak boleh ikut terbaca oleh pemegang izin baca.
+// berisi sandi atau token yang tidak boleh ikut terbaca oleh pemegang izin baca. Isian yang memuat spasi bukan nama berkas,
+// misalnya perintah utuh sesudah sh -c.
 func ringkasPerintah(cmdline, nama string) string {
 	f := strings.Split(strings.TrimRight(cmdline, "\x00"), "\x00")
 	if f[0] == "" {
@@ -153,7 +154,7 @@ func ringkasPerintah(cmdline, nama string) string {
 	}
 	out := filepath.Base(f[0])
 	for _, x := range f[1:] {
-		if x == "" || strings.HasPrefix(x, "-") || strings.ContainsAny(x, "=@") {
+		if x == "" || strings.HasPrefix(x, "-") || strings.ContainsAny(x, "=@ \t\n") {
 			continue
 		}
 		if x == "run" || x == "start" { // bun run index.js

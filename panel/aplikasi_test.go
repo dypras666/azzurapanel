@@ -284,6 +284,16 @@ func TestBerkasAplikasi(t *testing.T) {
 	if r, _ := u.web("GET", alamat+"/berkas/isi?jalur=gambar.png", nil); r.StatusCode != 415 {
 		t.Errorf("berkas biner: %d", r.StatusCode)
 	}
+	// Folder vendor hanya disembunyikan kalau buatan Composer, dan nama berkas sesi memuat isi cookie pengunjungnya.
+	ku := filepath.Join(u.p.folderApp, "web-ku")
+	tulisUji(t, ku, map[string]string{"vendor/pustaka.js": "x", "writable/session/ci_sessionrahasia": "x"})
+	if _, isi := u.api("baca", "GET", alamat+"/berkas", nil); !strings.Contains(isi, `"vendor/pustaka.js"`) || strings.Contains(isi, "rahasia") {
+		t.Errorf("daftar berkas: %s", isi)
+	}
+	tulisUji(t, ku, map[string]string{berkasMuat: "x"})
+	if _, isi := u.api("baca", "GET", alamat+"/berkas", nil); strings.Contains(isi, "vendor") {
+		t.Errorf("pustaka Composer ikut didaftar: %s", isi)
+	}
 	// Tautan buatan aplikasi tidak boleh membawa panel keluar dari foldernya.
 	luar := filepath.Join(t.TempDir(), "rahasia.txt")
 	_ = os.WriteFile(luar, []byte("jangan dibaca"), 0o644)

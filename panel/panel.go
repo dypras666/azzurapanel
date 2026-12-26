@@ -100,7 +100,7 @@ func buatPanel(folder string, x alat) (*Panel, error) {
 	p.muatSertifikat()
 	p.pulihkanPHP()
 	// Sisa berkas yang terputus saat STB mati mendadak.
-	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(folder, "rekap", "*", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(p.folderGo, ".unduh-*"), filepath.Join(p.folderPHP, ".unduh-*"), filepath.Join(p.folderPHP, "*.baru"), filepath.Join(p.folderPHP, "*.lama"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
+	for _, pola := range []string{filepath.Join(folder, ".baru-*"), filepath.Join(folder, "aplikasi", ".baru-*"), filepath.Join(folder, "aplikasi", "*.perintah"), filepath.Join(folder, "rekap", "*", ".baru-*"), filepath.Join(p.folderCadangan(), ".sedang-*"), filepath.Join(p.folderBun, ".unduh-*"), filepath.Join(p.folderNext, ".unduh-*"), filepath.Join(p.folderGo, ".unduh-*"), filepath.Join(p.folderPHP, ".unduh-*"), filepath.Join(p.folderPHP, "*.baru"), filepath.Join(p.folderPHP, "*.lama"), filepath.Join(folder, "ssl", ".baru-*"), filepath.Join(folder, "tunnel", ".baru-*"), filepath.Join(folder, "plugin", ".baru-*"), filepath.Join(folder, "plugin", "*.masukan")} {
 		l, _ := filepath.Glob(pola)
 		for _, f := range l {
 			_ = os.RemoveAll(f)

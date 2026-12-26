@@ -84,7 +84,9 @@ func luncurkanPerintah(folder string, env []string) error {
 	}
 	defer f.Close()
 	defer os.RemoveAll(folderKerja + "/cache") // simpanan Composer
-	return x.jalankan(time.Duration(x.Batas)*time.Minute, append(envComposer(folder+"/"+folderKerja), env...), f)
+	// Kalau pemiliknya memasang atau menambah paket dari sini, paket pengembangan tidak ikut.
+	bawaan := append(envComposer(folder+"/"+folderKerja), "COMPOSER_NO_DEV=1")
+	return x.jalankan(time.Duration(x.Batas)*time.Minute, append(bawaan, env...), f)
 }
 
 func (x PerintahApp) jalankan(batas time.Duration, env []string, f *os.File) error {
@@ -164,13 +166,13 @@ func (p *Panel) perintahApp(ctx context.Context, nama string, x PerintahApp) err
 	if !ada {
 		sebab = "perintahnya gagal dijalankan"
 	}
-	return galat(502, "%s. Keluarannya ada di bagian Perintah", sebab)
+	return galat(502, "%s. Keluarannya ada di bagian Perintah", potong(sebab, 300))
 }
 
 func (p *Panel) opsPerintah() []*Operasi {
 	nama := Param{Nama: "nama", Jenis: "string", Ket: "Nama aplikasi", Wajib: true, Pola: polaAplikasi, PolaKet: "pakai huruf kecil, angka, dan tanda hubung, diawali huruf", Maks: 32}
 	return []*Operasi{
-		{ID: "aplikasi_perintah", Judul: "Jalankan perintah di aplikasi", Metode: "POST", Jalur: "/aplikasi/{nama}/perintah", Izin: IzinKelola, Param: []Param{nama,
+		{ID: "aplikasi_perintah", Judul: "Jalankan perintah di aplikasi", Metode: "POST", Jalur: "/aplikasi/{nama}/perintah", Izin: IzinPenuh, Param: []Param{nama, // perintahnya bisa menghapus apa saja milik aplikasinya
 			{Nama: "perintah", Jenis: "string", Ket: "Misalnya php artisan migrate --force. Beberapa perintah disambung dengan &&", Wajib: true, Maks: 2000, Rahasia: true},
 			{Nama: "batas_menit", Jenis: "integer", Ket: "Perintahnya dihentikan kalau belum selesai setelah sekian menit", Min: 1, Maks: maksMenit, Bawaan: menitPerintah}},
 			Ket: "Menjalankan satu perintah di folder aplikasi PHP, dengan PHP, Composer, dan variabel lingkungan aplikasinya, misalnya untuk migrasi database. Berjalan lewat sh sebagai pengguna aplikasi di kotak pasirnya, bukan root. Tidak ada yang bisa menjawab pertanyaan perintahnya, jadi pakai pilihan seperti --force. Berjalan sebagai tugas; keluarannya dibaca dengan aplikasi_perintah_log.",

@@ -49,6 +49,11 @@ func TestFM(t *testing.T) {
 	if !strings.Contains(isi, `"nama":"src"`) {
 		t.Errorf("isi folder aplikasi: %s", isi)
 	}
+	// Nama berkas sesi PHP memuat isi cookie pengunjung yang sedang masuk.
+	tulisUji(t, app, map[string]string{folderKerja + "/sesi/sess_rahasia": "x", folderKerja + "/sesi/lain": "x"})
+	if _, isi := u.api("baca", "GET", "/api/v1/fm?jalur="+q("aplikasi/kasir/"+folderKerja+"/sesi"), nil); strings.Contains(isi, "rahasia") || !strings.Contains(isi, `"nama":"lain"`) {
+		t.Errorf("isi folder sesi: %s", isi)
+	}
 	_, isi = u.web("GET", "/api/v1/fm/isi?jalur="+q("aplikasi/kasir/src/index.ts"), nil)
 	if urai(t, isi)["isi"] != "console.log(1)\n" {
 		t.Errorf("baca: %s", isi)

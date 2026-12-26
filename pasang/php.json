@@ -24,8 +24,7 @@
         "pdo_sqlite": ["pdo"],
         "redis": ["igbinary", "msgpack"],
         "soap": [],
-        "sqlite3": [],
-        "zip": []
+        "sqlite3": []
       }
     },
     "8.4": {
@@ -52,8 +51,7 @@
         "pdo_sqlite": ["pdo"],
         "redis": ["igbinary", "msgpack"],
         "soap": [],
-        "sqlite3": [],
-        "zip": []
+        "sqlite3": []
       }
     }
   }

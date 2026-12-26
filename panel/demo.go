@@ -215,7 +215,11 @@ Selesai dalam 2 detik
 
 // composerDemo meniru Composer: pustakanya cukup satu berkas.
 func composerDemo(ctx context.Context, folder string, f io.Writer) func(arg ...string) error {
-	return func(...string) error {
+	return func(arg ...string) error {
+		if arg[0] != "install" {
+			_, err := fmt.Fprintln(f, "Generating optimized autoload files")
+			return err
+		}
 		var x struct {
 			Packages []struct{ Name, Version string }
 		}
@@ -939,7 +943,7 @@ func registriDemo() error {
 	}))
 	alamatRegistri, nextTeruji = alamat, map[string][]bagianNext{runtime.GOARCH: mesin}
 	goTeruji = map[string]rilisProgram{runtime.GOARCH: {"1.27.5", alamat + "/unduh/go", hex.EncodeToString(capGo[:]), int64(len(isiGo))}}
-	azzuraphpTeruji = map[string]rilisProgram{runtime.GOARCH: {"0.1.0", alamat + "/unduh/azzuraphp", hex.EncodeToString(capPelayan[:]), int64(len(pelayan))}}
+	azzuraphpTeruji = map[string]rilisProgram{runtime.GOARCH: {azzuraphpTeruji["arm64"].versi, alamat + "/unduh/azzuraphp", hex.EncodeToString(capPelayan[:]), int64(len(pelayan))}}
 	composerTeruji = rilisProgram{"2.11.4", alamat + "/unduh/composer.phar", hex.EncodeToString(capComposer[:]), int64(len(isiComposer))}
 	phpTeruji = func() map[string]map[string]rilisPHP { return map[string]map[string]rilisPHP{runtime.GOARCH: php} }
 	return nil

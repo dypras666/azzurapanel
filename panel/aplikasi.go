@@ -274,6 +274,12 @@ func cekJalur(s string) (string, error) {
 	return s, nil
 }
 
+// berkasSesi mengenali berkas sesi PHP dan CodeIgniter. Namanya memuat isi cookie pengunjung yang sedang masuk ke situs itu, jadi
+// tidak ikut di daftar berkas, yang terbuka untuk izin baca.
+func berkasSesi(nama string) bool {
+	return strings.HasPrefix(nama, "sess_") || strings.HasPrefix(nama, "ci_session")
+}
+
 type BerkasApp struct {
 	Jalur  string    `json:"jalur"`
 	Ukuran int64     `json:"ukuran"`
@@ -292,9 +298,12 @@ func (p *Panel) isiFolderApp(nama string) (out []BerkasApp, lebih bool, err erro
 			return nil // folder yang hilang di tengah jalan dilewati
 		}
 		if d.IsDir() {
-			if folderMilikLain[d.Name()] || s == "vendor" { // pustaka Composer
+			if folderMilikLain[d.Name()] || s == "vendor" && adaBerkas(r.FS(), berkasMuat) { // pustaka Composer
 				return fs.SkipDir
 			}
+			return nil
+		}
+		if berkasSesi(d.Name()) {
 			return nil
 		}
 		if len(out) >= maksDaftarIsi {
@@ -415,6 +424,8 @@ func (p *Panel) tulisContoh(nama, contoh string) error {
 
 // ---- memasang dan menjalankan ----
 
+const maksBarisCatatan = 64 << 10
+
 // ikutiCatatan meneruskan catatan pemasangan ke daftar kemajuan tugas selama pemasangan berjalan.
 func (p *Panel) ikutiCatatan(nama string, lapor func(string)) (selesai func() string) {
 	berhenti, beres := make(chan struct{}), make(chan struct{})
@@ -436,11 +447,12 @@ func (p *Panel) ikutiCatatan(nama string, lapor func(string)) (selesai func() st
 		for {
 			baris, lain, ada := strings.Cut(sisa, "\n")
 			if !ada {
+				sisa = sisa[max(0, len(sisa)-maksBarisCatatan):] // keluaran tanpa ganti baris tidak boleh menumpuk di RAM
 				return
 			}
 			sisa = lain
 			if g, ok := strings.CutPrefix(baris, "GAGAL: "); ok {
-				gagal = g
+				gagal = potong(g, 300)
 			} else if baris = strings.TrimSpace(polaWarna.ReplaceAllString(baris, "")); baris != "" {
 				lapor(potong(baris, 200))
 			}
@@ -467,19 +479,24 @@ func (p *Panel) ikutiCatatan(nama string, lapor func(string)) (selesai func() st
 	}
 }
 
-// pasangApp menyiapkan kode aplikasi, lalu menjalankannya.
-func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(string)) (any, error) {
-	var err error
+// pasangMesin memasang yang menjalankan aplikasinya kalau belum ada: Bun, azzuranext, Go, atau PHP.
+func (p *Panel) pasangMesin(ctx context.Context, s *SpekAplikasi, lapor func(string)) error {
 	switch s.Jenis {
 	case "":
-		err = p.pasangBun(ctx, s.Bun, lapor)
+		return p.pasangBun(ctx, s.Bun, lapor)
 	case appNext:
-		err = p.pasangNext(ctx, lapor)
+		return p.pasangNext(ctx, lapor)
 	case appGo:
-		err = p.pasangGo(ctx, lapor)
+		return p.pasangGo(ctx, lapor)
 	case appPHP:
-		err = p.pasangPHP(ctx, s.PHP, lapor)
+		return p.pasangPHP(ctx, s.PHP, lapor)
 	}
+	return nil
+}
+
+// pasangApp menyiapkan kode aplikasi, lalu menjalankannya.
+func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(string)) (any, error) {
+	err := p.pasangMesin(ctx, s, lapor)
 	if err != nil {
 		return nil, err
 	}
@@ -600,9 +617,6 @@ func (p *Panel) databaseApp(ctx context.Context, s *SpekAplikasi, server string)
 		alamat = "localhost" // bagi PHP artinya soket Unix (setelanPHP), yang memakai CPU lebih sedikit daripada TCP
 	}
 	s.Env["DATABASE_URL"] = fmt.Sprintf("mysql://%s:%s@%s:%d/%s", orang, sandi, alamat, port, nama)
-	if s.Jenis == appPHP { // yang dibaca Laravel. Tanpa ini, tabelnya dibuat di SQLite tanpa pemberitahuan
-		s.Env["DB_CONNECTION"], s.Env["DB_URL"] = "mysql", s.Env["DATABASE_URL"]
-	}
 	return func() {
 		c, selesai := context.WithTimeout(context.Background(), 20*time.Second)
 		defer selesai()
@@ -858,12 +872,18 @@ func (p *Panel) opsAplikasi() []*Operasi {
 					}
 					return p.simpanSpek(s)
 				}, func(ctx context.Context, lapor func(string)) (any, error) {
+					siap := p.hasilApp(nama).terpasang()
+					if siap && (s.Jenis != lama.Jenis || s.Bun != lama.Bun || s.PHP != lama.PHP) {
+						// Dengan setelan lama aplikasinya masih bisa dinyalakan, misalnya kalau unduhannya gagal.
+						if err := p.pasangMesin(ctx, s, lapor); err != nil {
+							return nil, errorPertama(p.simpanSpek(&lama), err)
+						}
+					}
 					if s.Port != lama.Port {
 						if err := p.pindahkanPort(ctx, nama, s.Port); err != nil {
 							lapor("Alamat publiknya belum ikut pindah port, dicoba lagi sendiri: " + err.Error())
 						}
 					}
-					siap := p.hasilApp(nama).terpasang()
 					if siap && (s.Jenis != lama.Jenis || s.Bun != lama.Bun || s.PHP != lama.PHP || s.Kompilasi != lama.Kompilasi || s.Jalankan != lama.Jalankan) {
 						return p.pasangApp(ctx, s, lapor)
 					}
@@ -931,7 +951,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 				return map[string]any{"log": l}, err
 			}},
 		{ID: "aplikasi_berkas", Judul: "Daftar berkas aplikasi", Metode: "GET", Jalur: "/aplikasi/{nama}/berkas", Izin: IzinBaca, Param: []Param{nama},
-			Ket: "Berkas di folder aplikasi, tanpa node_modules, vendor, dan .next.",
+			Ket: "Berkas di folder aplikasi, tanpa node_modules, vendor buatan Composer, dan .next.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				if _, err := p.spekApp(a.S("nama")); err != nil {
 					return nil, err

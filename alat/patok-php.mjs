@@ -5,10 +5,11 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
 const REPO = 'dypras666/azzuraphp-mesin';
-// Ekstensi yang bisa tidak dimuat, beserta ekstensi lain yang dibutuhkannya. Yang tidak ada di sini selalu dimuat.
+// Ekstensi yang bisa tidak dimuat, beserta ekstensi lain yang dibutuhkannya. Yang tidak ada di sini selalu dimuat. zip termasuk
+// yang selalu dimuat: Composer membuka paketnya dengan itu, karena STB belum tentu punya unzip.
 const EKSTENSI = {
   apcu: [], bcmath: [], curl: [], fileinfo: [], ftp: [], gd: [], gettext: [], gmp: [], igbinary: [], intl: [], msgpack: [], mysqli: ['mysqlnd'], mysqlnd: [],
-  pdo: [], pdo_mysql: ['mysqlnd', 'pdo'], pdo_sqlite: ['pdo'], redis: ['igbinary', 'msgpack'], soap: [], sqlite3: [], zip: [],
+  pdo: [], pdo_mysql: ['mysqlnd', 'pdo'], pdo_sqlite: ['pdo'], redis: ['igbinary', 'msgpack'], soap: [], sqlite3: [],
 };
 
 const ambil = async (alamat) => {

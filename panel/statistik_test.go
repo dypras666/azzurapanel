@@ -55,6 +55,7 @@ func TestRingkasPerintah(t *testing.T) {
 		{"mysql\x00-uroot\x00-prahasia-sekali\x00toko\x00", "mysql", "mysql toko"},
 		{"curl\x00-H\x00Authorization: Bearer kunci=rahasia\x00https://pengguna:sandi@contoh.test/\x00", "curl", "curl"},
 		{"/usr/bin/python3\x00/srv/alat/kerja.py\x00--token\x00abc\x00", "python3", "python3 kerja.py"},
+		{"/bin/sh\x00-c\x00php artisan down && php artisan pengguna:buat admin rahasia-sekali\x00", "sh", "sh"},
 		{"nginx: worker process\x00", "nginx", "nginx: worker process"},
 		{"php-fpm: pool situs\x00/8.4/php-fpm\x00-F\x00", "php-fpm", "php-fpm: pool situs"},
 		{"php-fpm: master process (/srv/aplikasi/toko/.azzura/fpm.conf)\x00-F\x00", "php-fpm", "php-fpm: master process"},

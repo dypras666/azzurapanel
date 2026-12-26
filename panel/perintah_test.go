@@ -173,6 +173,9 @@ func TestPerintahAplikasi(t *testing.T) {
 			t.Errorf("%s dengan izin baca: %d %s", metode, r.StatusCode, b)
 		}
 	}
+	if r, b := u.api("kelola", "POST", alamat, map[string]any{"perintah": "rm -rf storage"}); r.StatusCode != 403 { // izin kelola tidak boleh menghapus
+		t.Errorf("perintah dengan izin kelola: %d %s", r.StatusCode, b)
+	}
 	time.Sleep(100 * time.Millisecond) // riwayat ditulis di latar
 	for _, j := range []string{"/api/v1/riwayat", "/api/v1/tugas", app, app + "/log?bagian=pasang", app + "/log"} {
 		if r, b := u.api("baca", "GET", j, nil); r.StatusCode != 200 || strings.Contains(b, "sangat-rahasia") {
@@ -210,6 +213,15 @@ func TestPerintahAplikasi(t *testing.T) {
 		t.Errorf("%+v %q", x, log())
 	}
 	u.p.mesin = asli
+	// Titipan yang tertinggal karena panel mati di tengah perintah hilang saat panelnya menyala lagi.
+	titipan := u.p.titipanPerintah("kasir")
+	err := os.WriteFile(titipan, []byte("{}"), 0o600)
+	if _, galat := buatPanel(u.p.folder, u.p.alat); errorPertama(err, galat) != nil {
+		t.Fatal(err, galat)
+	}
+	if _, err := os.Stat(titipan); err == nil {
+		t.Error("titipan perintah tertinggal sesudah panel menyala lagi")
+	}
 
 	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "situs", "sumber": "web"}); x.Keadaan != "selesai" {
 		t.Fatalf("%+v", x)

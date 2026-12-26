@@ -43,9 +43,14 @@ func TestPaketPHP(t *testing.T) {
 				t.Errorf("PHP %s: ekstensi %s butuh %v", seri, n, butuh)
 			}
 		}
-		for _, x := range []string{"curl", "gd", "intl", "pdo_mysql", "mysqli", "zip"} {
+		for _, x := range []string{"curl", "gd", "intl", "pdo_mysql", "mysqli"} {
 			if r.Ekstensi[x] == nil {
 				t.Errorf("PHP %s tanpa %s", seri, x)
+			}
+		}
+		for _, x := range []string{"zip", "openssl", "mbstring", "phar"} { // dibutuhkan Composer
+			if r.Ekstensi[x] != nil {
+				t.Errorf("PHP %s: %s bisa dilepas", seri, x)
 			}
 		}
 	}
@@ -88,7 +93,7 @@ func TestMesinPHP(t *testing.T) {
 	if l, mau := bukaUji(t, folder), []string{"bin/azzuraphp", "composer", "php", "php-fpm", "php.ini", "versi.json"}; !slices.Equal(l, mau) {
 		t.Errorf("isi mesin: %v", l)
 	}
-	if ini, _ := os.ReadFile(filepath.Join(folder, "php.ini")); !strings.Contains(string(ini), "\nazzura.tanpa=${AZZURA_TANPA}\n") {
+	if ini, _ := os.ReadFile(filepath.Join(folder, "php.ini")); !strings.Contains(string(ini), "\nzend.exception_ignore_args=1\nazzura.tanpa=${AZZURA_TANPA}\n") {
 		t.Errorf("%s", ini)
 	}
 	hanya := func(mau ...string) {
@@ -103,7 +108,7 @@ func TestMesinPHP(t *testing.T) {
 		}
 	}
 	hanya("8.3")
-	if l := daftar(); l[1].Versi != "8.3.38" || l[1].Azzuraphp != "0.1.0" || l[1].Ukuran < 1_500_000 || l[1].Usang {
+	if l := daftar(); l[1].Versi != "8.3.38" || l[1].Azzuraphp != azzuraphpAsli["arm64"].versi || l[1].Ukuran < 1_500_000 || l[1].Usang {
 		t.Errorf("%+v", l)
 	}
 	if x := u.selesai("POST", alamat, map[string]any{"seri": "8.3"}); x.Keadaan != "selesai" || len(x.Pesan) != 0 {
@@ -226,6 +231,16 @@ func TestArgPHP(t *testing.T) {
 			t.Errorf("dapat    %s\nharusnya %s", y, x.mau)
 		}
 	}
+	// Laravel ikut pindah begitu DATABASE_URL diganti, kecuali pemiliknya mengisi sendiri yang dibacanya.
+	for _, x := range [][3]string{{"mysql://a:b@127.0.0.1:3307/a", "", "DB_CONNECTION=mysql|DB_URL=mysql://a:b@127.0.0.1:3307/a"}, {"mysql://a", "mysql://b", "DB_CONNECTION=mysql|DB_URL=mysql://b"}, {"postgres://a", "", ""}} {
+		s := SpekAplikasi{Nama: "a", Jenis: appPHP, PHP: "8.3", Env: map[string]string{"DATABASE_URL": x[0]}}
+		if x[1] != "" {
+			s.Env["DB_URL"] = x[1]
+		}
+		if e := slices.DeleteFunc(envAplikasi(s, "/a"), func(v string) bool { return !strings.HasPrefix(v, "DB_") }); strings.Join(e, "|") != x[2] {
+			t.Errorf("%v: %v", x, e)
+		}
+	}
 	if e := envAplikasi(SpekAplikasi{Nama: "a", Jenis: appPHP, PHP: "8.3", Port: 3005, Tanpa: []string{"gd", "intl"}}, "/srv/aplikasi/a"); !slices.Contains(e, "PATH=/opt/azzurapanel/php/8.3:/usr/local/bin:/usr/bin:/bin") || !slices.Contains(e, "PORT=3005") || !slices.Contains(e, "AZZURA_TANPA=gd,intl") {
 		t.Errorf("%q", e)
 	}
@@ -237,7 +252,7 @@ func TestTanpaEkstensi(t *testing.T) {
 		"":                             "",
 		"intl":                         "intl",
 		"mysqlnd":                      "", // masih dibutuhkan mysqli dan pdo_mysql
-		"zip gd zip":                   "gd zip",
+		"gd ftp gd":                    "ftp gd",
 		"mysqli pdo_mysql mysqlnd pdo": "mysqli mysqlnd pdo_mysql", // pdo masih dibutuhkan pdo_sqlite
 		"igbinary redis":               "igbinary redis",
 		"igbinary msgpack":             "",
@@ -248,6 +263,9 @@ func TestTanpaEkstensi(t *testing.T) {
 	}
 	if _, err := tanpaEkstensi("8.3", []string{"intl", "json"}); err == nil || !strings.Contains(err.Error(), "ekstensi json tidak ada di PHP 8.3") {
 		t.Errorf("%v", err)
+	}
+	if x, err := tanpaEkstensi("8.2", []string{"gd"}); err != nil || len(x) != 1 {
+		t.Errorf("setelan aplikasi dengan seri yang tidak dibawa lagi harus tetap bisa disimpan: %v %v", x, err)
 	}
 }
 
@@ -316,7 +334,7 @@ func TestAplikasiPHP(t *testing.T) {
 		}
 		return a
 	}
-	if a := lihat(); a.Hasil == nil || a.Hasil.Berkas != "public" || a.Mesin["php"] != "8.3.38" || a.Mesin["azzuraphp"] != "0.1.0" {
+	if a := lihat(); a.Hasil == nil || a.Hasil.Berkas != "public" || a.Mesin["php"] != "8.3.38" || a.Mesin["azzuraphp"] != azzuraphpAsli["arm64"].versi {
 		t.Errorf("%+v", a)
 	}
 	if _, isi := u.web("GET", alamat+"/berkas", nil); !strings.Contains(isi, `"public/index.php"`) || strings.Contains(isi, "vendor") {
@@ -332,6 +350,14 @@ func TestAplikasiPHP(t *testing.T) {
 	if a := lihat(); x.Keadaan != "selesai" || strings.Contains(strings.Join(x.Pesan, "|"), "Folder web") || !slices.Equal(a.Tanpa, []string{"curl", "intl"}) || a.Pekerja != 8 {
 		t.Errorf("%+v %+v", x, a)
 	}
+	// Kalau PHP yang baru gagal dipasang, aplikasinya tetap memakai yang lama.
+	asli := u.p.mesin
+	u.p.mesin = mesinTakLulus{asli}
+	x = u.selesai("PUT", alamat, map[string]any{"php": "8.4", "pekerja": 9})
+	if a := lihat(); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "tidak lulus uji") || a.PHP != "8.3" || a.Pekerja != 8 {
+		t.Errorf("%+v %+v", x, a)
+	}
+	u.p.mesin = asli
 	x = u.selesai("PUT", alamat, map[string]any{"php": "8.4"})
 	if a := lihat(); x.Keadaan != "selesai" || !strings.Contains(strings.Join(x.Pesan, "|"), "Mengunduh PHP 8.4.29") || a.Pekerja != 8 || a.Mesin["php"] != "8.4.29" || len(a.Tanpa) != 2 {
 		t.Errorf("%+v %+v", x, a)
@@ -343,7 +369,8 @@ func TestAplikasiPHP(t *testing.T) {
 	if r, isi := u.web("DELETE", "/api/v1/php/8.4", nil); r.StatusCode != 409 || !strings.Contains(isi, "masih dipakai kasir") {
 		t.Errorf("%d %s", r.StatusCode, isi)
 	}
-	for isi, kata := range map[string]string{`{"port":0}`: "harus punya port", `{"php":"7.4"}`: "Yang bisa dipakai", `{"tanpa_ekstensi":["pcre"]}`: "Pilihannya: apcu, ", `{"tanpa_ekstensi":["a,b"]}`: "contoh yang benar intl"} {
+	for isi, kata := range map[string]string{`{"port":0}`: "harus punya port", `{"php":"7.4"}`: "Yang bisa dipakai", `{"tanpa_ekstensi":["pcre"]}`: "Pilihannya: apcu, ", `{"tanpa_ekstensi":["a,b"]}`: "contoh yang benar intl",
+		`{"env":{"DATABASE_URL":"mysql://a:b@localhost:3307/toko"}}`: "di DATABASE_URL, localhost selalu berarti server MariaDB utama. Untuk port 3307, tulis 127.0.0.1"} {
 		if r, b := u.web("PUT", alamat, urai(t, isi)); r.StatusCode != 400 || !strings.Contains(b, kata) {
 			t.Errorf("%s: %d %s", isi, r.StatusCode, b)
 		}
@@ -351,8 +378,8 @@ func TestAplikasiPHP(t *testing.T) {
 	if x := u.selesai("POST", "/api/v1/aplikasi", map[string]any{"nama": "dari-github", "jenis": "php", "sumber": "github", "github": "https://github.com/contoh/toko", "database": serverUtama}); x.Keadaan != "selesai" {
 		t.Errorf("%+v", x)
 	}
-	if s, err := u.p.spekApp("dari-github"); err != nil || !strings.HasPrefix(s.Env["DATABASE_URL"], "mysql://dari_github:") || !strings.HasSuffix(s.Env["DATABASE_URL"], "@localhost:3306/dari_github") || s.Env["DB_URL"] != s.Env["DATABASE_URL"] || s.Env["DB_CONNECTION"] != "mysql" {
-		t.Errorf("%v %+v", err, s) // lewat soket Unix, juga untuk Laravel
+	if s, err := u.p.spekApp("dari-github"); err != nil || !strings.HasPrefix(s.Env["DATABASE_URL"], "mysql://dari_github:") || !strings.HasSuffix(s.Env["DATABASE_URL"], "@localhost:3306/dari_github") || s.Env["DB_URL"] != "" {
+		t.Errorf("%v %+v", err, s) // lewat soket Unix
 	}
 	if x := u.selesai("PUT", "/api/v1/aplikasi/dari-github", map[string]any{"jenis": "bun", "bun": "1.5.0"}); x.Keadaan != "gagal" { // kodenya PHP, jadi Bun tidak menemukan berkas utamanya
 		t.Errorf("%+v", x)

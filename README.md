@@ -71,7 +71,7 @@ Alat bangunnya diunduh sekali dan memakai 112 MB penyimpanan. Bangun pertama but
 
 ## Contoh: situs PHP
 
-Arsipkan folder proyeknya menjadi `.zip` atau `.tar.gz`, lalu unggah di halaman **Aplikasi** (Buat aplikasi, lalu Aplikasi PHP), atau ambil dari GitHub. Yang dibuka ke pengunjung hanya folder `public`, atau folder lain yang diisi di kolom Folder web.
+Arsipkan folder proyeknya menjadi `.zip` atau `.tar.gz`, lalu unggah di halaman **Aplikasi** (Buat aplikasi, lalu Aplikasi PHP), atau ambil dari GitHub. Yang dibuka ke pengunjung hanya folder `public`, atau folder lain yang diisi di kolom Folder web. Kalau index-nya tidak ada di `public`, yang dibuka folder utamanya, jadi jangan menaruh cadangan database di sana.
 
 Proyek yang memakai Composer boleh tanpa folder `vendor`. Pustakanya dipasang di STB, dan baru dipasang ulang kalau `composer.json` atau `composer.lock` berubah. Laravel dengan 78 paket selesai dalam setengah menit dan memakai 96 MB RAM di HG680P. Sertakan `composer.lock` supaya versinya sama dengan di PC dan tidak perlu disusun dulu di STB. Kalau tampilannya memakai Vite, sertakan juga `public/build` hasil `npm run build`, karena bagian itu tidak dibangun di STB.
 

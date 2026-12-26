@@ -22,9 +22,9 @@ const (
 
 var mcpLama = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
 
-const petunjukMCP = "AzzuraPanel mengelola satu server kecil (STB Linux arm64): aplikasi Bun, database MariaDB, container Podman, serta alamat internet, DNS, dan sertifikat SSL lewat Cloudflare. " +
+const petunjukMCP = "AzzuraPanel mengelola satu server kecil (STB Linux arm64): aplikasi Bun, PHP, dan Go, database MariaDB, container Podman, serta alamat internet, DNS, dan sertifikat SSL lewat Cloudflare. " +
 	"Kalau ada keluhan, mulai dari server_periksa. Pekerjaan panjang mengembalikan tugas: kalau keadaannya masih \"jalan\", panggil tugas_lihat dengan id-nya sampai selesai. " +
-	"RAM-nya terbatas. Untuk kode JavaScript atau TypeScript pakai aplikasi_buat, karena jauh lebih hemat daripada container. Untuk program lain pakai container dengan batas memori dan image yang tersedia untuk arm64. " +
+	"RAM-nya terbatas. Untuk kode JavaScript, TypeScript, PHP, atau Go pakai aplikasi_buat, karena jauh lebih hemat daripada container. Untuk program lain pakai container dengan batas memori dan image yang tersedia untuk arm64. " +
 	"Menulis kode aplikasi: aplikasi_tulis untuk tiap berkas, lalu aplikasi_pasang supaya dipasang dan dinyalakan ulang. Programnya harus memakai port dari variabel PORT. Kalau gagal, baca aplikasi_log. Migrasi database dan perintah lain di aplikasi PHP dijalankan dengan aplikasi_perintah. " +
 	"Aplikasi menghubungi database di 127.0.0.1, container di host.containers.internal, port 3306 untuk server utama. Server MariaDB lain punya versi dan port sendiri, lihat mariadb_daftar. " +
 	"Sandi dari database_buat hanya muncul sekali, jadi sampaikan ke pengguna. " +

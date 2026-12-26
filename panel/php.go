@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -74,13 +75,14 @@ func daftarAlatPHP() []alatPHP {
 	return []alatPHP{{"azzuraphp", "bin/azzuraphp", azzuraphpTeruji[runtime.GOARCH]}, {"Composer", "composer", composerTeruji}}
 }
 
-// sidik berganti kalau PHP atau salah satu alatnya diganti, walau versi PHP-nya tetap, misalnya karena OpenSSL di dalamnya diperbarui.
+// sidik berganti kalau PHP, salah satu alatnya, atau php.ini-nya diganti, walau versi PHP-nya tetap, misalnya karena OpenSSL di
+// dalamnya diperbarui.
 func (r rilisPHP) sidik(alat ...alatPHP) string {
 	h := sha256.New()
 	for _, x := range alat {
 		_, _ = io.WriteString(h, x.cap)
 	}
-	_, _ = io.WriteString(h, r.Cap)
+	_, _ = io.WriteString(h, r.Cap+setelanPHP)
 	return hex.EncodeToString(h.Sum(nil)[:6])
 }
 
@@ -109,6 +111,9 @@ func adaPHP(seri string) error {
 // tetap harus dimuat.
 func tanpaEkstensi(seri string, tanpa []string) ([]string, error) {
 	semua := phpTeruji()[runtime.GOARCH][seri].Ekstensi
+	if semua == nil {
+		return tanpa, nil // seri yang tidak dibawa lagi oleh panel ini. Pilihan yang sudah tersimpan dibiarkan
+	}
 	for _, n := range tanpa {
 		if _, ada := semua[n]; !ada {
 			return nil, galat(400, "ekstensi %s tidak ada di PHP %s, atau selalu dimuat. Pilihannya: %s", n, seri, strings.Join(slices.Sorted(maps.Keys(semua)), ", "))
@@ -217,6 +222,10 @@ func (p *Panel) pasangPHP(ctx context.Context, seri string, lapor func(string)) 
 	}
 	// Kalau yang berganti hanya azzuraphp atau Composer, PHP-nya tidak diunduh lagi.
 	if kini.Paket != t.Paket || os.Link(filepath.Join(akhir, "php"), filepath.Join(baru, "php")) != nil {
+		// Diperiksa sekarang, supaya ruang yang kurang tidak baru ketahuan setelah PHP-nya selesai diunduh.
+		if _, _, sisa, err := ukurDisk(p.folderPHP); err == nil && sisa < 300<<20 {
+			return galat(507, "penyimpanan STB tinggal %d MB, tidak cukup untuk memasang %s", sisa>>20, "PHP")
+		}
 		if err = ambil("PHP", "php", rilisProgram{r.Versi, r.Alamat, r.Cap, r.Ukuran}, "php"); err == nil {
 			err = pindahAlamat(filepath.Join(baru, "php"))
 		}
@@ -266,12 +275,14 @@ var (
 )
 
 // setelanPHP adalah php.ini semua aplikasi: letak sertifikat dan soket MariaDB di Debian, dan ekstensi yang dilewati menurut
-// variabel yang diisi peluncur. Setelan untuk situsnya diatur azzuraphp.
+// variabel yang diisi peluncur. Jejak galat ditulis tanpa isian fungsinya, karena log terbuka untuk izin baca dan isiannya bisa
+// berupa sandi. Setelan untuk situsnya diatur azzuraphp.
 const setelanPHP = `; Dibuat AzzuraPanel. Setelan untuk satu aplikasi ditulis di berkas .user.ini di folder webnya.
 openssl.cafile=/etc/ssl/certs/ca-certificates.crt
 curl.cainfo=/etc/ssl/certs/ca-certificates.crt
 mysqli.default_socket=/run/mysqld/mysqld.sock
 pdo_mysql.default_socket=/run/mysqld/mysqld.sock
+zend.exception_ignore_args=1
 azzura.tanpa=${` + tanpaPHP + `}
 `
 
@@ -374,6 +385,11 @@ func (p *Panel) opsPHP() []*Operasi {
 func (s *SpekAplikasi) cekPHP() error {
 	if s.Jenis == appPHP && s.Port == 0 {
 		return galat(400, "aplikasi PHP harus punya port")
+	}
+	for k, v := range s.Env { // bagi PHP, localhost artinya soket server utama, apa pun portnya
+		if u, err := url.Parse(v); s.Jenis == appPHP && err == nil && u.Scheme == "mysql" && u.Hostname() == "localhost" && u.Port() != "" && u.Port() != strconv.Itoa(PortDB) {
+			return galat(400, "di %s, localhost selalu berarti server MariaDB utama. Untuk port %s, tulis 127.0.0.1", k, u.Port())
+		}
 	}
 	return nil
 }

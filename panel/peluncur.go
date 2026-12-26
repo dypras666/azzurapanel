@@ -151,6 +151,10 @@ func envAplikasi(s SpekAplikasi, folder string) []string {
 	case appPHP:
 		m["PATH"] = FolderPHP + "/" + s.PHP + ":/usr/local/bin:/usr/bin:/bin" // perintah php untuk skrip yang memanggilnya
 		m[tanpaPHP] = strings.Join(s.Tanpa, ",")
+		// Laravel membaca dua nama ini. Tanpa itu, tabelnya dibuat di SQLite tanpa pemberitahuan.
+		if u := s.Env["DATABASE_URL"]; strings.HasPrefix(u, "mysql://") {
+			m["DB_CONNECTION"], m["DB_URL"] = "mysql", u
+		}
 	}
 	for k, v := range s.Env {
 		m[k] = v
