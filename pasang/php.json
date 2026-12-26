@@ -3,8 +3,8 @@
     "8.3": {
       "versi": "8.3.38",
       "alamat": "https://github.com/dypras666/azzuraphp-mesin/releases/download/v2026.12.25/php-8.3.38-linux-arm64.tar.gz",
-      "ukuran": 28881026,
-      "sha256": "152d7512d6e6d48ac10085ca4a6f69b1a4b6f735213b224413b29ff2200540e1",
+      "ukuran": 28872162,
+      "sha256": "9970ad28b095f7696e4974e2b02980e3ab737234d38904e8d528d8527ffd52a8",
       "ekstensi": {
         "apcu": [],
         "bcmath": [],
@@ -30,8 +30,8 @@
     "8.4": {
       "versi": "8.4.29",
       "alamat": "https://github.com/dypras666/azzuraphp-mesin/releases/download/v2026.12.25/php-8.4.29-linux-arm64.tar.gz",
-      "ukuran": 29551552,
-      "sha256": "6fc5fd4b4ed57ef3269188e0ff8e2c6c977b0e62a9b0ad342cca356fc7ea93d6",
+      "ukuran": 29551546,
+      "sha256": "822d9098b8050b697b6128a92e9da0d3eef2345c78d2392c1dc7fd7330699359",
       "ekstensi": {
         "apcu": [],
         "bcmath": [],
