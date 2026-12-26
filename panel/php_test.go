@@ -83,7 +83,7 @@ func TestMesinPHP(t *testing.T) {
 		}
 		return l
 	}
-	if l := daftar(); len(l) != 2 || l[0].Seri != "8.4" || l[1].Seri != "8.3" || l[1].Versi != "" || l[1].Tersedia != "8.3.38" || l[1].Usang || l[1].Dipakai == nil {
+	if l := daftar(); len(l) != 4 || l[0].Seri != "8.6" || l[1].Seri != "8.5" || l[2].Seri != "8.4" || l[3].Seri != "8.3" || l[3].Versi != "" || l[3].Tersedia != "8.3.38" || l[3].Usang || l[3].Dipakai == nil {
 		t.Errorf("%+v", l)
 	}
 	if x := u.selesai("POST", alamat, map[string]any{"seri": "8.3"}); x.Keadaan != "selesai" || !strings.Contains(strings.Join(x.Pesan, "|"), "Menguji PHP 8.3.38") {
@@ -108,7 +108,7 @@ func TestMesinPHP(t *testing.T) {
 		}
 	}
 	hanya("8.3")
-	if l := daftar(); l[1].Versi != "8.3.38" || l[1].Azzuraphp != azzuraphpAsli["arm64"].versi || l[1].Ukuran < 1_500_000 || l[1].Usang {
+	if l := daftar(); l[3].Versi != "8.3.38" || l[3].Azzuraphp != azzuraphpAsli["arm64"].versi || l[3].Ukuran < 1_500_000 || l[3].Usang {
 		t.Errorf("%+v", l)
 	}
 	if x := u.selesai("POST", alamat, map[string]any{"seri": "8.3"}); x.Keadaan != "selesai" || len(x.Pesan) != 0 {
@@ -119,7 +119,7 @@ func TestMesinPHP(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "versi.json"), []byte(lama), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if l := daftar(); !l[1].Usang {
+	if l := daftar(); !l[3].Usang {
 		t.Errorf("%+v", l)
 	}
 	asli := u.p.mesin
@@ -157,7 +157,7 @@ func TestMesinPHP(t *testing.T) {
 			t.Errorf("%s tidak terganti: %v %v", a.nama, st, err)
 		}
 	}
-	if l := daftar(); l[1].Usang || l[1].Ukuran != ukuran || !slices.Equal(bukaUji(t, folder), utuh) {
+	if l := daftar(); l[3].Usang || l[3].Ukuran != ukuran || !slices.Equal(bukaUji(t, folder), utuh) {
 		t.Errorf("%+v", l)
 	}
 	hanya("8.3")
@@ -171,11 +171,11 @@ func TestMesinPHP(t *testing.T) {
 			t.Fatal(nama, err, galat)
 		}
 		hanya("8.3")
-		if l := daftar(); l[1].Versi != "8.3.38" || !slices.Equal(bukaUji(t, folder), utuh) {
+		if l := daftar(); l[3].Versi != "8.3.38" || !slices.Equal(bukaUji(t, folder), utuh) {
 			t.Errorf("%s: %+v", nama, l)
 		}
 	}
-	if x := u.selesai("POST", alamat, map[string]any{"seri": "7.4"}); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "Yang bisa dipakai: 8.4, 8.3") {
+	if x := u.selesai("POST", alamat, map[string]any{"seri": "7.4"}); x.Keadaan != "gagal" || !strings.Contains(x.Galat, "Yang bisa dipakai: 8.6, 8.5, 8.4, 8.3") {
 		t.Errorf("%+v", x)
 	}
 	if r, isi := u.web("DELETE", alamat+"/8.3", nil); r.StatusCode != 200 {
@@ -279,7 +279,7 @@ func TestAplikasiPHP(t *testing.T) {
 	}{
 		{map[string]any{"sumber": "web"}, "aplikasi Bun"},
 		{map[string]any{"sumber": "kosong", "port": 0}, "harus punya port"},
-		{map[string]any{"sumber": "kosong", "php": "7.4"}, "Yang bisa dipakai: 8.4, 8.3"},
+		{map[string]any{"sumber": "kosong", "php": "7.4"}, "Yang bisa dipakai: 8.6, 8.5, 8.4, 8.3"},
 		{map[string]any{"sumber": "kosong", "php": "8.3.38"}, "contoh yang benar 8.3"},
 		{map[string]any{"sumber": "kosong", "pekerja": 33}, "pekerja"},
 	} {

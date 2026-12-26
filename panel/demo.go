@@ -920,7 +920,7 @@ func registriDemo() error {
 	arsip["/unduh/composer.phar"] = isiComposer
 	capComposer := sha256.Sum256(isiComposer)
 	php := map[string]rilisPHP{}
-	for seri, versi := range map[string]string{"8.3": "8.3.38", "8.4": "8.4.29"} {
+	for seri, versi := range map[string]string{"8.3": "8.3.38", "8.4": "8.4.29", "8.5": "8.5.14", "8.6": "8.6.1"} {
 		isi := tarDemo(map[string]string{"lisensi.txt": "contoh", "php": strings.Repeat("bukan PHP "+versi+" sungguhan\n", 40000)})
 		h := sha256.Sum256(isi)
 		arsip["/unduh/php-"+versi] = isi

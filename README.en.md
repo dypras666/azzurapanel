@@ -124,7 +124,7 @@ Projects that use Composer don't need to include the `vendor` folder. The librar
 
 Run commands such as `php artisan migrate --force` in the **Command** section of the app's page. They run as the app's own user in its sandbox, not as root. A new Laravel project still needs an encryption key and database tables, and the commands that create them are already filled in there. If you choose a MariaDB database when you create the app, Laravel uses it right away. Otherwise it uses SQLite.
 
-PHP 8.3 and 8.4 are available with OPcache and the common extensions, including MySQL, GD, and intl. Sites are served by [azzuraphp](https://github.com/dypras666/azzuraphp/blob/main/README.en.md) without a container or nginx, and `.htaccess` rules are applied. PHP workers start when a visitor arrives and stop after one idle minute.
+PHP 8.3, 8.4, 8.5, and 8.6 are available with OPcache and the common extensions, including MySQL, GD, and intl. Sites are served by [azzuraphp](https://github.com/dypras666/azzuraphp/blob/main/README.en.md) without a container or nginx, and `.htaccess` rules are applied. PHP workers start when a visitor arrives and stop after one idle minute.
 
 PHP itself is [built for TV boxes](https://github.com/dypras666/azzuraphp-mesin). Turn off the extensions that an app doesn't use in its settings to save RAM.
 

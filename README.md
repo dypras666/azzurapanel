@@ -99,7 +99,7 @@ Proyek yang memakai Composer boleh tanpa folder `vendor`. Pustakanya dipasang di
 
 Perintah seperti `php artisan migrate --force` dijalankan dari bagian **Perintah** di halaman aplikasinya, sebagai pengguna aplikasi di kotak pasirnya, bukan root. Proyek Laravel yang baru dipasang masih butuh kunci enkripsi dan tabel database. Perintah untuk membuat keduanya sudah terisi di sana. Kalau database MariaDB dipilih saat aplikasinya dibuat, Laravel langsung memakainya. Kalau tidak, yang dipakai SQLite.
 
-Tersedia PHP 8.3 dan 8.4 dengan OPcache dan ekstensi yang lazim, termasuk MySQL, GD, dan intl. Situsnya dilayani [azzuraphp](https://github.com/dypras666/azzuraphp) tanpa container dan tanpa nginx, dan aturan di `.htaccess` ikut dijalankan. Pekerja PHP dinyalakan saat ada pengunjung, lalu dihentikan setelah satu menit menganggur.
+Tersedia PHP 8.3, 8.4, 8.5, dan 8.6 dengan OPcache dan ekstensi yang lazim, termasuk MySQL, GD, dan intl. Situsnya dilayani [azzuraphp](https://github.com/dypras666/azzuraphp) tanpa container dan tanpa nginx, dan aturan di `.htaccess` ikut dijalankan. Pekerja PHP dinyalakan saat ada pengunjung, lalu dihentikan setelah satu menit menganggur.
 
 PHP-nya [dibangun khusus untuk STB](https://github.com/dypras666/azzuraphp-mesin). Ekstensi yang tidak dipakai bisa dilepas di setelan aplikasinya supaya RAM-nya lebih hemat.
 
