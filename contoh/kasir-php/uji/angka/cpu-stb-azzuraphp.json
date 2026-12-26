@@ -1,0 +1,17 @@
+{
+ "nama": "STB, azzuraphp",
+ "php": "8.3.38",
+ "mesin": "aarch64",
+ "sistem": "Linux",
+ "aman_utas": true,
+ "opcache": true,
+ "ms": {
+  "Hitungan": 127.03,
+  "Array dan urut": 749.16,
+  "Teks dan regex": 229.52,
+  "JSON": 391.08,
+  "Objek dan fungsi": 570,
+  "Sidik SHA-256": 550.62,
+  "Kata sandi (bcrypt)": 158.57
+ }
+}

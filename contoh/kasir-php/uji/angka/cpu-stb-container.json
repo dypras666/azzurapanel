@@ -1,0 +1,17 @@
+{
+ "nama": "STB, container",
+ "php": "8.3.38",
+ "mesin": "aarch64",
+ "sistem": "Linux",
+ "aman_utas": false,
+ "opcache": true,
+ "ms": {
+  "Hitungan": 132.16,
+  "Array dan urut": 709.68,
+  "Teks dan regex": 233.53,
+  "JSON": 397.94,
+  "Objek dan fungsi": 505.18,
+  "Sidik SHA-256": 570.32,
+  "Kata sandi (bcrypt)": 184.69
+ }
+}

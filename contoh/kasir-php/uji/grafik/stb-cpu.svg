@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="410" height="190" viewBox="0 0 410 190" role="img">
+<title>CPU STB</title><style>
+text{font:13px system-ui,-apple-system,"Segoe UI",sans-serif;fill:#191919}
+.judul{font-size:14px;font-weight:600}.angka{font-weight:600}.besar{font-size:28px;font-weight:600}.redup{fill:#666;font-size:12px}
+.alas{fill:#fff;stroke:#e7e7e7}.kisi{stroke:#e7e7e7}.sumbu{stroke:#c2c2c2}.tunjuk{stroke:#949494;fill:none}
+.w0{fill:#949494}.w1{fill:#257de0}.w2{fill:#f47230}.w3{fill:#00b894}.w4{fill:#f2a600}.w5{fill:#ee7fac}
+.g{stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}.g1{stroke:#257de0}.g2{stroke:#f47230}.g3{stroke:#00b894}.g4{stroke:#f2a600}.g5{stroke:#ee7fac}.titik{stroke:#fff;stroke-width:2}
+@media(prefers-color-scheme:dark){text{fill:#efefef}.redup{fill:#9c9c9c}.alas{fill:#0d1117;stroke:#303030}.kisi{stroke:#303030}.sumbu{stroke:#474747}.tunjuk{stroke:#757575}
+.w0{fill:#757575}.w1{fill:#338ced}.w2{fill:#e76624}.w3{fill:#00a888}.w4{fill:#d28e05}.w5{fill:#e24d8b}.g1{stroke:#338ced}.g2{stroke:#e76624}.g3{stroke:#00a888}.g4{stroke:#d28e05}.g5{stroke:#e24d8b}.titik{stroke:#0d1117}}
+</style>
+<rect class="alas" x=".5" y=".5" width="409" height="189" rx="8"/>
+<text x="16" y="28" class="judul">CPU STB</text><text x="394" y="28" class="redup" text-anchor="end">% dari empat inti</text>
+<path class="w1" d="M41.8 150v-28a4 4 0 0 1 4 -4h16a4 4 0 0 1 4 4v28z"><title>1 kasir: 36 % dari empat inti</title></path><text x="53.8" y="111" class="angka" text-anchor="middle">36</text><text x="53.8" y="167" class="redup" text-anchor="middle">1</text><path class="w1" d="M117.4 150v-79.6a4 4 0 0 1 4 -4h16a4 4 0 0 1 4 4v79.6z"><title>5 kasir: 94 % dari empat inti</title></path><text x="129.4" y="59.4" class="angka" text-anchor="middle">94</text><text x="129.4" y="167" class="redup" text-anchor="middle">5</text><path class="w1" d="M193 150v-84a4 4 0 0 1 4 -4h16a4 4 0 0 1 4 4v84z"><title>10 kasir: 99 % dari empat inti</title></path><text x="205" y="55" class="angka" text-anchor="middle">99</text><text x="205" y="167" class="redup" text-anchor="middle">10</text><path class="w1" d="M268.6 150v-84a4 4 0 0 1 4 -4h16a4 4 0 0 1 4 4v84z"><title>25 kasir: 99 % dari empat inti</title></path><text x="280.6" y="55" class="angka" text-anchor="middle">99</text><text x="280.6" y="167" class="redup" text-anchor="middle">25</text><path class="w1" d="M344.2 150v-84a4 4 0 0 1 4 -4h16a4 4 0 0 1 4 4v84z"><title>50 kasir: 99 % dari empat inti</title></path><text x="356.2" y="55" class="angka" text-anchor="middle">99</text><text x="356.2" y="167" class="redup" text-anchor="middle">50</text><path class="sumbu" d="M16 150.5H394"/><text x="205" y="183" class="redup" text-anchor="middle">kasir serentak</text>
+</svg>

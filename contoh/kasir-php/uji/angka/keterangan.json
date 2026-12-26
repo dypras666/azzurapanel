@@ -1,0 +1,184 @@
+{
+ "server": {
+  "STB, container": {
+   "Perangkat": "HG680P, Amlogic S905X 4 inti, RAM 2 GB",
+   "PHP": "8.3.38 FPM, 6 pekerja, OPcache",
+   "Server web": "nginx, container Podman",
+   "Database": "MariaDB 11.8.9 lewat jaringan container",
+   "Sambungan database": "tetap",
+   "Penyimpanan": "microSD",
+   "Saat diuji": "sambil melayani situs dan aplikasi lain"
+  },
+  "STB, azzuraphp": {
+   "Perangkat": "HG680P, Amlogic S905X 4 inti, RAM 2 GB",
+   "PHP": "8.3.38 FPM, paling banyak 6 pekerja, OPcache",
+   "Server web": "azzuraphp 0.2.0, tanpa container",
+   "Database": "MariaDB 11.8.9 lewat soket Unix",
+   "Sambungan database": "tetap",
+   "Penyimpanan": "microSD",
+   "Saat diuji": "sambil melayani situs dan aplikasi lain"
+  },
+  "PC, Laragon apa adanya": {
+   "Perangkat": "Ryzen 5 5500 6 inti, RAM 32 GB",
+   "PHP": "8.3.13, tanpa OPcache",
+   "Server web": "Apache 2.4.62, 150 utas",
+   "Database": "MySQL 8.0.30",
+   "Sambungan database": "baru tiap permintaan",
+   "Penyimpanan": "HDD",
+   "Saat diuji": "5 dari 12 utas dipakai proses lain"
+  },
+  "PC, setelan sama dengan STB": {
+   "Perangkat": "Ryzen 5 5500 6 inti, RAM 32 GB",
+   "PHP": "8.3.13, OPcache",
+   "Server web": "Apache 2.4.62, 64 utas",
+   "Database": "MySQL 8.0.30",
+   "Sambungan database": "tetap",
+   "Penyimpanan": "HDD",
+   "Saat diuji": "5 dari 12 utas dipakai proses lain"
+  }
+ },
+ "sumber": {
+  "serentak": [
+   1,
+   5,
+   10,
+   25,
+   50
+  ],
+  "cpu": [
+   36,
+   94,
+   99,
+   99,
+   99
+  ],
+  "cpu_wadah": [
+   21,
+   70,
+   76,
+   73,
+   68
+  ],
+  "cpu_mariadb": [
+   61,
+   226,
+   232,
+   221,
+   208
+  ],
+  "ram_mb": [
+   30.5,
+   30.5,
+   31,
+   31.4,
+   31.7
+  ],
+  "sisa_mb": [
+   688,
+   687,
+   686,
+   685,
+   685
+  ],
+  "situs_ms": [
+   5.7,
+   9,
+   10,
+   10,
+   11.1
+  ],
+  "suhu": [
+   64,
+   68,
+   69,
+   70,
+   71
+  ]
+ },
+ "kueri": [
+  [
+   "Neraca",
+   2219,
+   521
+  ],
+  [
+   "Laba rugi, 90 hari",
+   1702,
+   360
+  ],
+  [
+   "Penjualan per produk, 90 hari",
+   1542,
+   1039
+  ],
+  [
+   "Analisis ABC, 90 hari",
+   1194,
+   1062
+  ],
+  [
+   "Layar awal kasir",
+   522,
+   61
+  ],
+  [
+   "Buku besar satu akun, 90 hari",
+   346,
+   192
+  ],
+  [
+   "Daftar transfer",
+   199,
+   153
+  ],
+  [
+   "Dasbor",
+   189,
+   88
+  ],
+  [
+   "Daftar stok",
+   187,
+   47
+  ],
+  [
+   "Penjualan per hari, 90 hari",
+   127,
+   90
+  ],
+  [
+   "Cari barang",
+   46,
+   23
+  ]
+ ],
+ "uji": {
+  "pemeriksaan": 20,
+  "lulus": [
+   [
+    "MySQL 8.0",
+    128
+   ],
+   [
+    "MariaDB 11.8",
+    128
+   ]
+  ],
+  "kelompok": {
+   "Alat dan skema": 4,
+   "Serempak": 17,
+   "HTTP dan keamanan": 11,
+   "Jualan acak": 1,
+   "Akses dan sandi": 11,
+   "Pembelian": 8,
+   "Gudang": 9,
+   "Hitungan harga": 12,
+   "Penjualan": 16,
+   "Produk dan harga": 11,
+   "Laporan": 9,
+   "Retur": 10,
+   "Shift dan kas": 6,
+   "Tampilan": 3
+  }
+ }
+}

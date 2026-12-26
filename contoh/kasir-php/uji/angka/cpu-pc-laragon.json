@@ -1,0 +1,17 @@
+{
+ "nama": "PC, Laragon apa adanya",
+ "php": "8.3.13",
+ "mesin": "AMD64",
+ "sistem": "Windows",
+ "aman_utas": true,
+ "opcache": false,
+ "ms": {
+  "Hitungan": 33.34,
+  "Array dan urut": 67.46,
+  "Teks dan regex": 29.34,
+  "JSON": 47.67,
+  "Objek dan fungsi": 80,
+  "Sidik SHA-256": 82.45,
+  "Kata sandi (bcrypt)": 48.94
+ }
+}
