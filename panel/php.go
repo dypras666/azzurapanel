@@ -62,7 +62,7 @@ var phpTeruji = sync.OnceValue(func() map[string]map[string]rilisPHP {
 
 // azzuraphpTeruji sudah dicoba di STB, dengan sidik jari dari halaman rilisnya. Diganti saat uji.
 var azzuraphpTeruji = map[string]rilisProgram{
-	"arm64": {"0.2.0", "https://github.com/dypras666/azzuraphp/releases/download/v0.2.0/azzuraphp-linux-arm64", "0a17081ef39c7654d72a14de0021fd42f4004074a6e9fd3803815cfb8c94f42a", 3473568},
+	"arm64": {"0.2.1", "https://github.com/dypras666/azzuraphp/releases/download/v0.2.1/azzuraphp-linux-arm64", "8ee18a011f7e7432f2f1c1611db13082cd79ec8864b030400fd067011bbe61fc", 3473568},
 }
 
 // alatPHP adalah program yang diunduh terpisah dari PHP-nya, beserta tempatnya di folder mesin.
