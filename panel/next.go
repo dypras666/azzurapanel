@@ -497,7 +497,7 @@ func unduhPaketNpm(ctx context.Context, nama, versi, tujuan string) error {
 	defer os.RemoveAll(baru)
 	h := sha512.New()
 	isi := io.TeeReader(io.LimitReader(resp.Body, 100<<20), h)
-	if _, err := bukaTar(isi, baru, nil); err != nil {
+	if _, err := bukaTar(isi, "", baru, nil); err != nil {
 		return err
 	}
 	if _, err := io.Copy(io.Discard, isi); err != nil {

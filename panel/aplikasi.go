@@ -579,7 +579,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 		{Nama: "memori_mb", Jenis: "integer", Ket: "Batas memori dalam MB. 0 berarti tanpa batas", Min: 0, Maks: 8192},
 		{Nama: "otomatis", Jenis: "boolean", Ket: "Ikut menyala saat STB menyala"},
 		{Nama: "kompilasi", Jenis: "boolean", Ket: "Kompilasi AOT dari Bun 1.5 (masih eksperimen): aplikasi dengan banyak pustaka lebih cepat menyala dan lebih hemat RAM. Kalau gagal, dijalankan dengan cara biasa"},
-		{Nama: "github", Jenis: "string", Ket: "Alamat repositori GitHub yang terbuka untuk umum, misalnya https://github.com/nama/proyek atau .../tree/cabang", Pola: polaGitHub, PolaKet: "contoh yang benar https://github.com/nama/proyek"},
+		{Nama: "github", Jenis: "string", Ket: "Alamat repositori GitHub yang terbuka untuk umum, misalnya https://github.com/nama/proyek, .../tree/cabang, atau .../tree/cabang/folder untuk satu folder saja", Pola: polaGitHub, PolaKet: "contoh yang benar https://github.com/nama/proyek"},
 	}
 	bawaan := append([]Param{}, setelan...)
 	for i := range bawaan {
