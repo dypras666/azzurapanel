@@ -67,7 +67,7 @@ salin podman.conf /etc/systemd/system/podman.service.d/azzurapanel.conf 644 && u
 for u in azzurapanel.socket azzurapanel.service; do
 	salin $u "/etc/systemd/system/$u" 644 && unit=ya panel=ya
 done
-for u in azzura-app@.service azzura-siap@.service azzura-go@.service azzura-bun@.service azzura-plugin@.service azzuramodul@.service \
+for u in azzura-app@.service azzura-siap@.service azzura-go@.service azzura-perintah@.service azzura-bun@.service azzura-plugin@.service azzuramodul@.service \
 	azzuraoptimasi.service azzuraperbarui.service azzurafirewall.service azzurakeamanan.service azzurakeamanan.timer \
 	azzurawifi.service azzurawifi-pindai.service azzuradesktop.service azzuraterminal.socket azzuraterminal@.service; do
 	salin $u "/etc/systemd/system/$u" 644 && unit=ya

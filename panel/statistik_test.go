@@ -29,6 +29,7 @@ func TestMilikCgroup(t *testing.T) {
 	id := strings.Repeat("ab12", 16)
 	for _, x := range [][4]string{
 		{"0::/system.slice/azzura-app@toko-api.service\n", "aplikasi", "toko-api", "azzura-app@toko-api.service"},
+		{"0::/system.slice/system-azzura\\x2dperintah.slice/azzura-perintah@toko-api.service\n", "aplikasi", "toko-api", "azzura-perintah@toko-api.service"},
 		{"0::/system.slice/system-azzura\\x2dplugin.slice/azzura-plugin@uji-kecepatan.service\n", "plugin", "uji-kecepatan", "azzura-plugin@uji-kecepatan.service"},
 		{"0::/machine.slice/libpod-" + id + ".scope/container\n", "container", id[:12], ""},
 		{"0::/machine.slice/libpod-conmon-" + id + ".scope\n", "container", id[:12], ""},

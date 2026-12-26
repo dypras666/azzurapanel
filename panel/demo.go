@@ -161,7 +161,7 @@ func (p *Panel) isiDemo() error {
 		{SpekAplikasi{Nama: "catatan", Bun: "1.5.0", Port: 3002, MemoriMB: 128, Otomatis: true, Kompilasi: true}, "api-sqlite", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-6 * time.Hour), Memori: 23 * mb, CPU: 0.2, PakaiProgram: PakaiProgram{128 * mb, 9, 31 * mb, 2 * mb, 0, 0, true, false}}},
 		{SpekAplikasi{Nama: "portal-berita", Jenis: appNext, Port: 3003, MemoriMB: memoriNext, Otomatis: true, Env: map[string]string{"ALAMAT_API": "http://127.0.0.1:3000"}}, "", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-20 * time.Hour), Memori: 103 * mb, CPU: 1.9, PakaiProgram: PakaiProgram{memoriNext * mb, 24, 118 * mb, 36 * mb, 214 * mb, 1310 * mb, true, true}}},
 		{SpekAplikasi{Nama: "stok-gudang", Jenis: appGo, Port: 3004, MemoriMB: memoriGo, Otomatis: true, Env: map[string]string{}}, "", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-9 * time.Hour), Memori: 9 * mb, CPU: 0.1, PakaiProgram: PakaiProgram{memoriGo * mb, 7, 6 * mb, 1 * mb, 12 * mb, 88 * mb, true, true}}},
-		{SpekAplikasi{Nama: "kasir-toko", Jenis: appPHP, PHP: phpBawaan, Pekerja: pekerjaPHP, Port: 3005, MemoriMB: memoriApp, Otomatis: true, Env: map[string]string{"TZ": "Asia/Jakarta"}}, "", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-31 * time.Hour), Memori: 38 * mb, CPU: 1.1, PakaiProgram: PakaiProgram{memoriApp * mb, 12, 46 * mb, 9 * mb, 52 * mb, 240 * mb, true, true}}},
+		{SpekAplikasi{Nama: "kasir-toko", Jenis: appPHP, PHP: phpBawaan, Pekerja: pekerjaPHP, Port: 3005, MemoriMB: memoriApp, Otomatis: true, Env: map[string]string{"APP_KEY": "contoh-saja", "TZ": "Asia/Jakarta"}}, "", KeadaanApp{Keadaan: "jalan", Mulai: kini.Add(-31 * time.Hour), Memori: 38 * mb, CPU: 1.1, PakaiProgram: PakaiProgram{memoriApp * mb, 12, 46 * mb, 9 * mb, 52 * mb, 240 * mb, true, true}}},
 	} {
 		s := x.SpekAplikasi
 		d.app[s.Nama] = x.k
@@ -176,7 +176,7 @@ func (p *Panel) isiDemo() error {
 		case appGo:
 			err = errorPertama(err, p.pasangGo(contextLatar, func(string) {}), p.tulisBerkasApp(s.Nama, "go.mod", []byte("module stok-gudang\n\ngo 1.27\n")), p.tulisBerkasApp(s.Nama, "main.go", []byte("package main\n\nfunc main() {}\n")))
 		case appPHP:
-			err = errorPertama(err, p.pasangPHP(contextLatar, s.PHP, func(string) {}), p.tulisBerkasApp(s.Nama, berkasUnggahan, tarDemo(situsPHPDemo)))
+			err = errorPertama(err, p.pasangPHP(contextLatar, s.PHP, func(string) {}), p.tulisBerkasApp(s.Nama, berkasUnggahan, tarDemo(situsPHPDemo)), p.tulisBerkasApp(s.Nama, berkasPerintah, []byte("$ php artisan migrate --force\n"+migrasiDemo)))
 		default:
 			err = errorPertama(err, p.pasangBun(contextLatar, s.Bun, func(string) {}), p.tulisContoh(s.Nama, x.contoh))
 		}
@@ -187,11 +187,51 @@ func (p *Panel) isiDemo() error {
 	return nil
 }
 
-// situsPHPDemo adalah isi arsip aplikasi PHP kecil dengan folder web public.
+// situsPHPDemo adalah isi arsip proyek Laravel kecil. Folder vendor tidak ikut, seperti kode yang diambil dari GitHub.
 var situsPHPDemo = map[string]string{
-	"public/index.php": "<?php\nrequire dirname(__DIR__) . '/src/toko.php';\necho halaman($_SERVER['REQUEST_URI']);\n",
+	"artisan":           "#!/usr/bin/env php\n<?php\nrequire __DIR__ . '/vendor/autoload.php';\nexit((require __DIR__ . '/bootstrap/app.php')->handleCommand(new Symfony\\Component\\Console\\Input\\ArgvInput));\n",
+	"bootstrap/app.php": "<?php\nreturn Illuminate\\Foundation\\Application::configure(dirname(__DIR__))->withRouting(web: __DIR__ . '/../routes/web.php')->create();\n",
+	"composer.json":     "{\n    \"name\": \"toko/kasir\",\n    \"require\": {\n        \"php\": \"^8.3\",\n        \"laravel/framework\": \"^13.0\"\n    }\n}\n",
+	"composer.lock":     "{\n    \"packages\": [\n        {\"name\": \"laravel/framework\", \"version\": \"v13.2.0\"},\n        {\"name\": \"monolog/monolog\", \"version\": \"3.10.0\"}\n    ]\n}\n",
+	"database/migrations/2026_03_02_080000_buat_tabel_barang.php": "<?php\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration {\n    public function up(): void\n    {\n        Schema::create('barang', fn ($t) => $t->id());\n    }\n};\n",
+	"public/index.php": "<?php\nrequire dirname(__DIR__) . '/vendor/autoload.php';\n(require dirname(__DIR__) . '/bootstrap/app.php')->handleRequest(Illuminate\\Http\\Request::capture());\n",
 	"public/gaya.css":  "body{margin:0}\n",
-	"src/toko.php":     "<?php\nfunction halaman(string $alamat): string\n{\n    return '<h1>Kasir toko</h1>';\n}\n",
+	"routes/web.php":   "<?php\nRoute::view('/', 'kasir');\n",
+}
+
+// migrasiDemo adalah keluaran php artisan migrate untuk proyek itu.
+const migrasiDemo = `
+   INFO  Running migrations.
+
+  2026_03_02_080000_buat_tabel_barang ................... 38.12ms DONE
+
+Selesai dalam 2 detik
+`
+
+// composerDemo meniru Composer: pustakanya cukup satu berkas.
+func composerDemo(ctx context.Context, folder string, f io.Writer) func(arg ...string) error {
+	return func(...string) error {
+		var x struct {
+			Packages []struct{ Name, Version string }
+		}
+		kunci := filepath.Join(folder, "composer.lock")
+		if b, err := os.ReadFile(kunci); err != nil {
+			fmt.Fprintln(f, "No composer.lock file present. Updating dependencies to latest instead of installing from lock file.")
+			if err := os.WriteFile(kunci, []byte("{}"), 0o644); err != nil {
+				return err
+			}
+		} else if err := json.Unmarshal(b, &x); err != nil {
+			return err
+		}
+		fmt.Fprintf(f, "Package operations: %d installs, 0 updates, 0 removals\n", len(x.Packages))
+		for _, p := range x.Packages {
+			jeda(ctx, 700)
+			fmt.Fprintf(f, "  - Installing %s (%s): Extracting archive\n", p.Name, p.Version)
+		}
+		fmt.Fprintln(f, "Generating optimized autoload files")
+		muat := filepath.Join(folder, filepath.FromSlash(berkasMuat))
+		return errorPertama(os.MkdirAll(filepath.Dir(muat), 0o755), os.WriteFile(muat, []byte("<?php\n"), 0o644))
+	}
 }
 
 // situsNextDemo adalah isi arsip yang dibuat dari folder proyek Next.js, seperti petunjuk di halaman Aplikasi.
@@ -579,6 +619,7 @@ func (d mesinDemo) Siapkan(ctx context.Context, nama, _ string) error {
 		b, _ := json.Marshal(h)
 		return os.WriteFile(filepath.Join(folder, filepath.FromSlash(berkasHasil)), b, 0o644)
 	}
+	ikut := vendorIkut(folder)
 	if u := filepath.Join(folder, filepath.FromSlash(berkasUnggahan)); adaBerkas(os.DirFS(folder), berkasUnggahan) {
 		fmt.Fprintln(f, "Membuka berkas unggahan")
 		var susun susunan
@@ -596,11 +637,11 @@ func (d mesinDemo) Siapkan(ctx context.Context, nama, _ string) error {
 		fmt.Fprintln(f, "Mengambil kode dari "+s.GitHub)
 		jeda(ctx, 900)
 		_ = os.Remove(tanda)
-		nama, isi := "index.ts", "console.log(\"contoh dari GitHub\");\n"
+		isi := map[string]string{"index.ts": "console.log(\"contoh dari GitHub\");\n"}
 		if s.Jenis == appPHP {
-			nama, isi = "index.php", "<?php\necho 'contoh dari GitHub';\n"
+			isi = situsPHPDemo
 		}
-		if err := os.WriteFile(filepath.Join(folder, nama), []byte(isi), 0o644); err != nil {
+		if _, err := bukaTar(bytes.NewReader(tarDemo(isi)), folder, nil); err != nil {
 			return err
 		}
 	}
@@ -615,7 +656,7 @@ func (d mesinDemo) Siapkan(ctx context.Context, nama, _ string) error {
 		return os.WriteFile(filepath.Join(folder, filepath.FromSlash(berkasHasil)), b, 0o644)
 	}
 	if s.Jenis == appPHP {
-		h, err := siapkanPHP(s, folder, func(x string, a ...any) { fmt.Fprintf(f, x+"\n", a...) })
+		h, err := siapkanPHP(s, folder, ikut(), func(x string, a ...any) { fmt.Fprintf(f, x+"\n", a...) }, composerDemo(ctx, folder, f))
 		if err != nil {
 			return gagal(err)
 		}
@@ -653,6 +694,42 @@ func (d mesinDemo) Aksi(ctx context.Context, nama, aksi string) error {
 	if d.app[nama] = (KeadaanApp{Keadaan: "jalan", Mulai: time.Now(), Memori: 21 * mb, CPU: 0.9, PakaiProgram: PakaiProgram{MemoriMaks: uint64(s.MemoriMB) * mb, Proses: 9, DiskBaca: 8 * mb, DiskAda: true, JaringanAda: true}}); aksi == "henti" {
 		d.app[nama] = KeadaanApp{Keadaan: "berhenti"}
 	}
+	return err
+}
+
+// Perintah meniru layanan perintah: hanya menulis catatannya. Perintah exit 3 gagal, supaya kegagalan juga bisa dicoba.
+func (d mesinDemo) Perintah(ctx context.Context, nama string, mulai func()) error {
+	mulai()
+	b, err := os.ReadFile(filepath.Join(d.data, "aplikasi", nama+".perintah"))
+	if err != nil {
+		return err
+	}
+	var x PerintahApp
+	if err := json.Unmarshal(b, &x); err != nil {
+		return err
+	}
+	f, err := os.Create(filepath.Join(d.data, "contoh-aplikasi", nama, filepath.FromSlash(berkasPerintah)))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	fmt.Fprintln(f, "$ "+x.Perintah)
+	jeda(ctx, 900)
+	if kode, ok := strings.CutPrefix(x.Perintah, "exit "); ok {
+		fmt.Fprintln(f, "GAGAL: perintahnya berhenti dengan kode "+kode)
+		return errPerintah
+	}
+	if x.Perintah == siapLaravel {
+		if err := os.WriteFile(filepath.Join(d.data, "contoh-aplikasi", nama, ".env"), []byte("APP_KEY=contoh-saja\n"), 0o644); err != nil {
+			return err
+		}
+		fmt.Fprintln(f, "\n   INFO  Application key set successfully.")
+	}
+	if !strings.Contains(x.Perintah, "artisan migrate") {
+		fmt.Fprintln(f, "Mode demo tidak menjalankan perintah sungguhan.\nSelesai dalam 1 detik")
+		return nil
+	}
+	_, err = io.WriteString(f, migrasiDemo)
 	return err
 }
 
@@ -712,8 +789,8 @@ func tarDemo(isi map[string]string) []byte {
 	return b.Bytes()
 }
 
-// registriDemo meniru npm dan tempat unduhan azzuranext, Node, Go, azzuraphp, dan PHP di komputer ini, lalu mengarahkan panel ke
-// sana, supaya mode demo dan uji tidak mengunduh yang sebenarnya.
+// registriDemo meniru npm dan tempat unduhan azzuranext, Node, Go, azzuraphp, Composer, dan PHP di komputer ini, lalu mengarahkan
+// panel ke sana, supaya mode demo dan uji tidak mengunduh yang sebenarnya.
 func registriDemo() error {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -750,6 +827,9 @@ func registriDemo() error {
 	pelayan := []byte(strings.Repeat("bukan azzuraphp sungguhan\n", 20000))
 	arsip["/unduh/azzuraphp"] = pelayan
 	capPelayan := sha256.Sum256(pelayan)
+	isiComposer := []byte(strings.Repeat("bukan Composer sungguhan\n", 9000))
+	arsip["/unduh/composer.phar"] = isiComposer
+	capComposer := sha256.Sum256(isiComposer)
 	php := map[string]rilisPHP{}
 	for seri, versi := range map[string]string{"8.3": "8.3.38", "8.4": "8.4.29"} {
 		isi := tarDemo(map[string]string{"lisensi.txt": "contoh", "php": strings.Repeat("bukan PHP "+versi+" sungguhan\n", 40000)})
@@ -775,6 +855,7 @@ func registriDemo() error {
 	alamatRegistri, nextTeruji = alamat, map[string][]bagianNext{runtime.GOARCH: mesin}
 	goTeruji = map[string]rilisProgram{runtime.GOARCH: {"1.27.5", alamat + "/unduh/go", hex.EncodeToString(capGo[:]), int64(len(isiGo))}}
 	azzuraphpTeruji = map[string]rilisProgram{runtime.GOARCH: {"0.1.0", alamat + "/unduh/azzuraphp", hex.EncodeToString(capPelayan[:]), int64(len(pelayan))}}
+	composerTeruji = rilisProgram{"2.11.4", alamat + "/unduh/composer.phar", hex.EncodeToString(capComposer[:]), int64(len(isiComposer))}
 	phpTeruji = func() map[string]map[string]rilisPHP { return map[string]map[string]rilisPHP{runtime.GOARCH: php} }
 	return nil
 }

@@ -1,0 +1,20 @@
+# Satu perintah sekali jalan di folder aplikasi, misalnya php artisan migrate. Batas waktunya dijaga peluncur; yang di sini cadangan.
+[Unit]
+Description=Perintah untuk aplikasi %i
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azzurapanel app perintah %i
+LoadCredential=spek:/var/lib/azzurapanel/aplikasi/%i.json
+LoadCredential=perintah:/var/lib/azzurapanel/aplikasi/%i.perintah
+BindPaths=/srv/aplikasi/%i
+TimeoutStartSec=35min
+# Proses yang ditinggal perintahnya dan tidak mau berhenti dipaksa berhenti setelah ini.
+TimeoutStopSec=10
+Nice=10
+CPUWeight=30
+IOWeight=50
+MemoryMax=900M
+MemorySwapMax=600M
+OOMScoreAdjust=500

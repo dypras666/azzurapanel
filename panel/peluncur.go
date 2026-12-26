@@ -26,8 +26,8 @@ import (
 
 // Peluncur dijalankan systemd sebagai pengguna azzura-app, di dalam kotak pasir yang hanya melihat folder aplikasinya sendiri.
 // Mode "jalan" membaca setelan lalu berganti menjadi Bun, azzuranext, azzuraphp, atau programnya, jadi tidak ada proses panel
-// yang tertinggal di RAM. Mode "siap" mengambil kode, memasang paket, membangun, dan mengompilasi. Mode "uji" mencoba satu
-// versi Bun atau PHP, atau mesin Next.js.
+// yang tertinggal di RAM. Mode "siap" mengambil kode, memasang paket, membangun, dan mengompilasi. Mode "perintah" menjalankan
+// satu perintah di folder aplikasi PHP. Mode "uji" mencoba satu versi Bun atau PHP, atau mesin Next.js.
 func luncurkan(mode, nama string) error {
 	switch mode {
 	case "uji":
@@ -68,10 +68,13 @@ func luncurkan(mode, nama string) error {
 		}
 		defer catatan.Close()
 		if err := siapkanAplikasi(s, folder, bun, env, catatan); err != nil {
-			fmt.Fprintln(catatan, "GAGAL:", err)
+			tutupCatatan(catatan, "GAGAL: "+err.Error())
 			return err
 		}
 		return nil
+	}
+	if mode == "perintah" {
+		return luncurkanPerintah(folder, env)
 	}
 	switch s.Jenis {
 	case appBiner:
@@ -220,6 +223,7 @@ func siapkanAplikasi(s SpekAplikasi, folder, bun string, env []string, catatan *
 	} else {
 		_ = os.Remove(berkasProgram)
 	}
+	ikut := vendorIkut(folder)
 	if _, err := os.Stat(berkasUnggahan); err == nil {
 		lapor("Membuka berkas unggahan")
 		n, err := bukaArsip(berkasUnggahan, folder, susun)
@@ -260,7 +264,7 @@ func siapkanAplikasi(s SpekAplikasi, folder, bun string, env []string, catatan *
 		return os.WriteFile(berkasHasil, b, 0o644)
 	}
 	if s.Jenis == appPHP {
-		h, err := siapkanPHP(s, folder, lapor)
+		h, err := siapkanPHP(s, folder, ikut(), lapor, luncurkanComposer(FolderPHP+"/"+s.PHP, folder+"/"+folderKerja, env, catatan))
 		if err != nil {
 			return err
 		}

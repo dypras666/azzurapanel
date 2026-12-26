@@ -28,13 +28,15 @@ type Aplikasi struct {
 	KeadaanApp
 	Sibuk bool              `json:"sibuk"` // sedang dipasang atau diubah
 	Hasil *HasilSiap        `json:"hasil,omitempty"`
-	Mesin map[string]string `json:"mesin,omitempty"` // versi lengkap azzuranext dan Node, atau azzuraphp dan PHP
+	Mesin map[string]string `json:"mesin,omitempty"`          // versi lengkap azzuranext dan Node, atau azzuraphp dan PHP
+	Saran string            `json:"saran_perintah,omitempty"` // yang masih harus dijalankan supaya situsnya bisa dibuka
 }
 
 const (
 	maksIsiBerkas   = 512 << 10
 	maksUnggahanApp = 512 << 20
 	maksDaftarIsi   = 400
+	maksCatatan     = 2 << 20
 	memoriApp       = 256 // MB, batas bawaan
 )
 
@@ -116,7 +118,7 @@ func (p *Panel) susunApp(s SpekAplikasi, k KeadaanApp) Aplikasi {
 		a.Mesin = p.versiNext()
 	case appPHP:
 		t := p.versiPHP(s.PHP)
-		a.Mesin = map[string]string{"php": t.Versi, "azzuraphp": t.Azzuraphp}
+		a.Mesin, a.Saran = map[string]string{"php": t.Versi, "azzuraphp": t.Azzuraphp}, p.saranPerintah(&s)
 	}
 	return a
 }
@@ -331,6 +333,29 @@ func (p *Panel) bacaBerkasApp(nama, jalur string, maks int64) (string, error) {
 	return string(b), nil
 }
 
+// polaWarna adalah kode terminal. Sebagian perintah, misalnya artisan, tetap menulisnya walau keluarannya bukan terminal.
+var polaWarna = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]")
+
+// catatanApp membaca baris terakhir sebuah catatan di folder aplikasi. Kosong kalau catatannya belum ada.
+func (p *Panel) catatanApp(nama, berkas string, baris int) (string, error) {
+	r, err := p.akarApp(nama)
+	if err == nil {
+		defer r.Close()
+		var f *os.File
+		var st os.FileInfo
+		if f, st, err = bukaBiasa(r, berkas); err == nil {
+			defer f.Close()
+			b, err := io.ReadAll(io.NewSectionReader(f, max(0, st.Size()-maksCatatan), maksCatatan))
+			l := strings.Split(strings.TrimSpace(polaWarna.ReplaceAllString(strings.ToValidUTF8(string(b), "\uFFFD"), "")), "\n")
+			return strings.Join(l[max(0, len(l)-baris):], "\n"), err
+		}
+	}
+	if g := (*Galat)(nil); errors.As(err, &g) && g.Status == 404 {
+		err = nil
+	}
+	return "", err
+}
+
 // tulisBerkasApp menulis lewat berkas sementara, jadi aplikasi yang sedang jalan tidak pernah membaca berkas setengah jadi.
 func (p *Panel) tulisBerkasApp(nama, jalur string, isi []byte) error {
 	r, err := p.akarApp(nama)
@@ -416,7 +441,7 @@ func (p *Panel) ikutiCatatan(nama string, lapor func(string)) (selesai func() st
 			sisa = lain
 			if g, ok := strings.CutPrefix(baris, "GAGAL: "); ok {
 				gagal = g
-			} else if baris = strings.TrimSpace(baris); baris != "" {
+			} else if baris = strings.TrimSpace(polaWarna.ReplaceAllString(baris, "")); baris != "" {
 				lapor(potong(baris, 200))
 			}
 		}
@@ -474,6 +499,9 @@ func (p *Panel) pasangApp(ctx context.Context, s *SpekAplikasi, lapor func(strin
 	hasil, err := p.jalankanApp(ctx, s, lapor)
 	if s.Jenis == appNext {
 		p.buangLama(s.Nama)
+	}
+	if saran := p.saranPerintah(s); err == nil && saran != "" {
+		return beres("Aplikasi %s terpasang di port %d. Sebelum dibuka, jalankan ini di bagian Perintah: %s", s.Nama, s.Port, saran), nil
 	}
 	if err == nil && (s.Jenis == appNext || s.Jenis == appPHP) {
 		err = p.cobaDepan(ctx, s, lapor)
@@ -569,6 +597,9 @@ func (p *Panel) databaseApp(ctx context.Context, s *SpekAplikasi, server string)
 		alamat = "localhost" // bagi PHP artinya soket Unix (setelanPHP), yang memakai CPU lebih sedikit daripada TCP
 	}
 	s.Env["DATABASE_URL"] = fmt.Sprintf("mysql://%s:%s@%s:%d/%s", orang, sandi, alamat, port, nama)
+	if s.Jenis == appPHP { // yang dibaca Laravel. Tanpa ini, tabelnya dibuat di SQLite tanpa pemberitahuan
+		s.Env["DB_CONNECTION"], s.Env["DB_URL"] = "mysql", s.Env["DATABASE_URL"]
+	}
 	return func() {
 		c, selesai := context.WithTimeout(context.Background(), 20*time.Second)
 		defer selesai()
@@ -581,7 +612,7 @@ var polaEnvApp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 func (p *Panel) opsAplikasi() []*Operasi {
 	nama := Param{Nama: "nama", Jenis: "string", Ket: "Nama aplikasi: huruf kecil, angka, dan tanda hubung", Wajib: true, Pola: polaAplikasi, PolaKet: "pakai huruf kecil, angka, dan tanda hubung, diawali huruf", Maks: 32}
 	setelan := []Param{
-		{Nama: "jenis", Jenis: "string", Ket: "bun: kode JavaScript atau TypeScript yang dijalankan Bun. biner: program jadi untuk Linux arm64 (misalnya hasil Rust, Go, atau C) yang dibangun di luar STB dan diunggah sebagai arsip. next: situs Next.js yang sudah dibangun di luar STB dengan output standalone dan diunggah sebagai arsip, dilayani azzuranext yang hemat RAM. go: kode Go dengan go.mod, dari arsip atau GitHub, dibangun di STB oleh AzzrGo tanpa cgo. php: situs atau API PHP, dengan OPcache menyala. Versi Bun dan kompilasi hanya untuk jenis bun", Pilihan: []string{"bun", appBiner, appNext, appGo, appPHP}},
+		{Nama: "jenis", Jenis: "string", Ket: "bun: kode JavaScript atau TypeScript yang dijalankan Bun. biner: program jadi untuk Linux arm64 (misalnya hasil Rust, Go, atau C) yang dibangun di luar STB dan diunggah sebagai arsip. next: situs Next.js yang sudah dibangun di luar STB dengan output standalone dan diunggah sebagai arsip, dilayani azzuranext yang hemat RAM. go: kode Go dengan go.mod, dari arsip atau GitHub, dibangun di STB oleh AzzrGo tanpa cgo. php: situs atau API PHP, dengan OPcache menyala; pustaka di composer.json dipasang di STB kalau folder vendor tidak ikut. Versi Bun dan kompilasi hanya untuk jenis bun", Pilihan: []string{"bun", appBiner, appNext, appGo, appPHP}},
 		{Nama: "bun", Jenis: "string", Ket: "Versi Bun, misalnya 1.5.0. Dipasang sendiri kalau belum ada. Kosongkan untuk versi terbaru yang sudah terpasang; aplikasi dengan versi yang sama berbagi RAM", Pola: polaVersiBun, PolaKet: "contoh yang benar 1.5.0"},
 		{Nama: "php", Jenis: "string", Ket: "Seri PHP untuk jenis php, misalnya 8.3. Dipasang sendiri kalau belum ada. Daftarnya ada di php_daftar", Pola: polaSeriPHP, PolaKet: "contoh yang benar 8.3"},
 		{Nama: "pekerja", Jenis: "integer", Ket: fmt.Sprintf("Untuk jenis php: berapa permintaan yang dikerjakan bersamaan, sisanya antre. Tiap pekerja memakai RAM sendiri, tetapi hanya menyala selama dibutuhkan. Bawaannya %d", pekerjaPHP), Min: 1, Maks: maksPekerja},
@@ -893,13 +924,7 @@ func (p *Panel) opsAplikasi() []*Operasi {
 					l, err := p.mesin.Log(ctx, s.Nama, a.I("baris"))
 					return map[string]any{"log": l}, err
 				}
-				l, err := p.bacaBerkasApp(s.Nama, berkasCatatan, 2<<20)
-				if g := (*Galat)(nil); errors.As(err, &g) && g.Status == 404 {
-					l, err = "", nil
-				}
-				if b := strings.Split(strings.TrimSpace(l), "\n"); len(b) > a.I("baris") {
-					l = strings.Join(b[len(b)-a.I("baris"):], "\n")
-				}
+				l, err := p.catatanApp(s.Nama, berkasCatatan, a.I("baris"))
 				return map[string]any{"log": l}, err
 			}},
 		{ID: "aplikasi_berkas", Judul: "Daftar berkas aplikasi", Metode: "GET", Jalur: "/aplikasi/{nama}/berkas", Izin: IzinBaca, Param: []Param{nama},

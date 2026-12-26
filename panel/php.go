@@ -64,10 +64,24 @@ var azzuraphpTeruji = map[string]rilisProgram{
 	"arm64": {"0.2.0", "https://github.com/dypras666/azzuraphp/releases/download/v0.2.0/azzuraphp-linux-arm64", "0a17081ef39c7654d72a14de0021fd42f4004074a6e9fd3803815cfb8c94f42a", 3473568},
 }
 
-// sidik berganti kalau PHP atau azzuraphp diganti, walau versi PHP-nya tetap, misalnya karena OpenSSL di dalamnya diperbarui.
-func (r rilisPHP) sidik(pelayan rilisProgram) string {
-	h := sha256.Sum256([]byte(pelayan.cap + r.Cap))
-	return hex.EncodeToString(h[:6])
+// alatPHP adalah program yang diunduh terpisah dari PHP-nya, beserta tempatnya di folder mesin.
+type alatPHP struct {
+	nama, tempat string
+	rilisProgram
+}
+
+func daftarAlatPHP() []alatPHP {
+	return []alatPHP{{"azzuraphp", "bin/azzuraphp", azzuraphpTeruji[runtime.GOARCH]}, {"Composer", "composer", composerTeruji}}
+}
+
+// sidik berganti kalau PHP atau salah satu alatnya diganti, walau versi PHP-nya tetap, misalnya karena OpenSSL di dalamnya diperbarui.
+func (r rilisPHP) sidik(alat ...alatPHP) string {
+	h := sha256.New()
+	for _, x := range alat {
+		_, _ = io.WriteString(h, x.cap)
+	}
+	_, _ = io.WriteString(h, r.Cap)
+	return hex.EncodeToString(h.Sum(nil)[:6])
 }
 
 // seriPHP menyebut seri yang dibawa panel ini, dari yang terbaru.
@@ -135,7 +149,7 @@ type tandaPHP struct {
 	Versi     string `json:"versi"`
 	Azzuraphp string `json:"azzuraphp"`
 	Sidik     string `json:"sidik"`
-	Paket     string `json:"paket"` // sidik PHP-nya saja, tanpa azzuraphp
+	Paket     string `json:"paket"` // sidik PHP-nya saja, tanpa azzuraphp dan Composer
 	Ukuran    int64  `json:"ukuran"`
 }
 
@@ -153,7 +167,7 @@ func (p *Panel) mesinPHP() []MesinPHP {
 			pakai[s.PHP] = append(pakai[s.PHP], s.Nama)
 		}
 	}
-	semua, teruji, pelayan := seriPHP(), phpTeruji()[runtime.GOARCH], azzuraphpTeruji[runtime.GOARCH]
+	semua, teruji, alat := seriPHP(), phpTeruji()[runtime.GOARCH], daftarAlatPHP()
 	isi, _ := os.ReadDir(p.folderPHP)
 	for _, x := range isi { // seri yang tidak dibawa lagi oleh panel ini tetap bisa dipakai dan dihapus
 		if polaSeriPHP.MatchString(x.Name()) && !slices.Contains(semua, x.Name()) {
@@ -163,7 +177,7 @@ func (p *Panel) mesinPHP() []MesinPHP {
 	for _, s := range semua {
 		t, r := p.versiPHP(s), teruji[s]
 		out = append(out, MesinPHP{Seri: s, Versi: t.Versi, Tersedia: r.Versi, Azzuraphp: t.Azzuraphp, Ukuran: t.Ukuran, Dipakai: append([]string{}, pakai[s]...),
-			Usang: t.Versi != "" && r.Versi != "" && t.Sidik != r.sidik(pelayan), Ekstensi: r.Ekstensi})
+			Usang: t.Versi != "" && r.Versi != "" && t.Sidik != r.sidik(alat...), Ekstensi: r.Ekstensi})
 	}
 	return out
 }
@@ -180,8 +194,8 @@ func (p *Panel) pasangPHP(ctx context.Context, seri string, lapor func(string)) 
 		}
 		return err
 	}
-	r, a := phpTeruji()[runtime.GOARCH][seri], azzuraphpTeruji[runtime.GOARCH]
-	t := tandaPHP{Versi: r.Versi, Azzuraphp: a.versi, Sidik: r.sidik(a), Paket: r.Cap}
+	r, alat := phpTeruji()[runtime.GOARCH][seri], daftarAlatPHP()
+	t := tandaPHP{Versi: r.Versi, Azzuraphp: azzuraphpTeruji[runtime.GOARCH].versi, Sidik: r.sidik(alat...), Paket: r.Cap}
 	if kini.Sidik == t.Sidik {
 		return nil
 	}
@@ -201,14 +215,16 @@ func (p *Panel) pasangPHP(ctx context.Context, seri string, lapor func(string)) 
 		f, err := unduhProgram(ctx, sementara, nama, dalam, r, lapor)
 		return errorPertama(err, os.Rename(f, filepath.Join(baru, tujuan)))
 	}
-	// Kalau yang berganti hanya azzuraphp, PHP-nya tidak diunduh lagi.
+	// Kalau yang berganti hanya azzuraphp atau Composer, PHP-nya tidak diunduh lagi.
 	if kini.Paket != t.Paket || os.Link(filepath.Join(akhir, "php"), filepath.Join(baru, "php")) != nil {
 		if err = ambil("PHP", "php", rilisProgram{r.Versi, r.Alamat, r.Cap, r.Ukuran}, "php"); err == nil {
 			err = pindahAlamat(filepath.Join(baru, "php"))
 		}
 	}
-	if err == nil {
-		err = ambil("azzuraphp", "", a, "bin/azzuraphp")
+	for _, a := range alat {
+		if err == nil {
+			err = ambil(a.nama, "", a.rilisProgram, filepath.FromSlash(a.tempat))
+		}
 	}
 	if err == nil {
 		err = lengkapiPHP(baru, t)
@@ -384,28 +400,14 @@ func folderWebPHP(f fs.FS, jalankan string) (string, error) {
 	return "", galat(400, "tidak ketemu index.php di folder public maupun di akar folder aplikasi. Kalau ada di folder lain, isi kolom Folder web")
 }
 
-// cekComposer menolak kode yang pustakanya belum ikut. Kalau dibiarkan, yang terlihat pengunjung hanya halaman galat.
-func cekComposer(f fs.FS) error {
-	b, err := fs.ReadFile(f, "composer.json")
-	if err != nil || adaBerkas(f, "vendor/autoload.php") {
-		return nil
+// siapkanPHP memasang pustakanya, lalu menentukan folder webnya. Urutannya begitu karena ada proyek yang folder webnya baru
+// disusun Composer, misalnya Drupal. ikut: folder vendor datang bersama kode yang baru dibuka.
+func siapkanPHP(s SpekAplikasi, folder string, ikut bool, lapor func(string, ...any), composer func(arg ...string) error) (HasilSiap, error) {
+	if err := pasangComposer(folder, s.PHP, ikut, lapor, composer); err != nil {
+		return HasilSiap{}, err
 	}
-	var x struct{ Require map[string]string }
-	if err := json.Unmarshal(b, &x); err != nil {
-		return galat(400, "composer.json tidak terbaca: %v", err)
-	}
-	for n := range x.Require {
-		if strings.Contains(n, "/") {
-			return galat(400, "aplikasi ini memakai Composer, tetapi folder vendor belum ada. Jalankan composer install --no-dev di PC, lalu unggah arsipnya bersama folder vendor")
-		}
-	}
-	return nil
-}
-
-func siapkanPHP(s SpekAplikasi, folder string, lapor func(string, ...any)) (HasilSiap, error) {
-	f := os.DirFS(folder)
-	web, err := folderWebPHP(f, s.Jalankan)
-	if err := errorPertama(err, cekComposer(f)); err != nil {
+	web, err := folderWebPHP(os.DirFS(folder), s.Jalankan)
+	if err != nil {
 		return HasilSiap{}, err
 	}
 	if web == "." {
