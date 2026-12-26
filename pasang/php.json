@@ -2,7 +2,7 @@
   "arm64": {
     "8.3": {
       "versi": "8.3.38",
-      "alamat": "https://github.com/dypras666/azzuraphp-mesin/releases/download/v2026.12.26/php-8.3.38-linux-arm64.tar.gz",
+      "alamat": "https://github.com/dypras666/azzuraphp-list/releases/download/v2026.12.26/php-8.3.38-linux-arm64.tar.gz",
       "ukuran": 28874787,
       "sha256": "4e2e5044bd87d96edcf1fe5c6d9ca23b82140316965f108b181d978f3451ca80",
       "ekstensi": {
@@ -29,7 +29,7 @@
     },
     "8.4": {
       "versi": "8.4.29",
-      "alamat": "https://github.com/dypras666/azzuraphp-mesin/releases/download/v2026.12.26/php-8.4.29-linux-arm64.tar.gz",
+      "alamat": "https://github.com/dypras666/azzuraphp-list/releases/download/v2026.12.26/php-8.4.29-linux-arm64.tar.gz",
       "ukuran": 29548096,
       "sha256": "9b4e9e4da27543a683598e513dd7a18a7b1bb0864b85c25b3e1bf04e390a9379",
       "ekstensi": {
@@ -56,7 +56,7 @@
     },
     "8.5": {
       "versi": "8.5.14",
-      "alamat": "https://github.com/dypras666/azzuraphp-mesin/releases/download/v2026.12.26/php-8.5.14-linux-arm64.tar.gz",
+      "alamat": "https://github.com/dypras666/azzuraphp-list/releases/download/v2026.12.26/php-8.5.14-linux-arm64.tar.gz",
       "ukuran": 29817357,
       "sha256": "4da1232b6fccb2587b9fd3d5b8882cb3f84008ed1ac9631f895565c3d51a27f7",
       "ekstensi": {
@@ -83,7 +83,7 @@
     },
     "8.6": {
       "versi": "8.6.1",
-      "alamat": "https://github.com/dypras666/azzuraphp-mesin/releases/download/v2026.12.26/php-8.6.1-linux-arm64.tar.gz",
+      "alamat": "https://github.com/dypras666/azzuraphp-list/releases/download/v2026.12.26/php-8.6.1-linux-arm64.tar.gz",
       "ukuran": 30028998,
       "sha256": "c0152f1c73b48314211646b05b3f4568d669b9d70064ec220808c449a4a18794",
       "ekstensi": {

@@ -126,7 +126,7 @@ Run commands such as `php artisan migrate --force` in the **Command** section of
 
 PHP 8.3, 8.4, 8.5, and 8.6 are available with OPcache and the common extensions, including MySQL, GD, and intl. Sites are served by [azzuraphp](https://github.com/dypras666/azzuraphp/blob/main/README.en.md) without a container or nginx, and `.htaccess` rules are applied. PHP workers start when a visitor arrives and stop after one idle minute.
 
-PHP itself is [built for TV boxes](https://github.com/dypras666/azzuraphp-mesin). Turn off the extensions that an app doesn't use in its settings to save RAM.
+PHP itself is [built for TV boxes](https://github.com/dypras666/azzuraphp-list). Turn off the extensions that an app doesn't use in its settings to save RAM.
 
 ## Keep database data on USB or a NAS
 

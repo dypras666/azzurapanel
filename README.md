@@ -101,7 +101,7 @@ Perintah seperti `php artisan migrate --force` dijalankan dari bagian **Perintah
 
 Tersedia PHP 8.3, 8.4, 8.5, dan 8.6 dengan OPcache dan ekstensi yang lazim, termasuk MySQL, GD, dan intl. Situsnya dilayani [azzuraphp](https://github.com/dypras666/azzuraphp) tanpa container dan tanpa nginx, dan aturan di `.htaccess` ikut dijalankan. Pekerja PHP dinyalakan saat ada pengunjung, lalu dihentikan setelah satu menit menganggur.
 
-PHP-nya [dibangun khusus untuk STB](https://github.com/dypras666/azzuraphp-mesin). Ekstensi yang tidak dipakai bisa dilepas di setelan aplikasinya supaya RAM-nya lebih hemat.
+PHP-nya [dibangun khusus untuk STB](https://github.com/dypras666/azzuraphp-list). Ekstensi yang tidak dipakai bisa dilepas di setelan aplikasinya supaya RAM-nya lebih hemat.
 
 ## Contoh: ujian sekolah (CBT)
 

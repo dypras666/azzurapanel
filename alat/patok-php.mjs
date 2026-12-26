@@ -1,10 +1,10 @@
-// Memperbarui patokan PHP yang dipasang panel (pasang/php.json) ke satu rilis azzuraphp-mesin, beserta sidik jarinya.
+// Memperbarui patokan PHP yang dipasang panel (pasang/php.json) ke satu rilis azzuraphp-list, beserta sidik jarinya.
 // Pakai: node alat/patok-php.mjs [tag]     Tanpa tag, yang dipakai rilis terbaru. Setelah itu coba di STB, lalu ikutkan ke rilis
 // panel berikutnya.
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
-const REPO = 'dypras666/azzuraphp-mesin';
+const REPO = 'dypras666/azzuraphp-list';
 // Ekstensi yang bisa tidak dimuat, beserta ekstensi lain yang dibutuhkannya. Yang tidak ada di sini selalu dimuat. zip termasuk
 // yang selalu dimuat: Composer membuka paketnya dengan itu, karena STB belum tentu punya unzip.
 const EKSTENSI = {
