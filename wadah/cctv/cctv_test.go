@@ -424,10 +424,26 @@ func TestWeb(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(r.akar, "Depan", "2026-12-27", "10-00-00.ts"), []byte("GGG"), 0o644)
 	w := httptest.NewServer(buatWeb(s, r, buatKonektor(s), "sandi-uji-123"))
 	defer w.Close()
-	minta := func(cara, jalur, sandi, isi string, kepala ...string) (int, string) {
+	klien := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	masuk := func(izin string) string {
+		j, err := klien.Get(w.URL + "/masuk?izin=" + izin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		j.Body.Close()
+		if len(j.Cookies()) == 0 {
+			return ""
+		}
+		k := j.Cookies()[0]
+		if j.StatusCode != 303 || j.Header.Get("Location") != "/" || !k.HttpOnly || k.SameSite != http.SameSiteLaxMode {
+			t.Errorf("jawaban masuk: %d %v %+v", j.StatusCode, j.Header, k)
+		}
+		return k.Value
+	}
+	minta := func(cara, jalur, sesi, isi string, kepala ...string) (int, string) {
 		q, _ := http.NewRequest(cara, w.URL+jalur, strings.NewReader(isi))
-		if sandi != "" {
-			q.SetBasicAuth("x", sandi)
+		if sesi != "" {
+			q.AddCookie(&http.Cookie{Name: kueMasuk, Value: sesi})
 		}
 		for i := 0; i < len(kepala); i += 2 {
 			q.Header.Set(kepala[i], kepala[i+1])
@@ -440,17 +456,33 @@ func TestWeb(t *testing.T) {
 		b, _ := io.ReadAll(j.Body)
 		return j.StatusCode, string(b)
 	}
-	const sandi = "sandi-uji-123"
+	const rahasia = "sandi-uji-123"
+	izin := buatIzin(rahasia, "masuk", time.Minute)
+	sandi := masuk(izin)
+	if sandi == "" {
+		t.Fatal("izin dari panel ditolak")
+	}
+	for nama, x := range map[string]string{"dipakai dua kali": izin, "kedaluwarsa": buatIzin(rahasia, "masuk", -time.Second), "dari sandi lain": buatIzin("sandi-lain-456", "masuk", time.Minute),
+		"kue sesi": sandi, "waktunya diubah": "9" + buatIzin(rahasia, "masuk", time.Minute), "kosong": "", "aneh": "a.b"} {
+		if masuk(x) != "" {
+			t.Errorf("izin %s diterima", nama)
+		}
+	}
 	for _, j := range []string{"/", "/api/keadaan", "/rekaman/Depan/2026-12-27/10-00-00.ts"} {
 		if k, _ := minta("GET", j, "", ""); k != 401 {
-			t.Errorf("%s terbuka tanpa sandi: %d", j, k)
+			t.Errorf("%s terbuka tanpa masuk: %d", j, k)
 		}
 		if k, isi := minta("GET", j, sandi, ""); k != 200 {
 			t.Errorf("%s: %d %s", j, k, isi)
 		}
 	}
-	if k, _ := minta("GET", "/api/keadaan", "salah", ""); k != 401 {
-		t.Error("sandi salah diterima")
+	for _, x := range []string{"salah", buatIzin(rahasia, "masuk", time.Minute), buatIzin(rahasia, "sesi", -time.Second)} {
+		if k, _ := minta("GET", "/api/keadaan", x, ""); k != 401 {
+			t.Error("sesi yang tidak sah diterima:", x)
+		}
+	}
+	if _, isi := minta("GET", "/", "", ""); !strings.Contains(isi, "Buka dari AzzuraPanel") {
+		t.Error("yang belum masuk tidak diberi tahu caranya")
 	}
 	kamera := `[{"name":"Depan","url":"rtsp://admin:@192.168.1.2:554/live/ch00_0","rekam":true}]`
 	if k, _ := minta("PUT", "/api/kamera", sandi, kamera, "Sec-Fetch-Site", "cross-site"); k != 403 {

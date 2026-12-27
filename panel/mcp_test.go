@@ -54,7 +54,7 @@ func TestMCPBaru(t *testing.T) {
 	h = m["result"].(map[string]any)
 	jumlah, tersedia := 0, u.p.opTersedia()
 	for _, op := range u.p.ops {
-		if tersedia(op) {
+		if tersedia(op) && !op.Senyap { // yang senyap tidak ditawarkan sebagai alat
 			jumlah++
 		}
 	}

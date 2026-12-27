@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -107,6 +109,9 @@ type WadahPlugin struct {
 	Versi []VersiWadah `json:"versi,omitempty"`
 	Port  int          `json:"port,omitempty"` // port di dalam container yang dibuka ke jaringan rumah
 	Buka  bool         `json:"buka,omitempty"` // port itu berisi halaman web
+	// Masuk diisi plugin yang halamannya memakai login panel. Tombol Buka membawa izin sekali pakai ke /masuk di halaman itu,
+	// yang ditandatangani dengan {sandi}. Lihat izinMasuk.
+	Masuk bool `json:"masuk,omitempty"`
 	// JaringanSTB diisi plugin yang harus memakai jaringan STB langsung, misalnya karena mencari perangkat lewat siaran UDP
 	// yang tidak sampai ke jaringan container. Isinya port tetap yang ikut dibuka, seperti 8765/tcp. Programnya membuka {port} sendiri.
 	JaringanSTB []string          `json:"jaringan_stb,omitempty"`
@@ -200,6 +205,15 @@ func isiPola(s string, nilai map[string]string) (string, error) {
 		return v
 	})
 	return out, salah
+}
+
+// izinMasuk membuat izin sekali pakai untuk halaman plugin, berbentuk waktu.acak.cap. Capnya HMAC-SHA256 dari "masuk|waktu.acak"
+// dengan sandi plugin itu, jadi halamannya bisa memeriksa sendiri tanpa menghubungi panel.
+func izinMasuk(sandi string, kini time.Time) string {
+	isi := strconv.FormatInt(kini.Add(time.Minute).Unix(), 10) + "." + sandiAcak(24)
+	h := hmac.New(sha256.New, []byte(sandi))
+	h.Write([]byte("masuk|" + isi))
+	return isi + "." + hex.EncodeToString(h.Sum(nil))
 }
 
 func (p *Panel) nilaiPola(x *PluginTerpasang) map[string]string {
@@ -308,6 +322,9 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 		}
 		if _, err := c.portSTB(); err != nil || len(c.JaringanSTB) > 8 || c.JaringanSTB != nil && c.Port == 0 {
 			return salah("port jaringan STB-nya tidak sah")
+		}
+		if c.Masuk && (!c.Buka || !slices.Contains(slices.Collect(maps.Values(c.Env)), "{sandi}")) {
+			return salah("halaman yang memakai login panel harus menerima sandi buatan panel")
 		}
 		resep := func(r *WadahPlugin) error {
 			if len(r.Env) > 40 || len(r.Volume) > 6 || len(r.Perintah) > 30 {
@@ -1408,7 +1425,7 @@ func (p *Panel) ringkasPlugin(m *Manifes, x *PluginTerpasang, wadah map[string]C
 	t := &x.Manifes
 	out["versi_terpasang"], out["ada_pembaruan"] = t.Versi, bandingVersi(m.Versi, t.Versi) > 0 && !m.butuhPanel()
 	if t.Container != nil {
-		out["image"] = t.Container.Image
+		out["image"], out["masuk"] = t.Container.Image, t.Container.Masuk
 		if n := x.versiProgram(m.pilihanVersi()); n != "" {
 			out["versi_program"] = n
 		}
@@ -1535,6 +1552,18 @@ func (p *Panel) opsPlugin() []*Operasi {
 					return nil, err
 				}
 				return map[string]any{"info": p.rinciPlugin(x, true)["info"]}, nil
+			}},
+		{ID: "plugin_masuk", Judul: "Masuk ke halaman plugin", Metode: "POST", Jalur: "/plugin/{id}/masuk", Izin: IzinKelola, Senyap: true, Param: []Param{id},
+			Ket: "Izin masuk ke halaman web milik plugin yang memakai login panel. Berlaku satu menit dan hanya sekali pakai. Jalurnya dibuka di port plugin itu.",
+			Jalan: func(ctx context.Context, a Arg) (any, error) {
+				x, err := p.bacaPlugin(a.S("id"))
+				if err != nil {
+					return nil, err
+				}
+				if c := x.Manifes.Container; c == nil || !c.Masuk || !x.Aktif || x.Sandi == "" {
+					return nil, errors.New("plugin ini tidak aktif atau halamannya tidak memakai login panel")
+				}
+				return map[string]any{"port": x.Port, "jalur": "/masuk?izin=" + izinMasuk(x.Sandi, time.Now())}, nil
 			}},
 		{ID: "plugin_pasang", Judul: "Pasang atau perbarui plugin", Metode: "POST", Jalur: "/plugin/{id}", Izin: IzinKelola, Param: []Param{id, versi, setelan, lokasi},
 			Ket: "Memasang plugin dari katalog lalu mengaktifkannya, atau memperbaruinya ke versi katalog kalau sudah terpasang. Berjalan sebagai tugas. " +

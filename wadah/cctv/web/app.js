@@ -13,7 +13,7 @@ async function minta(cara, alamat, isi) {
   const r = await fetch(new URL(alamat, location.origin), { // origin tidak memuat sandi, walau halamannya dibuka dengan http://nama:sandi@...
      method: cara, ...(isi && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(isi) }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.galat || 'STB menjawab ' + r.status);
+  if (!r.ok) throw Object.assign(new Error(j.galat || 'STB menjawab ' + r.status), { masuk: r.status === 401 });
   return j;
 }
 
@@ -76,7 +76,7 @@ async function segarkan() {
     else kabar($('tv'), k.nonton ? k.nonton + ' tayangan sedang lewat STB' : 'Belum ada TV yang menonton lewat STB');
     const batas = [k.hari && 'disimpan ' + k.hari + ' hari', k.maks_gb && 'paling banyak ' + k.maks_gb + ' GB'].filter(Boolean).join(', ');
     $('ringkas').textContent = `Rekaman ${ukuran(k.rekaman)}${batas ? ' (' + batas + ')' : ''}. Sisa penyimpanan ${ukuran(k.sisa)} dari ${ukuran(k.total)}.`;
-  } catch (e) { $('ringkas').textContent = 'Belum tersambung ke STB: ' + e.message; }
+  } catch (e) { $('ringkas').textContent = e.masuk ? e.message : 'Belum tersambung ke STB: ' + e.message; }
 }
 
 async function tampilRekaman() {

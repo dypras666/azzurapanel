@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -13,8 +14,10 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func init() { alamatPlugin = "" } // uji tidak pernah menghubungi GitHub
@@ -325,6 +328,48 @@ func TestPluginJaringanSTB(t *testing.T) {
 	}
 	if x.Aktif = false; len(terbuka()) > 0 {
 		t.Error("port plugin yang dimatikan masih terbuka")
+	}
+}
+
+// Halaman plugin yang memakai login panel menerima izin sekali pakai, dan hanya dari yang boleh mengelola.
+func TestPluginMasuk(t *testing.T) {
+	u := buatUji(t)
+	m := Manifes{ID: "uji-masuk", Nama: "Uji Masuk", Versi: "1.0", Ket: "Untuk uji.", Kelompok: "alat", Jenis: "container",
+		Container: &WadahPlugin{Image: "docker.io/library/a:1", Port: 8100, Buka: true, Masuk: true, Env: map[string]string{"SANDI": "{sandi}"}, MemoriMB: 64}}
+	if err := u.p.periksaManifes(&m); err != nil {
+		t.Fatal(err)
+	}
+	tanpa, c := m, *m.Container
+	c.Env, tanpa.Container = nil, &c
+	if u.p.periksaManifes(&tanpa) == nil {
+		t.Error("manifes tanpa sandi diterima")
+	}
+	x := &PluginTerpasang{Manifes: m, Aktif: true, Port: 8123, Sandi: "sandi-uji-rahasia"}
+	if err := u.p.simpanPlugin(x); err != nil {
+		t.Fatal(err)
+	}
+	const jalur = "/api/v1/plugin/uji-masuk/masuk"
+	if r, _ := u.api("baca", "POST", jalur, nil); r.StatusCode != 403 {
+		t.Errorf("izin baca bisa masuk: %d", r.StatusCode)
+	}
+	r, isi := u.api("kelola", "POST", jalur, nil)
+	d := urai(t, isi)
+	izin, ada := strings.CutPrefix(fmt.Sprint(d["jalur"]), "/masuk?izin=")
+	f := strings.Split(izin, ".")
+	if r.StatusCode != 200 || !ada || len(f) != 3 || fmt.Sprint(d["port"]) != "8123" || strings.Contains(isi, x.Sandi) {
+		t.Fatalf("%d %s", r.StatusCode, isi)
+	}
+	h := hmac.New(sha256.New, []byte(x.Sandi))
+	h.Write([]byte("masuk|" + f[0] + "." + f[1]))
+	if n, _ := strconv.ParseInt(f[0], 10, 64); hex.EncodeToString(h.Sum(nil)) != f[2] || time.Until(time.Unix(n, 0)) > time.Minute {
+		t.Error("izinnya salah:", izin)
+	}
+	x.Aktif = false
+	if err := u.p.simpanPlugin(x); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := u.api("kelola", "POST", jalur, nil); r.StatusCode < 400 {
+		t.Error("plugin yang mati masih memberi izin")
 	}
 }
 

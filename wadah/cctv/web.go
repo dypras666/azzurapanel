@@ -1,15 +1,20 @@
 package main
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
+	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +33,7 @@ func tolak(w http.ResponseWriter, kode int, pesan string) {
 	jawab(w, kode, map[string]string{"galat": pesan})
 }
 
-// buatWeb adalah halaman pengaturan plugin. Sandinya dibuat panel, nama penggunanya bebas.
+// buatWeb adalah halaman pengaturan plugin. sandi dibuat panel dan hanya dipakai untuk memeriksa izin masuk dari panel.
 func buatWeb(s *simpanan, r *perekam, k *konektor, sandi string) http.Handler {
 	m := http.NewServeMux()
 	isi, _ := fs.Sub(berkasWeb, "web")
@@ -125,28 +130,92 @@ func buatWeb(s *simpanan, r *perekam, k *konektor, sandi string) http.Handler {
 	return jaga(sandi, http.NewCrossOriginProtection().Handler(m))
 }
 
-// jaga meminta sandi di semua alamat. Penebak diperlambat: hanya satu sandi salah yang diperiksa tiap detik.
+const (
+	kueMasuk  = "cctv_masuk"
+	lamaMasuk = 12 * time.Hour
+)
+
+// capIzin menandatangani izin dengan sandi yang hanya diketahui panel dan program ini. Panel membuat izin masuknya
+// dengan cara yang sama, lihat izinMasuk di panel/plugin.go.
+func capIzin(sandi, jenis, isi string) string {
+	h := hmac.New(sha256.New, []byte(sandi))
+	h.Write([]byte(jenis + "|" + isi))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func buatIzin(sandi, jenis string, lama time.Duration) string {
+	acak := make([]byte, 16)
+	_, _ = rand.Read(acak)
+	isi := strconv.FormatInt(time.Now().Add(lama).Unix(), 10) + "." + hex.EncodeToString(acak)
+	return isi + "." + capIzin(sandi, jenis, isi)
+}
+
+// periksaIzin mengembalikan kapan izinnya berakhir. Izinnya berbentuk waktu.acak.cap.
+func periksaIzin(sandi, jenis, izin string) (time.Time, bool) {
+	i := strings.LastIndexByte(izin, '.')
+	if i < 0 || !hmac.Equal([]byte(capIzin(sandi, jenis, izin[:i])), []byte(izin[i+1:])) {
+		return time.Time{}, false
+	}
+	detik, _, _ := strings.Cut(izin[:i], ".")
+	n, err := strconv.ParseInt(detik, 10, 64)
+	habis := time.Unix(n, 0)
+	return habis, err == nil && time.Now().Before(habis)
+}
+
+// jaga hanya meloloskan yang masuk lewat tombol Buka di AzzuraPanel. Panel memberi izin yang berlaku sebentar dan
+// sekali pakai, lalu izin itu ditukar di sini dengan kue, jadi tidak ada sandi kedua yang harus diketik.
 func jaga(sandi string, lanjut http.Handler) http.Handler {
-	benar := sha256.Sum256([]byte(sandi))
-	var salah sync.Mutex
+	var kunci sync.Mutex
+	terpakai := map[string]time.Time{}
+	sekali := func(izin string, habis time.Time) bool {
+		kunci.Lock()
+		defer kunci.Unlock()
+		maps.DeleteFunc(terpakai, func(_ string, t time.Time) bool { return time.Now().After(t) })
+		_, sudah := terpakai[izin]
+		terpakai[izin] = habis
+		return !sudah
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
-		_, isi, ada := q.BasicAuth()
-		x := sha256.Sum256([]byte(isi))
-		if subtle.ConstantTimeCompare(x[:], benar[:]) != 1 {
-			if ada {
-				salah.Lock()
-				time.Sleep(time.Second)
-				salah.Unlock()
+		if q.Method == "GET" && q.URL.Path == "/masuk" {
+			izin := q.URL.Query().Get("izin")
+			if habis, sah := periksaIzin(sandi, "masuk", izin); sah && sekali(izin, habis) {
+				http.SetCookie(w, &http.Cookie{Name: kueMasuk, Value: buatIzin(sandi, "sesi", lamaMasuk), Path: "/", MaxAge: int(lamaMasuk.Seconds()), HttpOnly: true, SameSite: http.SameSiteLaxMode})
+				http.Redirect(w, q, "/", http.StatusSeeOther)
+				return
 			}
-			h.Set("WWW-Authenticate", `Basic realm="CCTV", charset="UTF-8"`)
-			http.Error(w, "Masukkan sandi yang tampil di halaman Plugin AzzuraPanel. Nama pengguna bebas.", 401)
+		}
+		if k, err := q.Cookie(kueMasuk); err == nil {
+			if _, sah := periksaIzin(sandi, "sesi", k.Value); sah {
+				if q.URL.Path == "/masuk" { // izin lama dari riwayat browser, padahal sudah masuk
+					http.Redirect(w, q, "/", http.StatusSeeOther)
+					return
+				}
+				lanjut.ServeHTTP(w, q)
+				return
+			}
+		}
+		if q.Method == "GET" && q.URL.Path == "/gaya.css" { // dipakai halaman di bawah
+			http.ServeFileFS(w, q, berkasWeb, "web/gaya.css")
 			return
 		}
-		lanjut.ServeHTTP(w, q)
+		if strings.HasPrefix(q.URL.Path, "/api/") {
+			tolak(w, 401, "Masuk lagi dari AzzuraPanel: buka Plugin, CCTV, lalu tekan Buka.")
+			return
+		}
+		h.Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(401)
+		_, _ = io.WriteString(w, halamanMasuk)
 	})
 }
+
+const halamanMasuk = `<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CCTV di STB</title><link rel="stylesheet" href="/gaya.css"></head>
+<body><header><h1>CCTV di STB</h1></header><main><section><h2>Buka dari AzzuraPanel</h2><p>Halaman ini memakai login AzzuraPanel. Di panel, buka Plugin, pilih CCTV, lalu tekan Buka.</p></section></main></body>
+</html>
+`

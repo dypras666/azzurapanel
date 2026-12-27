@@ -707,11 +707,11 @@
 		{
 			"id": "cctv",
 			"nama": "CCTV",
-			"versi": "1.0.0",
+			"versi": "1.1.0",
 			"ket": "Mencari kamera V380 dan ONVIF di rumah, merekamnya ke kartu memori STB atau disk USB, dan meneruskan gambarnya ke aplikasi TV CCTV Online (Premium). Kalau STB mati, TV kembali menonton langsung dari kamera.",
 			"kelompok": "pemantauan",
 			"jenis": "container",
-			"panel": "1.0.33",
+			"panel": "1.0.34",
 			"ukuran_mb": 8,
 			"ram_mb": 20,
 			"situs": "https://github.com/dypras666/azzurapanel/tree/main/wadah/cctv",
@@ -747,9 +747,10 @@
 				}
 			],
 			"container": {
-				"image": "ghcr.io/dypras666/azzurapanel-cctv:1.0.0@sha256:cdeecc79a59a6aeaa129961e530ea2a44c73addf8411314fa92c31f58931517a",
+				"image": "ghcr.io/dypras666/azzurapanel-cctv:1.1.0",
 				"port": 8100,
 				"buka": true,
+				"masuk": true,
 				"jaringan_stb": [
 					"8765/tcp",
 					"8766/udp",
@@ -772,7 +773,7 @@
 			"info": [
 				{
 					"judul": "Buka halamannya",
-					"isi": "http://{ip}:{port}, nama pengguna bebas, sandi {sandi}"
+					"isi": "Tekan Buka. Halamannya memakai login panel ini, jadi tidak ada sandi lain. Alamatnya http://{ip}:{port}, dan hanya terbuka untuk yang masuk lewat panel."
 				},
 				{
 					"judul": "Sambungkan TV",
