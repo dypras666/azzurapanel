@@ -15,7 +15,7 @@
 		{"nama": "zona", "judul": "Zona waktu", "jenis": "pilihan", "ket": "Dipakai untuk nama berkas rekaman. Jakarta untuk WIB, Makassar untuk WITA, Jayapura untuk WIT.", "bawaan": "Asia/Jakarta", "pilihan": ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura", "UTC"]}
 	],
 	"container": {
-		"image": "ghcr.io/dypras666/azzurapanel-cctv:1.0.0",
+		"image": "ghcr.io/dypras666/azzurapanel-cctv:1.0.0@sha256:cdeecc79a59a6aeaa129961e530ea2a44c73addf8411314fa92c31f58931517a",
 		"port": 8100,
 		"buka": true,
 		"jaringan_stb": ["8765/tcp", "8766/udp", "8767/udp", "10009/udp"],
