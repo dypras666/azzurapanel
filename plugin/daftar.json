@@ -747,7 +747,7 @@
 				}
 			],
 			"container": {
-				"image": "ghcr.io/dypras666/azzurapanel-cctv:1.3.0",
+				"image": "ghcr.io/dypras666/azzurapanel-cctv:1.3.0@sha256:4242de7ce2034ebb331732915e30ac4590d94137de62b7e7f286126f0cf05b92",
 				"port": 8100,
 				"buka": true,
 				"masuk": true,
