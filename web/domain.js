@@ -75,7 +75,7 @@ export async function siapkanBuka(awal = {}) {
   for (const x of a.aplikasi || []) if (x.port > 0) daftar.push([`aplikasi/${x.nama}`, tj`Aplikasi ${x.nama}, port ${x.port}`]);
   for (const x of c.container || []) for (const p of x.port) { const m = p.match(/^(\d+):\d+\/tcp$/); if (m) daftar.push([`container/${x.nama}/${m[1]}`, tj`Container ${x.nama}, port ${m[1]}`]); }
   daftar.push(['panel', tj('Panel ini')], ['port', tj('Port lain di STB')]);
-  const dari = awal.tujuan && daftar.find(([k]) => (k + '/').startsWith([awal.tujuan, awal.nama].filter(Boolean).join('/') + '/'))?.[0];
+  const dari = awal.tujuan && daftar.find(([k]) => (k + '/').startsWith([awal.tujuan, awal.tujuan !== 'port' && awal.nama].filter(Boolean).join('/') + '/'))?.[0];
   const tujuan = pilih({ name: 'tujuan' }, daftar, dari || daftar[0][0]), port = kolom({ name: 'port', nilai: awal.port, inputmode: 'numeric', maxlength: 5, placeholder: '3000' }), rPort = ruang(tj('Port'), port, tj('Harus sudah ada program yang menjawab di port ini.'));
   const urai = () => { const [t, nama, p] = tujuan.value.split('/'); return { tujuan: t, nama, port: Number(t === 'port' ? port.value.trim() : p) || undefined }; };
   const usul = () => { const u = urai(); return u.tujuan === 'port' ? (awal.port && awal.nama) || '' : u.nama ? namaDNS(u.nama) : 'panel'; };
