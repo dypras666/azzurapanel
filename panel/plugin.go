@@ -104,13 +104,16 @@ type WadahPlugin struct {
 	Image string `json:"image"`
 	// Versi berisi pilihan versi program, yang disarankan di depan. Panel 1.0.0 tidak mengenalnya dan selalu
 	// memasang resep bawaan, jadi pilihan pertama harus sama dengan resep bawaan itu.
-	Versi    []VersiWadah      `json:"versi,omitempty"`
-	Port     int               `json:"port,omitempty"` // port di dalam container yang dibuka ke jaringan rumah
-	Buka     bool              `json:"buka,omitempty"` // port itu berisi halaman web
-	Env      map[string]string `json:"env,omitempty"`
-	Volume   []string          `json:"volume,omitempty"` // nama:/tujuan, disimpan di folder data plugin
-	Perintah []string          `json:"perintah,omitempty"`
-	MemoriMB int               `json:"memori_mb"`
+	Versi []VersiWadah `json:"versi,omitempty"`
+	Port  int          `json:"port,omitempty"` // port di dalam container yang dibuka ke jaringan rumah
+	Buka  bool         `json:"buka,omitempty"` // port itu berisi halaman web
+	// JaringanSTB diisi plugin yang harus memakai jaringan STB langsung, misalnya karena mencari perangkat lewat siaran UDP
+	// yang tidak sampai ke jaringan container. Isinya port tetap yang ikut dibuka, seperti 8765/tcp. Programnya membuka {port} sendiri.
+	JaringanSTB []string          `json:"jaringan_stb,omitempty"`
+	Env         map[string]string `json:"env,omitempty"`
+	Volume      []string          `json:"volume,omitempty"` // nama:/tujuan, disimpan di folder data plugin
+	Perintah    []string          `json:"perintah,omitempty"`
+	MemoriMB    int               `json:"memori_mb"`
 }
 
 type InfoPlugin struct {
@@ -303,6 +306,9 @@ func (p *Panel) periksaManifes(m *Manifes) error {
 		if c.Port < 0 || c.Port > 65535 || c.Buka && c.Port == 0 || c.MemoriMB < 16 || c.MemoriMB > 2048 || len(c.Versi) > 8 {
 			return salah("port, memori, atau jumlah isinya tidak sah")
 		}
+		if _, err := c.portSTB(); err != nil || len(c.JaringanSTB) > 8 || c.JaringanSTB != nil && c.Port == 0 {
+			return salah("port jaringan STB-nya tidak sah")
+		}
 		resep := func(r *WadahPlugin) error {
 			if len(r.Env) > 40 || len(r.Volume) > 6 || len(r.Perintah) > 30 {
 				return salah("port, memori, atau jumlah isinya tidak sah")
@@ -396,6 +402,20 @@ func (c *WadahPlugin) resep(v *VersiWadah) *WadahPlugin {
 		r.Perintah = v.Perintah
 	}
 	return &r
+}
+
+// portSTB mengurai port tetap milik plugin yang memakai jaringan STB. Port milik STB sendiri ditolak.
+func (c *WadahPlugin) portSTB() ([]PortBuka, error) {
+	l, err := bacaTambahan(c.JaringanSTB)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range l {
+		if x.Port < 1024 || portPanel[x.Port] != "" {
+			return nil, galat(400, "port %d tidak boleh dipakai plugin", x.Port)
+		}
+	}
+	return l, nil
 }
 
 // uraiKatalog membuang manifes yang tidak lolos pemeriksaan. Fungsi lapor menerima alasannya.
@@ -687,7 +707,7 @@ func (p *Panel) tugasPlugin(judul, id string, f func(ctx context.Context, lapor 
 func (p *Panel) spekPlugin(x *PluginTerpasang) (SpekContainer, error) {
 	c, n := x.Manifes.Container, p.nilaiPola(x)
 	s := SpekContainer{Nama: awalanPlugin + x.Manifes.ID, Image: c.Image, Env: map[string]string{}, MemoriMB: c.MemoriMB, Otomatis: true, plugin: x.Manifes.ID, lokasi: x.Lokasi}
-	if c.Port > 0 {
+	if s.jaringanSTB = c.JaringanSTB != nil; c.Port > 0 && !s.jaringanSTB {
 		s.Port = []string{fmt.Sprintf("%d:%d", x.Port, c.Port)}
 	}
 	var err error
@@ -707,6 +727,15 @@ func (p *Panel) spekPlugin(x *PluginTerpasang) (SpekContainer, error) {
 		s.Perintah = append(s.Perintah, v)
 	}
 	return s, nil
+}
+
+// portSTB memberi port tetap plugin yang memakai jaringan STB langsung.
+func (x *PluginTerpasang) portSTB() []PortBuka {
+	if x.Manifes.Container == nil {
+		return nil
+	}
+	l, _ := x.Manifes.Container.portSTB()
+	return l
 }
 
 func (p *Panel) matikanWadah(ctx context.Context, id string) error {

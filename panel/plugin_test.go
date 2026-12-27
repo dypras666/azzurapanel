@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -282,6 +283,48 @@ func TestPluginContainer(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(u.p.folderPlugin, "uji-wadah")); err == nil {
 		t.Error("folder data tertinggal walau diminta dihapus")
+	}
+}
+
+// Plugin yang memakai jaringan STB membuka port-nya sendiri, jadi port itu dicatat terpakai dan dibuka di firewall selama aktif.
+func TestPluginJaringanSTB(t *testing.T) {
+	u := buatUji(t)
+	m := Manifes{ID: "uji-siaran", Nama: "Uji Siaran", Versi: "1.0", Ket: "Untuk uji.", Kelompok: "alat", Jenis: "container",
+		Container: &WadahPlugin{Image: "docker.io/library/a:1", Port: 8100, JaringanSTB: []string{"8765/tcp", "10009/udp"}, Env: map[string]string{"PORT": "{port}"}, MemoriMB: 64}}
+	if err := u.p.periksaManifes(&m); err != nil {
+		t.Fatal(err)
+	}
+	for nama, l := range map[string][]string{"port panel": {"8088/tcp"}, "port rendah": {"80/tcp"}, "port aneh": {"x"}} {
+		x, c := m, *m.Container
+		c.JaringanSTB, x.Container = l, &c
+		if u.p.periksaManifes(&x) == nil {
+			t.Errorf("%s diterima", nama)
+		}
+	}
+	x := &PluginTerpasang{Manifes: m, Aktif: true, Port: 8123}
+	s, err := u.p.spekPlugin(x)
+	if err != nil || !s.jaringanSTB || len(s.Port) > 0 || s.Env["PORT"] != "8123" {
+		t.Errorf("%v %+v", err, s)
+	}
+	terbuka := func() (l []string) {
+		if err := u.p.simpanPlugin(x); err != nil {
+			t.Fatal(err)
+		}
+		for _, y := range u.p.portTerbuka(u.p.setelanFirewall()) {
+			if y.Asal == "plugin" {
+				l = append(l, fmt.Sprintf("%d/%s", y.Port, y.Proto))
+			}
+		}
+		return l
+	}
+	if l := strings.Join(terbuka(), " "); l != "8123/tcp 8765/tcp 10009/udp" {
+		t.Error("firewall:", l)
+	}
+	if d := u.p.portDipakai(contextUji); d[8765] == "" || d[8123] == "" {
+		t.Error("port tetapnya tidak tercatat terpakai")
+	}
+	if x.Aktif = false; len(terbuka()) > 0 {
+		t.Error("port plugin yang dimatikan masih terbuka")
 	}
 }
 
@@ -747,7 +790,7 @@ func TestPluginMenyusul(t *testing.T) {
 	baru.Versi, baru.Panel = "99.0.0", "99.0.0"
 	katalogUji(t, nil, baru)
 	_, isi := u.web("GET", "/api/v1/plugin?segarkan=true", nil)
-	if !strings.Contains(isi, `"menyusul":{"panel":"99.0.0","versi":"99.0.0"}`) || !strings.Contains(isi, `"versi":"`+bawaan.Versi+`"`) || strings.Contains(isi, `"butuh_panel"`) {
+	if !strings.Contains(isi, `"menyusul":{"panel":"99.0.0","versi":"99.0.0"}`) || !strings.Contains(isi, `"versi":"`+bawaan.Versi+`"`) || !strings.Contains(isi, `"butuh":[],"halaman":"fm","id":"azzrfilemanager"`) { // tanpa butuh_panel. Plugin lain boleh menunggu panel berikutnya
 		t.Errorf("katalog dengan versi yang menyusul: %s", isi)
 	}
 	// Versi yang sama dengan bawaan bukan hal baru.

@@ -1,0 +1,32 @@
+:root { color-scheme: light dark; --latar: #f3f6fa; --bidang: #fff; --garis: #dbe3ec; --isian: #8494a5; --teks: #14202c; --redup: #53616f; --aksen: #0a5fc4; --atas-aksen: #fff; --baik: #0b7a24; --bahaya: #bf2627; }
+@media (prefers-color-scheme: dark) { :root { --latar: #0d1218; --bidang: #141b23; --garis: #25303c; --isian: #5f7183; --teks: #e7edf3; --redup: #98a7b5; --aksen: #63acff; --atas-aksen: #08182b; --baik: #4fd06a; --bahaya: #ff8080; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--latar); color: var(--teks); font: 16px/1.5 system-ui, sans-serif; }
+header, main { max-width: 780px; margin: auto; padding: 0 16px; }
+header { padding-top: 24px; }
+h1 { font-size: 1.5rem; margin: 0; }
+h2 { font-size: 1.1rem; margin: 0; }
+p { margin: 8px 0; }
+section { background: var(--bidang); border: 1px solid var(--garis); border-radius: 10px; padding: 16px; margin: 16px 0; }
+.kepala { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.kepala h2 { margin-right: auto; }
+.ket, #ringkas { color: var(--redup); font-size: .9rem; overflow-wrap: anywhere; }
+.galat { color: var(--bahaya); }
+.baik { color: var(--baik); }
+button { font: inherit; min-height: 40px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--aksen); background: var(--aksen); color: var(--atas-aksen); cursor: pointer; }
+button.polos { background: none; color: var(--aksen); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid var(--aksen); outline-offset: 2px; }
+.daftar { list-style: none; margin: 0; padding: 0; }
+.daftar li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--garis); }
+.daftar li > :first-child { flex: 1 1 220px; overflow-wrap: anywhere; }
+fieldset { border: 1px solid var(--garis); border-radius: 8px; margin: 12px 0; padding: 12px; min-width: 0; }
+legend { font-weight: 600; padding: 0 6px; }
+label { display: block; margin: 8px 0; }
+.kepala label { margin: 0; }
+label.saklar { display: flex; gap: 8px; align-items: center; min-height: 40px; }
+input:not([type=checkbox]), select { font: inherit; color: inherit; background: var(--latar); border: 1px solid var(--isian); border-radius: 6px; padding: 8px; min-height: 40px; }
+label > input:not([type=checkbox]) { display: block; width: 100%; }
+input[type=checkbox] { width: 20px; height: 20px; }
+a { color: var(--aksen); }
+.kode { font: 600 1.6rem ui-monospace, monospace; letter-spacing: .06em; margin-right: 8px; }

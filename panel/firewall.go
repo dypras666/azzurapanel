@@ -30,7 +30,7 @@ type PortBuka struct {
 	Port  int    `json:"port"`
 	Proto string `json:"proto"` // tcp atau udp
 	Ket   string `json:"ket,omitempty"`
-	Asal  string `json:"asal,omitempty"` // panel, ssh, aplikasi, database, tambahan
+	Asal  string `json:"asal,omitempty"` // panel, ssh, aplikasi, database, plugin, tambahan
 }
 
 // SetelanFirewall disimpan di panel.json. Kosong (nil) berarti bawaan: sumber rumah, otomatis, jaga SSH.
@@ -108,6 +108,15 @@ func (p *Panel) portTerbuka(s *SetelanFirewall) []PortBuka {
 		tambah(PortDB, "tcp", "MariaDB", "database")
 		for _, x := range p.simpan.Lihat().MariaDB {
 			tambah(x.Port, "tcp", "MariaDB "+x.Nama, "database")
+		}
+	}
+	// Port container biasa diteruskan Podman dan tidak lewat sini. Yang memakai jaringan STB harus dibuka seperti program lain.
+	for _, x := range p.pluginTerpasang() {
+		if l := x.portSTB(); x.Aktif && len(l) > 0 {
+			tambah(x.Port, "tcp", x.Manifes.Nama, "plugin")
+			for _, y := range l {
+				tambah(y.Port, y.Proto, x.Manifes.Nama, "plugin")
+			}
 		}
 	}
 	if w := p.simpan.Lihat().Wifi; w != nil && w.portalWifi() {

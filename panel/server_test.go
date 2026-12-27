@@ -118,6 +118,15 @@ func TestPodmanBuat(t *testing.T) {
 			t.Errorf("spek tidak memuat %s\n%s", x, b)
 		}
 	}
+	if strings.Contains(string(b), "netns") {
+		t.Error("container biasa tidak boleh memakai jaringan STB")
+	}
+	if _, err := p.Buat(contextUji, SpekContainer{Nama: "gudang", Image: "redis:7", jaringanSTB: true}, func(string) {}); err != nil {
+		t.Error(err)
+	}
+	if l := masuk(); !strings.Contains(strings.Join(l, "\n"), `"netns":{"nsmode":"host"}`) {
+		t.Error("jaringan STB tidak diminta ke Podman")
+	}
 	if strings.Contains(string(b), "privileged") {
 		t.Error("container tidak boleh istimewa")
 	}

@@ -92,6 +92,7 @@ type SpekContainer struct {
 	Otomatis    bool
 	lokasi      string // lokasi penyimpanan luar tempat datanya
 	plugin      string // ID plugin pemiliknya, yang boleh memakai folder datanya sendiri
+	jaringanSTB bool   // memakai jaringan STB langsung. Hanya untuk plugin yang memintanya di manifes
 }
 
 // Wadah mengurus container dan image.
@@ -683,6 +684,10 @@ func (p *podman) Buat(ctx context.Context, s SpekContainer, lapor func(string)) 
 		}
 	}
 	isi := map[string]any{"name": s.Nama, "image": ref, "env": s.Env, "portmappings": port, "volumes": vol, "mounts": ikat, "labels": labelWadah("1", s.lokasi)}
+	if s.jaringanSTB { // programnya membuka port di STB sendiri, jadi tidak ada yang dipetakan
+		delete(isi, "portmappings")
+		isi["netns"] = map[string]any{"nsmode": "host"}
+	}
 	if s.Otomatis {
 		isi["restart_policy"] = "always"
 	}

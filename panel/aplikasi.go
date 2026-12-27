@@ -196,6 +196,9 @@ func (p *Panel) portDipakai(ctx context.Context) map[int]string {
 	}
 	for _, x := range p.pluginTerpasang() { // juga yang sedang dimatikan, supaya port-nya tidak diambil yang lain
 		m[x.Port] = "plugin " + x.Manifes.Nama
+		for _, y := range x.portSTB() {
+			m[y.Port] = "plugin " + x.Manifes.Nama
+		}
 	}
 	if d.Cloudflare != nil { // kalau dipakai program lain, program itu langsung terbuka ke internet
 		for _, a := range d.Cloudflare.Alamat {
