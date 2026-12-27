@@ -707,7 +707,7 @@
 		{
 			"id": "cctv",
 			"nama": "CCTV",
-			"versi": "1.2.0",
+			"versi": "1.3.0",
 			"ket": "Mencari kamera V380 dan ONVIF di rumah, menampilkannya langsung di browser, menggerakkannya, bicara lewat speakernya, merekamnya ke kartu memori STB atau disk USB, dan meneruskan gambarnya ke aplikasi TV CCTV Online (Premium). Kalau STB mati, TV kembali menonton langsung dari kamera.",
 			"kelompok": "pemantauan",
 			"jenis": "container",
@@ -747,7 +747,7 @@
 				}
 			],
 			"container": {
-				"image": "ghcr.io/dypras666/azzurapanel-cctv:1.2.0@sha256:cea6fad8bbad892ef02c2681a849581da22092d99dc3f3df23ac2f629fee2599",
+				"image": "ghcr.io/dypras666/azzurapanel-cctv:1.3.0",
 				"port": 8100,
 				"buka": true,
 				"masuk": true,

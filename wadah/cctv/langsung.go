@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	maksPenonton = 8
-	antrePenuh   = 120 // potongan yang menunggu dikirim. Lebih dari ini penontonnya dianggap tertinggal
+	maksPenonton = 3 * maksKamera // tiga perangkat yang menggabung semua kamera. Kameranya sendiri tetap satu sambungan, lihat pusat
+	antrePenuh   = 120            // potongan yang menunggu dikirim. Lebih dari ini penontonnya dianggap tertinggal
 	lamaDiamMik  = 30 * time.Second
 )
 

@@ -225,6 +225,6 @@ func jaga(sandi string, s *simpanan, lanjut http.Handler) http.Handler {
 const halamanMasuk = `<!doctype html>
 <html lang="id">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CCTV di STB</title><link rel="stylesheet" href="/gaya.css"></head>
-<body><header><h1>CCTV di STB</h1></header><main><section><h2>Buka dari AzzuraPanel</h2><p>Halaman ini memakai login AzzuraPanel. Di panel, buka Plugin, pilih CCTV, lalu tekan Buka.</p></section></main></body>
+<body><main class="masuk"><h2>Buka dari AzzuraPanel</h2><p>CCTV ini memakai login AzzuraPanel. Di panel, buka Plugin, pilih CCTV, lalu tekan Buka.</p></main></body>
 </html>
 `

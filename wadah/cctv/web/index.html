@@ -2,56 +2,97 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000">
 <title>CCTV di STB</title>
 <link rel="stylesheet" href="gaya.css">
 <link rel="icon" href="data:,">
 <script type="module" src="app.js"></script>
 </head>
-<body>
-<header><h1>CCTV di STB</h1><p id="ringkas" role="status">Memuat…</p></header>
+<body data-hal="tonton">
+<header>
+  <h1>CCTV</h1>
+  <nav aria-label="Halaman">
+    <a href="#tonton">Tonton</a>
+    <a href="#rekaman">Rekaman</a>
+    <a href="#kamera">Kamera</a>
+    <a href="#perangkat">Perangkat</a>
+  </nav>
+</header>
+<p id="gangguan" class="galat" role="alert" hidden></p>
 <main>
-<section id="siaran" aria-labelledby="j-siaran" hidden>
-  <div class="kepala"><h2 id="j-siaran">Siaran langsung</h2><label>Kamera <select id="pilih-kamera"></select></label></div>
-  <video id="video" muted autoplay playsinline aria-label="Gambar kamera"></video>
-  <p id="siaran-ket" class="ket" role="status"></p>
-  <div class="alat">
-    <div class="arah" role="group" aria-label="Gerakkan kamera">
-      <button type="button" class="polos" data-arah="atas" aria-label="Gerak ke atas">↑</button>
-      <button type="button" class="polos" data-arah="kiri" aria-label="Gerak ke kiri">←</button>
-      <button type="button" class="polos" data-arah="kanan" aria-label="Gerak ke kanan">→</button>
-      <button type="button" class="polos" data-arah="bawah" aria-label="Gerak ke bawah">↓</button>
+<section id="hal-tonton" aria-label="Tonton">
+  <div id="dinding"><p id="kosong" hidden></p></div>
+  <div id="kendali" hidden>
+    <div id="susunan">
+      <div id="mode" class="belah" role="group" aria-label="Susunan gambar">
+        <button type="button" data-mode="satu">Satu</button>
+        <button type="button" data-mode="utama">Utama</button>
+        <button type="button" data-mode="gabung">Gabung</button>
+      </div>
+      <button type="button" id="pilih" class="polos" aria-label="Pilih kamera yang digabung">Pilih</button>
+      <button type="button" id="penuh" class="polos" aria-label="Penuhkan layar">Penuh</button>
     </div>
-    <div class="aksi">
-      <button id="bicara" type="button" aria-pressed="false">Tahan untuk bicara</button>
-      <button id="suara" type="button" class="polos" aria-pressed="false">Suara kamera</button>
-      <button id="penuh" type="button" class="polos">Layar penuh</button>
+    <div id="deret" role="group" aria-label="Kamera yang ditonton"></div>
+    <div id="alat">
+      <div class="siapa"><h2 id="terpilih"></h2><p id="alat-ket" class="ket" role="status"></p></div>
+      <div class="arah" role="group" aria-label="Gerakkan kamera">
+        <button type="button" data-arah="atas" aria-label="Gerak ke atas"></button>
+        <button type="button" data-arah="kiri" aria-label="Gerak ke kiri"></button>
+        <button type="button" data-arah="kanan" aria-label="Gerak ke kanan"></button>
+        <button type="button" data-arah="bawah" aria-label="Gerak ke bawah"></button>
+      </div>
+      <div class="suara">
+        <button id="bicara" type="button" aria-pressed="false">Tahan untuk bicara</button>
+        <button id="suara" type="button" class="polos" aria-pressed="false">Dengarkan</button>
+      </div>
     </div>
   </div>
-  <p id="alat-ket" class="ket" role="status"></p>
 </section>
-<section aria-labelledby="j-kamera">
-  <div class="kepala"><h2 id="j-kamera">Kamera</h2><button id="cari" type="button">Cari kamera</button><button id="tambah" type="button" class="polos">Isi sendiri</button></div>
+
+<section id="hal-rekaman" class="lembar" aria-labelledby="j-rekaman" hidden>
+  <h2 id="j-rekaman">Rekaman</h2>
+  <p id="ringkas" class="ket" role="status">Memuat…</p>
+  <div class="saring">
+    <label>Tanggal <select id="tanggal"></select></label>
+    <label>Kamera <select id="rekaman-kamera"></select></label>
+  </div>
+  <p class="ket">Tekan jam mulainya untuk mengunduh. Berkasnya .ts, putar dengan VLC.</p>
+  <div id="jadwal"></div>
+</section>
+
+<section id="hal-kamera" class="lembar" aria-labelledby="j-kamera" hidden>
+  <h2 id="j-kamera">Kamera</h2>
+  <div class="tombol"><button id="cari" type="button">Cari kamera</button><button id="tambah" type="button" class="polos">Isi sendiri</button></div>
   <p id="hasil-ket" class="ket" role="status"></p>
   <ul id="hasil" class="daftar"></ul>
-  <form id="kamera"></form>
+  <form id="isian"></form>
 </section>
-<section aria-labelledby="j-tv">
+
+<section id="hal-perangkat" class="lembar" aria-labelledby="j-tv" hidden>
   <h2 id="j-tv">Sambungkan TV</h2>
   <p>Di aplikasi CCTV Online (Premium), buka Setelan, bagian Konektor STB, pilih “Tonton lewat STB konektor”, lalu isi kode ini.</p>
-  <p><output id="kode" class="kode">····-····</output> <button id="ganti" type="button" class="polos">Ganti kode</button></p>
-  <p id="tv" class="ket"></p>
-</section>
-<section aria-labelledby="j-rekaman">
-  <div class="kepala"><h2 id="j-rekaman">Rekaman</h2><label>Tanggal <select id="tanggal"></select></label></div>
-  <p class="ket">Berkas .ts diunduh lalu diputar dengan VLC.</p>
-  <ul id="rekaman" class="daftar"></ul>
-</section>
-<section aria-labelledby="j-akses">
-  <div class="kepala"><h2 id="j-akses">Perangkat yang masuk</h2><button id="keluar" type="button" class="polos">Keluarkan semua</button></div>
-  <p class="ket">Perangkat yang membuka halaman ini lewat AzzuraPanel tetap masuk selama 14 hari. Kalau HP hilang, keluarkan semuanya.</p>
+  <p class="tombol"><output id="kode">····-····</output><button id="ganti" type="button" class="polos">Ganti kode</button></p>
+  <p id="tv" class="ket" role="status"></p>
+  <h2>HP dan komputer</h2>
+  <p>Perangkat yang membuka halaman ini lewat AzzuraPanel tetap masuk selama 14 hari. Kalau HP hilang, keluarkan semuanya.</p>
+  <p class="tombol"><button id="keluar" type="button" class="polos">Keluarkan semua</button></p>
   <p id="keluar-ket" class="ket" role="status"></p>
 </section>
 </main>
+
+<dialog id="d-pilih" aria-labelledby="j-pilih">
+  <form method="dialog">
+    <h2 id="j-pilih">Kamera yang digabung</h2>
+    <div id="daftar-pilih"></div>
+    <div class="tombol"><button>Selesai</button></div>
+  </form>
+</dialog>
+<dialog id="d-tanya" aria-labelledby="tanya">
+  <form method="dialog">
+    <p id="tanya"></p>
+    <div class="tombol"><button value="ya" id="tanya-ya"></button><button value="" class="polos" autofocus>Batal</button></div>
+  </form>
+</dialog>
 </body>
 </html>
