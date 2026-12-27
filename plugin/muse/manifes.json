@@ -15,7 +15,7 @@
 		{"nama": "suara", "judul": "Suara bawaan", "jenis": "teks", "bawaan": "avocado_v2:vg_id_f32", "wajib": true, "pola": "[A-Za-z0-9_:.-]{1,120}", "ket": "ID suara yang dipakai kalau aplikasinya tidak memilih. ID suara lain bisa dicari di halaman Muse AI."}
 	],
 	"container": {
-		"image": "ghcr.io/dypras666/azzurapanel-muse:1.0.0",
+		"image": "ghcr.io/dypras666/azzurapanel-muse:1.0.0@sha256:849c933cc82cedec67759724e619bce5fc893f2dcd16e3c5a59f4c903d098340",
 		"port": 8797,
 		"buka": true,
 		"masuk": true,

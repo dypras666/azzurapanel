@@ -1253,7 +1253,7 @@
 				}
 			],
 			"container": {
-				"image": "ghcr.io/dypras666/azzurapanel-muse:1.0.0",
+				"image": "ghcr.io/dypras666/azzurapanel-muse:1.0.0@sha256:849c933cc82cedec67759724e619bce5fc893f2dcd16e3c5a59f4c903d098340",
 				"port": 8797,
 				"buka": true,
 				"masuk": true,
