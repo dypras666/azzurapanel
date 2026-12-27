@@ -1,0 +1,41 @@
+# Image plugin Muse AI: saat tag seperti muse-v1.0.0 didorong, programnya diuji lalu diterbitkan ke ghcr.io.
+# Sesudah itu salin sidik sha256 dari ringkasannya ke plugin/muse/manifes.json, supaya yang diunduh STB persis image itu.
+name: Image Muse AI
+
+on:
+  push:
+    tags: ['muse-v*']
+
+permissions:
+  contents: read
+  packages: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  image:
+    name: Bangun dan terbitkan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Uji
+        working-directory: wadah/muse
+        run: npm ci --ignore-scripts && npm test && node --check web/app.js
+
+      - name: Terbitkan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export IMAGE="ghcr.io/dypras666/azzurapanel-muse:${GITHUB_REF_NAME#muse-v}"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker run --privileged --rm docker.io/tonistiigi/binfmt:qemu-v9.2.2 --install arm64
+          docker buildx create --use
+          docker buildx build --platform linux/arm64,linux/amd64 --provenance=false --push -t "$IMAGE" wadah/muse
+          docker buildx imagetools inspect "$IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"

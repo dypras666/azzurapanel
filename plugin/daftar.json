@@ -1217,6 +1217,77 @@
 			]
 		},
 		{
+			"id": "muse",
+			"nama": "Muse AI",
+			"versi": "1.0.0",
+			"ket": "Suara Muse untuk aplikasi di rumah: kirim teks, terima audio, dengan lebih dari seribu pilihan suara. Memakai akun Muse sendiri lewat browser tanpa layar di STB, dan bisa disambungkan ke aplikasi AI lewat MCP. Bukan layanan resmi Meta.",
+			"kelompok": "alat",
+			"jenis": "container",
+			"panel": "1.0.35",
+			"ukuran_mb": 600,
+			"ram_mb": 450,
+			"situs": "https://github.com/dypras666/azzurapanel/tree/main/wadah/muse",
+			"setelan": [
+				{
+					"nama": "selalu_siap",
+					"judul": "Selalu siap",
+					"jenis": "saklar",
+					"ket": "Browsernya terus menyala, jadi suara pertama keluar lebih cepat. Kalau dimatikan, browsernya ditutup setelah 5 menit tidak dipakai, dan RAM-nya kembali.",
+					"bawaan": "tidak"
+				},
+				{
+					"nama": "chat",
+					"judul": "Izinkan chat",
+					"jenis": "saklar",
+					"ket": "Pemegang kunci API bisa mengirim pesan ke agen Muse dan membaca chat utamanya lewat MCP. Agen itu bisa bertindak di akun yang tersambung kepadanya, jadi nyalakan hanya kalau perlu.",
+					"bawaan": "tidak"
+				},
+				{
+					"nama": "suara",
+					"judul": "Suara bawaan",
+					"jenis": "teks",
+					"ket": "ID suara yang dipakai kalau aplikasinya tidak memilih. ID suara lain bisa dicari di halaman Muse AI.",
+					"wajib": true,
+					"bawaan": "avocado_v2:vg_id_f32",
+					"pola": "[A-Za-z0-9_:.-]{1,120}"
+				}
+			],
+			"container": {
+				"image": "ghcr.io/dypras666/azzurapanel-muse:1.0.0",
+				"port": 8797,
+				"buka": true,
+				"masuk": true,
+				"env": {
+					"CHAT": "{setelan.chat}",
+					"SANDI": "{sandi}",
+					"SELALU_SIAP": "{setelan.selalu_siap}",
+					"SUARA": "{setelan.suara}"
+				},
+				"volume": [
+					"data:/data"
+				],
+				"memori_mb": 900
+			},
+			"info": [
+				{
+					"judul": "Sambungkan akun",
+					"isi": "Tekan Buka, lalu pilih berkas muse-state.json dari komputer yang sudah login ke Muse. Berkas itu sama dengan login akunnya, jadi jangan dibagikan."
+				},
+				{
+					"judul": "Dari aplikasi lain",
+					"isi": "Kirim POST ke http://{ip}:{port}/api/bicara dengan kunci API dari halaman Muse AI. Jawabannya audio MP3."
+				},
+				{
+					"judul": "MCP",
+					"isi": "Alamatnya http://{ip}:{port}/mcp, dengan kunci API yang sama."
+				},
+				{
+					"judul": "Keamanan",
+					"isi": "Sambungannya tidak disandikan. Pakai di jaringan rumah, dan jangan diteruskan dari router. Kalau kunci API tersebar, tekan Ganti di halaman Muse AI."
+				}
+			]
+		},
+		{
 			"id": "uji-kecepatan",
 			"nama": "Uji Kecepatan",
 			"versi": "1.0.0",

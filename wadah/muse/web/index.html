@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse AI di STB</title>
+<link rel="stylesheet" href="gaya.css">
+<link rel="icon" href="data:,">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+<h1>Muse AI</h1>
+<p id="keadaan" role="status">Memuat…</p>
+<p id="galat" class="galat" role="alert" hidden></p>
+
+<section id="b-coba" hidden>
+  <h2>Coba suara</h2>
+  <label for="teks">Teks</label>
+  <textarea id="teks" rows="3" maxlength="4000">Hai, thank you ya udah mampir. Gue lihat kartu lo dulu.</textarea>
+  <label for="cari">Cari suara</label>
+  <div class="baris"><input id="cari" value="feminine indonesia" autocomplete="off"><button id="tcari" type="button" class="polos">Cari</button></div>
+  <label for="suara">Suara</label>
+  <select id="suara"></select>
+  <p class="ket">ID suara: <code id="idsuara"></code></p>
+  <button id="putar" type="button">Bacakan</button>
+  <audio id="audio" controls hidden></audio>
+</section>
+
+<section>
+  <h2>Sambungkan akun Muse</h2>
+  <p>Di komputer yang sudah login ke Muse, jalankan <code>npm run export-state</code> di folder muse-mcp, lalu pilih berkas <code>muse-state.json</code> di sini.</p>
+  <p class="ket">Berkas itu sama dengan login akunmu. Disimpan hanya di STB ini, dan tidak pernah ditampilkan lagi.</p>
+  <div class="baris"><input id="berkas" type="file" accept=".json,application/json" aria-label="Berkas sesi Muse"><button id="simpan" type="button">Sambungkan</button></div>
+  <button id="putus" type="button" class="polos" hidden>Putuskan akun</button>
+</section>
+
+<section>
+  <h2>Untuk aplikasi lain</h2>
+  <p>Kirim kunci ini di kepala <code>Authorization: Bearer</code>.</p>
+  <div class="baris"><input id="kunci" type="password" readonly aria-label="Kunci API"><button id="lihat" type="button" class="polos" aria-pressed="false">Lihat</button><button id="ganti" type="button" class="polos">Ganti</button></div>
+  <dl><dt>Suara</dt><dd><code id="a-bicara"></code></dd><dt>MCP</dt><dd><code id="a-mcp"></code></dd></dl>
+  <p id="chat" class="ket"></p>
+</section>
+</main>
+</body>
+</html>
