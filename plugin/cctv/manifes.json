@@ -1,11 +1,11 @@
 {
 	"id": "cctv",
 	"nama": "CCTV",
-	"versi": "1.1.0",
-	"ket": "Mencari kamera V380 dan ONVIF di rumah, merekamnya ke kartu memori STB atau disk USB, dan meneruskan gambarnya ke aplikasi TV CCTV Online (Premium). Kalau STB mati, TV kembali menonton langsung dari kamera.",
+	"versi": "1.2.0",
+	"ket": "Mencari kamera V380 dan ONVIF di rumah, menampilkannya langsung di browser, menggerakkannya, bicara lewat speakernya, merekamnya ke kartu memori STB atau disk USB, dan meneruskan gambarnya ke aplikasi TV CCTV Online (Premium). Kalau STB mati, TV kembali menonton langsung dari kamera.",
 	"kelompok": "pemantauan",
 	"jenis": "container",
-	"panel": "1.0.34",
+	"panel": "1.0.35",
 	"ukuran_mb": 8,
 	"ram_mb": 20,
 	"situs": "https://github.com/dypras666/azzurapanel/tree/main/wadah/cctv",
@@ -15,7 +15,7 @@
 		{"nama": "zona", "judul": "Zona waktu", "jenis": "pilihan", "ket": "Dipakai untuk nama berkas rekaman. Jakarta untuk WIB, Makassar untuk WITA, Jayapura untuk WIT.", "bawaan": "Asia/Jakarta", "pilihan": ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura", "UTC"]}
 	],
 	"container": {
-		"image": "ghcr.io/dypras666/azzurapanel-cctv:1.1.0@sha256:4cb0a73c170f482964a7ad4ef7ea1f727a602f9acd57f330e0db1f1fe6469d57",
+		"image": "ghcr.io/dypras666/azzurapanel-cctv:1.2.0",
 		"port": 8100,
 		"buka": true,
 		"masuk": true,
@@ -33,9 +33,11 @@
 	},
 	"info": [
 		{"judul": "Buka halamannya", "isi": "Tekan Buka. Halamannya memakai login panel ini, jadi tidak ada sandi lain. Alamatnya http://{ip}:{port}, dan hanya terbuka untuk yang masuk lewat panel."},
+		{"judul": "Dari luar rumah", "isi": "Di atas, tekan Buka ke internet, lalu Buka lewat internet. Alamatnya lewat Cloudflare Tunnel, jadi router tidak perlu diatur. HP yang sudah masuk tetap masuk 14 hari. Kalau panel ini juga punya alamat internet, masuk lagi bisa dari mana saja."},
+		{"judul": "Bicara lewat kamera", "isi": "Isi ID dan sandi perangkat V380 di Setelan lain. Mikrofon hanya diizinkan browser di alamat https, jadi buka halamannya lewat internet."},
 		{"judul": "Sambungkan TV", "isi": "Kode konektor ada di halaman CCTV. Di aplikasi CCTV Online (Premium), buka Setelan, bagian Konektor STB, lalu isi kode itu. STB dicari sendiri, atau isi alamat {ip}."},
 		{"judul": "Tempat rekaman", "isi": "Dipilih saat memasang: penyimpanan STB (kartu memori) atau disk USB. Untuk menggantinya, tekan Pindahkan data. Rekaman terus-menerus membuat kartu memori cepat aus, jadi disk USB lebih awet."},
 		{"judul": "Jaringan", "isi": "Plugin ini memakai jaringan STB langsung, karena kamera V380 dicari lewat siaran jaringan. Port yang dipakai: {port}, 8765, 8766, 8767, dan 10009."},
-		{"judul": "Keamanan", "isi": "Pakai di jaringan rumah saja. Jangan sambungkan ke domain umum dan jangan diteruskan dari router."}
+		{"judul": "Keamanan", "isi": "Untuk dari luar rumah, pakai Cloudflare Tunnel dari panel ini. Jangan teruskan port-nya dari router, karena alamat http tidak disandikan."}
 	]
 }

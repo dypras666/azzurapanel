@@ -88,6 +88,14 @@ func buatWeb(s *simpanan, r *perekam, k *konektor, sandi string) http.Handler {
 		}
 		jawab(w, 200, map[string]bool{"tersimpan": true})
 	})
+	m.Handle("GET /api/langsung", buatLangsung(s, &r.pusat))
+	m.HandleFunc("POST /api/keluar", func(w http.ResponseWriter, q *http.Request) {
+		if err := s.ganti(func(x *setelan) error { x.Sesi = hex.EncodeToString(acak(8)); return nil }); err != nil {
+			tolak(w, 500, err.Error())
+			return
+		}
+		jawab(w, 200, map[string]bool{"keluar": true})
+	})
 	m.HandleFunc("GET /api/rekaman", func(w http.ResponseWriter, q *http.Request) {
 		type berkas struct {
 			Letak  string `json:"letak"`
@@ -127,12 +135,12 @@ func buatWeb(s *simpanan, r *perekam, k *konektor, sandi string) http.Handler {
 		w.Header().Set("Content-Disposition", `attachment; filename="`+f[1]+"_"+path.Base(letak)+`"`)
 		http.ServeFileFS(w, q, akar.FS(), letak)
 	})
-	return jaga(sandi, http.NewCrossOriginProtection().Handler(m))
+	return jaga(sandi, s, http.NewCrossOriginProtection().Handler(m))
 }
 
 const (
 	kueMasuk  = "cctv_masuk"
-	lamaMasuk = 12 * time.Hour
+	lamaMasuk = 14 * 24 * time.Hour // sama dengan sesi panel
 )
 
 // capIzin menandatangani izin dengan sandi yang hanya diketahui panel dan program ini. Panel membuat izin masuknya
@@ -164,7 +172,7 @@ func periksaIzin(sandi, jenis, izin string) (time.Time, bool) {
 
 // jaga hanya meloloskan yang masuk lewat tombol Buka di AzzuraPanel. Panel memberi izin yang berlaku sebentar dan
 // sekali pakai, lalu izin itu ditukar di sini dengan kue, jadi tidak ada sandi kedua yang harus diketik.
-func jaga(sandi string, lanjut http.Handler) http.Handler {
+func jaga(sandi string, s *simpanan, lanjut http.Handler) http.Handler {
 	var kunci sync.Mutex
 	terpakai := map[string]time.Time{}
 	sekali := func(izin string, habis time.Time) bool {
@@ -177,20 +185,21 @@ func jaga(sandi string, lanjut http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; media-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
+		sesi := "sesi" + s.lihat().Sesi
 		if q.Method == "GET" && q.URL.Path == "/masuk" {
 			izin := q.URL.Query().Get("izin")
 			if habis, sah := periksaIzin(sandi, "masuk", izin); sah && sekali(izin, habis) {
-				http.SetCookie(w, &http.Cookie{Name: kueMasuk, Value: buatIzin(sandi, "sesi", lamaMasuk), Path: "/", MaxAge: int(lamaMasuk.Seconds()), HttpOnly: true, SameSite: http.SameSiteLaxMode})
+				http.SetCookie(w, &http.Cookie{Name: kueMasuk, Value: buatIzin(sandi, sesi, lamaMasuk), Path: "/", MaxAge: int(lamaMasuk.Seconds()), HttpOnly: true, Secure: q.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode})
 				http.Redirect(w, q, "/", http.StatusSeeOther)
 				return
 			}
 		}
 		if k, err := q.Cookie(kueMasuk); err == nil {
-			if _, sah := periksaIzin(sandi, "sesi", k.Value); sah {
+			if _, sah := periksaIzin(sandi, sesi, k.Value); sah {
 				if q.URL.Path == "/masuk" { // izin lama dari riwayat browser, padahal sudah masuk
 					http.Redirect(w, q, "/", http.StatusSeeOther)
 					return

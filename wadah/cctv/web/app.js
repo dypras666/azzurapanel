@@ -1,4 +1,6 @@
 // Halaman pengaturan plugin CCTV. Nama kamera datang dari jaringan, jadi semua teks dipasang lewat textContent.
+import { pasang, pilihKamera } from './langsung.js';
+
 const $ = id => document.getElementById(id);
 let kamera = [], berubah = false;
 
@@ -70,7 +72,7 @@ function tampilStatus(status) {
 async function segarkan() {
   try {
     const k = await minta('GET', 'api/keadaan');
-    if (!berubah && JSON.stringify(k.kamera) !== JSON.stringify(kamera)) { kamera = k.kamera; tampilKamera(k.status); } else tampilStatus(k.status);
+    if (!berubah && JSON.stringify(k.kamera) !== JSON.stringify(kamera)) { kamera = k.kamera; tampilKamera(k.status); pilihKamera(kamera); } else tampilStatus(k.status);
     $('kode').textContent = k.kode;
     if (k.galat_konektor) kabar($('tv'), 'Konektor TV tidak menyala: ' + k.galat_konektor, 'galat');
     else kabar($('tv'), k.nonton ? k.nonton + ' tayangan sedang lewat STB' : 'Belum ada TV yang menonton lewat STB');
@@ -132,8 +134,12 @@ $('ganti').onclick = async () => {
   try { await minta('POST', 'api/kode'); } catch (e) { kabar($('tv'), e.message, 'galat'); return; }
   segarkan();
 };
+$('keluar').onclick = async () => {
+  try { await minta('POST', 'api/keluar'); location.reload(); } catch (e) { kabar($('keluar-ket'), e.message, 'galat'); }
+};
 $('tanggal').onchange = () => tampilRekaman().catch(() => {});
 
+pasang();
 tampilKamera();
 segarkan();
 tampilRekaman().catch(() => {});

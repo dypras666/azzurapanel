@@ -71,6 +71,7 @@ func folderKamera(nama string) string {
 type setelan struct {
 	Kode   string   `json:"kode"` // kode konektor yang diketik di TV
 	Kamera []Kamera `json:"kamera"`
+	Sesi   string   `json:"sesi,omitempty"` // diganti untuk mengeluarkan semua perangkat yang sedang masuk
 }
 
 type simpanan struct {
@@ -114,7 +115,7 @@ func bukaSimpanan(folder string) (*simpanan, error) {
 func (s *simpanan) lihat() setelan {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return setelan{s.isi.Kode, slices.Clone(s.isi.Kamera)}
+	return setelan{s.isi.Kode, slices.Clone(s.isi.Kamera), s.isi.Sesi}
 }
 
 func (s *simpanan) berubah() <-chan struct{} {
@@ -126,7 +127,7 @@ func (s *simpanan) berubah() <-chan struct{} {
 func (s *simpanan) ganti(f func(*setelan) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	baru := setelan{s.isi.Kode, slices.Clone(s.isi.Kamera)}
+	baru := setelan{s.isi.Kode, slices.Clone(s.isi.Kamera), s.isi.Sesi}
 	if err := f(&baru); err != nil {
 		return err
 	}

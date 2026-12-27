@@ -76,9 +76,9 @@ export async function siapkanBuka(awal = {}) {
   for (const x of c.container || []) for (const p of x.port) { const m = p.match(/^(\d+):\d+\/tcp$/); if (m) daftar.push([`container/${x.nama}/${m[1]}`, tj`Container ${x.nama}, port ${m[1]}`]); }
   daftar.push(['panel', tj('Panel ini')], ['port', tj('Port lain di STB')]);
   const dari = awal.tujuan && daftar.find(([k]) => (k + '/').startsWith([awal.tujuan, awal.nama].filter(Boolean).join('/') + '/'))?.[0];
-  const tujuan = pilih({ name: 'tujuan' }, daftar, dari || daftar[0][0]), port = kolom({ name: 'port', inputmode: 'numeric', maxlength: 5, placeholder: '3000' }), rPort = ruang(tj('Port'), port, tj('Harus sudah ada program yang menjawab di port ini.'));
+  const tujuan = pilih({ name: 'tujuan' }, daftar, dari || daftar[0][0]), port = kolom({ name: 'port', nilai: awal.port, inputmode: 'numeric', maxlength: 5, placeholder: '3000' }), rPort = ruang(tj('Port'), port, tj('Harus sudah ada program yang menjawab di port ini.'));
   const urai = () => { const [t, nama, p] = tujuan.value.split('/'); return { tujuan: t, nama, port: Number(t === 'port' ? port.value.trim() : p) || undefined }; };
-  const usul = () => { const u = urai(); return u.tujuan === 'port' ? '' : u.nama ? namaDNS(u.nama) : 'panel'; };
+  const usul = () => { const u = urai(); return u.tujuan === 'port' ? (awal.port && awal.nama) || '' : u.nama ? namaDNS(u.nama) : 'panel'; };
   const host = isianHost(tj('Alamat'), aktif, usul(), tj('Huruf, angka, dan tanda hubung.')), timpa = centangTimpa(), pesan = h('div');
   let terisi = host.depan.value, cara = aktif.length && !awal.cepat ? 'tetap' : 'cepat';
   const caranya = radio('cara', tj('Alamatnya'), [['tetap', tj('Domain sendiri'), tj('Alamat tetap, dan tetap terbuka setelah STB dinyalakan ulang.')], ['cepat', tj('Alamat sementara'), tj('Nama acak dari Cloudflare untuk mencoba. Tertutup sendiri paling lama 24 jam.')]], cara);
@@ -114,10 +114,10 @@ export function bukaInternet(awal, tutup) {
 }
 
 // barisInternet adalah baris di rincian aplikasi dan container.
-export function barisInternet(d, tujuan, nama) {
+export function barisInternet(d, tujuan, nama, port) {
   if (d.gagal) return null;
-  const l = [...d.alamat, d.cepat?.alamat].filter((a) => a?.host && a.tujuan === tujuan && a.nama === nama);
-  return [h('dt', null, tj('Dari internet')), h('dd', null, l.length ? h('ul', null, l.map((a) => h('li', { kunci: a.host }, tautanLuar(a.host)))) : tombol(tj('Buka ke internet'), () => bukaInternet({ tujuan, nama }), { ikon: 'domain', jenis: 'ringkas' }))];
+  const l = [...d.alamat, d.cepat?.alamat].filter((a) => a?.host && a.tujuan === tujuan && (port ? a.port === port : a.nama === nama));
+  return [h('dt', null, tj('Dari internet')), h('dd', null, l.length ? h('ul', null, l.map((a) => h('li', { kunci: a.host }, tautanLuar(a.host)))) : tombol(tj('Buka ke internet'), () => bukaInternet({ tujuan, nama, port }), { ikon: 'domain', jenis: 'ringkas' }))];
 }
 
 async function lepas(e, a) {

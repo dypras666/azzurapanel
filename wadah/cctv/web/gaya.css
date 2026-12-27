@@ -30,3 +30,16 @@ label > input:not([type=checkbox]) { display: block; width: 100%; }
 input[type=checkbox] { width: 20px; height: 20px; }
 a { color: var(--aksen); }
 .kode { font: 600 1.6rem ui-monospace, monospace; letter-spacing: .06em; margin-right: 8px; }
+video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 12px; background: #000; border-radius: 8px; }
+.alat { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-top: 12px; }
+.aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+.arah { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; }
+.arah button { width: 48px; height: 48px; padding: 0; font-size: 1.2rem; }
+[data-arah=atas], [data-arah=bawah] { grid-column: 2; }
+[data-arah=kiri] { grid-column: 1; }
+[data-arah=kanan] { grid-column: 3; }
+.arah button, #bicara { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#bicara { min-height: 48px; }
+.polos[aria-pressed=true], .arah button:active { background: var(--aksen); color: var(--atas-aksen); }
+#bicara[aria-pressed=true] { background: var(--bahaya); border-color: var(--bahaya); color: var(--latar); }
+[hidden] { display: none !important; }

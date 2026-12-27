@@ -5,11 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CCTV di STB</title>
 <link rel="stylesheet" href="gaya.css">
+<link rel="icon" href="data:,">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <header><h1>CCTV di STB</h1><p id="ringkas" role="status">Memuat…</p></header>
 <main>
+<section id="siaran" aria-labelledby="j-siaran" hidden>
+  <div class="kepala"><h2 id="j-siaran">Siaran langsung</h2><label>Kamera <select id="pilih-kamera"></select></label></div>
+  <video id="video" muted autoplay playsinline aria-label="Gambar kamera"></video>
+  <p id="siaran-ket" class="ket" role="status"></p>
+  <div class="alat">
+    <div class="arah" role="group" aria-label="Gerakkan kamera">
+      <button type="button" class="polos" data-arah="atas" aria-label="Gerak ke atas">↑</button>
+      <button type="button" class="polos" data-arah="kiri" aria-label="Gerak ke kiri">←</button>
+      <button type="button" class="polos" data-arah="kanan" aria-label="Gerak ke kanan">→</button>
+      <button type="button" class="polos" data-arah="bawah" aria-label="Gerak ke bawah">↓</button>
+    </div>
+    <div class="aksi">
+      <button id="bicara" type="button" aria-pressed="false">Tahan untuk bicara</button>
+      <button id="suara" type="button" class="polos" aria-pressed="false">Suara kamera</button>
+      <button id="penuh" type="button" class="polos">Layar penuh</button>
+    </div>
+  </div>
+  <p id="alat-ket" class="ket" role="status"></p>
+</section>
 <section aria-labelledby="j-kamera">
   <div class="kepala"><h2 id="j-kamera">Kamera</h2><button id="cari" type="button">Cari kamera</button><button id="tambah" type="button" class="polos">Isi sendiri</button></div>
   <p id="hasil-ket" class="ket" role="status"></p>
@@ -26,6 +46,11 @@
   <div class="kepala"><h2 id="j-rekaman">Rekaman</h2><label>Tanggal <select id="tanggal"></select></label></div>
   <p class="ket">Berkas .ts diunduh lalu diputar dengan VLC.</p>
   <ul id="rekaman" class="daftar"></ul>
+</section>
+<section aria-labelledby="j-akses">
+  <div class="kepala"><h2 id="j-akses">Perangkat yang masuk</h2><button id="keluar" type="button" class="polos">Keluarkan semua</button></div>
+  <p class="ket">Perangkat yang membuka halaman ini lewat AzzuraPanel tetap masuk selama 14 hari. Kalau HP hilang, keluarkan semuanya.</p>
+  <p id="keluar-ket" class="ket" role="status"></p>
 </section>
 </main>
 </body>

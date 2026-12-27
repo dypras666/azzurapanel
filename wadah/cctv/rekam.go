@@ -35,6 +35,7 @@ type keadaanKamera struct {
 
 type perekam struct {
 	simpan *simpanan
+	pusat  pusat
 	akar   string
 	hari   int // rekaman lebih tua dari ini dihapus, 0 berarti tidak dibatasi
 	maksGB int // 0 berarti sampai disk hampir penuh
@@ -122,7 +123,7 @@ func (r *perekam) rekam(ctx context.Context, nama, url string) {
 	for ctx.Err() == nil {
 		r.catat(nama, keadaanKamera{Status: "menyambung", Pesan: r.lihat(nama).Pesan})
 		t := &penulis{r: r, nama: nama}
-		err := ambilAliran(ctx, url, t)
+		err := r.pusat.ambil(ctx, url, t)
 		if tutup := t.tutup(); err == nil || tutup != nil && ctx.Err() == nil {
 			err = errors.Join(err, tutup)
 		}

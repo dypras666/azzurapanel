@@ -1554,7 +1554,7 @@ func (p *Panel) opsPlugin() []*Operasi {
 				return map[string]any{"info": p.rinciPlugin(x, true)["info"]}, nil
 			}},
 		{ID: "plugin_masuk", Judul: "Masuk ke halaman plugin", Metode: "POST", Jalur: "/plugin/{id}/masuk", Izin: IzinKelola, Senyap: true, Param: []Param{id},
-			Ket: "Izin masuk ke halaman web milik plugin yang memakai login panel. Berlaku satu menit dan hanya sekali pakai. Jalurnya dibuka di port plugin itu.",
+			Ket: "Izin masuk ke halaman web milik plugin yang memakai login panel. Berlaku satu menit dan hanya sekali pakai. Jalurnya dibuka di port plugin itu, atau di https://host kalau port-nya sudah punya alamat publik.",
 			Jalan: func(ctx context.Context, a Arg) (any, error) {
 				x, err := p.bacaPlugin(a.S("id"))
 				if err != nil {
@@ -1563,7 +1563,7 @@ func (p *Panel) opsPlugin() []*Operasi {
 				if c := x.Manifes.Container; c == nil || !c.Masuk || !x.Aktif || x.Sandi == "" {
 					return nil, errors.New("plugin ini tidak aktif atau halamannya tidak memakai login panel")
 				}
-				return map[string]any{"port": x.Port, "jalur": "/masuk?izin=" + izinMasuk(x.Sandi, time.Now())}, nil
+				return map[string]any{"port": x.Port, "jalur": "/masuk?izin=" + izinMasuk(x.Sandi, time.Now()), "host": p.simpan.Lihat().hostPort(x.Port)}, nil
 			}},
 		{ID: "plugin_pasang", Judul: "Pasang atau perbarui plugin", Metode: "POST", Jalur: "/plugin/{id}", Izin: IzinKelola, Param: []Param{id, versi, setelan, lokasi},
 			Ket: "Memasang plugin dari katalog lalu mengaktifkannya, atau memperbaruinya ke versi katalog kalau sudah terpasang. Berjalan sebagai tugas. " +

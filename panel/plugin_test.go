@@ -364,6 +364,26 @@ func TestPluginMasuk(t *testing.T) {
 	if n, _ := strconv.ParseInt(f[0], 10, 64); hex.EncodeToString(h.Sum(nil)) != f[2] || time.Until(time.Unix(n, 0)) > time.Minute {
 		t.Error("izinnya salah:", izin)
 	}
+	if d["host"] != "" {
+		t.Errorf("host tanpa alamat publik: %v", d["host"])
+	}
+	if err := u.p.simpan.Ubah(func(d *Data) error {
+		d.Cepat = &AlamatPublik{Host: "acak.trycloudflare.com", Tujuan: "port", Port: 8123}
+		d.Cloudflare = &AkunCloudflare{Alamat: []AlamatPublik{{Host: "panel.contoh.com", Tujuan: "panel"}, {Host: "lain.contoh.com", Tujuan: "port", Port: 8124}}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, isi := u.api("kelola", "POST", jalur, nil); urai(t, isi)["host"] != "acak.trycloudflare.com" {
+		t.Error("alamat sementara tidak diberikan:", isi)
+	}
+	_ = u.p.simpan.Ubah(func(d *Data) error {
+		d.Cloudflare.Alamat = append(d.Cloudflare.Alamat, AlamatPublik{Host: "cctv.contoh.com", Tujuan: "port", Port: 8123})
+		return nil
+	})
+	if _, isi := u.api("kelola", "POST", jalur, nil); urai(t, isi)["host"] != "cctv.contoh.com" {
+		t.Error("alamat tetap tidak didahulukan:", isi)
+	}
 	x.Aktif = false
 	if err := u.p.simpanPlugin(x); err != nil {
 		t.Fatal(err)

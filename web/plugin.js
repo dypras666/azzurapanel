@@ -2,6 +2,7 @@
 import { tj, tjs } from './bahasa.js';
 import { angka, h, ikon, lama, tombol, ukuran, waktu } from './dom.js';
 import { alamatDB, barisSaklar, coba, en, imagePendek, kepala, kosong, kotakLog, menyala, pilahan, saklar, status } from './bagian.js';
+import { barisInternet } from './domain.js';
 import { bagianReplikasi } from './replikasi.js';
 import { halamanPenyimpanan, lembarPindah, pilahPlugin, pilihLokasi } from './penyimpanan.js';
 import { ambil, formulir, info, kabar, kenali, kerjakan, kolom, kolomSandi, kotakGalat, lembar, memuat, minta, pantau, pilih, radio, ruang, salin, segarkan, tanya } from './inti.js';
@@ -11,13 +12,14 @@ const mega = (n) => ukuran(n * 1048576);
 
 // bukaPlugin membuka halaman plugin yang memakai login panel. Tabnya dibuka sebelum izinnya diminta, karena sesudah menunggu
 // jawaban STB browser menganggapnya pop-up.
-const bukaPlugin = (t, id) => kerjakan(t, async () => {
+const bukaPlugin = (t, id, internet = info.dari_internet) => kerjakan(t, async () => {
   const tab = window.open('about:blank', '_blank');
   if (!tab) throw new Error(tj('Browser menahan tab barunya. Izinkan pop-up untuk panel ini, lalu coba lagi.'));
   tab.opener = null;
   try {
     const r = await minta('POST', `plugin/${id}/masuk`);
-    tab.location.replace(`http://${alamatDB()}:${r.port}${r.jalur}`);
+    if (internet && !r.host) throw new Error(tj('Halaman plugin ini belum punya alamat internet. Tekan Buka ke internet di bawah, lalu coba lagi.'));
+    tab.location.replace((internet ? 'https://' + r.host : `http://${alamatDB()}:${r.port}`) + r.jalur);
   } catch (e) { tab.close(); throw e; }
 });
 
@@ -238,7 +240,8 @@ function lembarPlugin(id, tutup) {
   };
 
   const terpasang = async (x) => {
-    const [r, halangan] = await Promise.all([minta('GET', 'plugin/' + id), kurang(x)]), t = x.terakhir;
+    const [r, halangan, alamat] = await Promise.all([minta('GET', 'plugin/' + id), kurang(x), x.masuk && x.aktif && x.port > 0 ? coba(ambil('alamat', 3000)) : { gagal: true }]), t = x.terakhir;
+    const publik = alamat.gagal ? [] : [...alamat.alamat, alamat.cepat?.alamat].filter((a) => a?.host && a.tujuan === 'port' && a.port === x.port);
     if (!kotor) {
       const f = isianPlugin(x.setelan, r.nilai, r.terisi);
       setelan = x.setelan?.length > 0 && tandai(formulir(f.el, async () => {
@@ -259,7 +262,7 @@ function lembarPlugin(id, tutup) {
       x.menyusul && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(tj`Versi ${x.menyusul.versi} plugin ini ikut di AzzuraPanel ${x.menyusul.panel}. Yang terpasang panel ${info.versi}.`, tombolPanel())),
       x.ada_pembaruan && h('div', { gaya: { 'margin-top': '1rem' } }, catatan(imageBaru && imageBaru !== x.image ? tj`Pembaruan sudah tersedia: ${imagePendek(imageBaru)}.` : tj`Versi ${x.versi} sudah tersedia.`, tombol(tj('Perbarui'), (e) => kerja(e.currentTarget, () => minta('POST', 'plugin/' + id, { setelan: {} }), x), { jenis: 'ringkas utama', ikon: 'unduh' }))),
       h('div', { gaya: { 'margin-top': '.875rem' } }, barisSaklar(tj('Aktif'), x.jenis === 'alat' ? tj('Selama dimatikan, plugin ini tidak pernah dijalankan. Setelannya tetap ada.') : x.jenis === 'halaman' ? tj('Selama dimatikan, halamannya hilang dari menu dan operasinya hilang dari API dan MCP.') : x.jenis === 'layar' ? tj('Selama dimatikan, layar HDMI kembali menampilkan tulisan login dan browsernya tidak memakai RAM.') : tj('Selama dimatikan, container-nya tidak ada dan tidak memakai RAM. Datanya tetap ada.'), x.aktif, (e) => kerja(e.currentTarget, () => minta('PUT', `plugin/${id}/aktif`, { aktif: !x.aktif }), x))),
-      h('div.deret', { gaya: { 'margin-top': '.875rem' } }, x.masuk && x.aktif && x.port > 0 && tombol(tj('Buka'), (e) => bukaPlugin(e.currentTarget, id), { ikon: 'luar', jenis: 'utama' }), x.buka && !x.masuk && x.aktif && x.port > 0 && h('a.tombol.utama', { href: `http://${alamatDB()}:${x.port}`, target: '_blank', rel: 'noopener' }, ikon('luar'), tj('Buka')),
+      h('div.deret', { gaya: { 'margin-top': '.875rem' } }, x.masuk && x.aktif && x.port > 0 && tombol(tj('Buka'), (e) => bukaPlugin(e.currentTarget, id), { ikon: 'luar', jenis: 'utama' }), x.masuk && x.aktif && !info.dari_internet && publik.length > 0 && tombol(tj('Buka lewat internet'), (e) => bukaPlugin(e.currentTarget, id, true), { ikon: 'luar' }), x.buka && !x.masuk && x.aktif && x.port > 0 && h('a.tombol.utama', { href: `http://${alamatDB()}:${x.port}`, target: '_blank', rel: 'noopener' }, ikon('luar'), tj('Buka')),
         x.halaman && x.aktif && !x.butuh.length && h('a.tombol.utama', { href: '#/' + x.halaman }, tj('Buka')),
         (x.tombol || []).map((b) => tombol(tjs(b.judul), (e) => kerja(e.currentTarget, () => minta('POST', `plugin/${id}/jalankan`, { tombol: b.id })), { ikon: 'mulai', disabled: !x.aktif, title: tjs(b.ket) })),
         x.jenis === 'layar' && !x.aktif && x.mesin_terpasang && tombol(tj('Copot browser'), (e) => copotBrowser(e, x, kerja), { ikon: 'hapus', title: tj('Membuang paket browsernya dari STB. Pluginnya tetap terpasang.') }),
@@ -268,7 +271,7 @@ function lembarPlugin(id, tutup) {
       h('dl.rinci', null, h('dt', null, tj('Keadaan')), h('dd', null, statusPlugin(x), x.memori > 0 && h('div.kecil.redup', null, ukuran(x.memori) + tj(' RAM'))),
         t && [h('dt', null, tj('Terakhir')), h('dd', null, status(t.berhasil ? 'jalan' : 'gagal', t.berhasil ? tj('Berhasil') : tj('Gagal')), ' ', waktu(t.waktu), t.pemicu && ', ' + pemicu(t.pemicu), t.pesan && h('div.kecil.redup', null, tjs(t.pesan)))],
         kapanJalan(x), x.versi_program && [h('dt', null, tj('Versi')), h('dd', null, x.versi_program, x.pilihan_versi?.length > 1 && h('div.kecil.redup', null, tj('Versi lain hanya bisa dipilih saat memasang.')))], h('dt', null, x.versi_program ? tj('Versi plugin') : tj('Versi')), h('dd', null, x.versi_terpasang), h('dt', null, tj('Kebutuhan')), h('dd', null, biayaPlugin(x), x.jenis === 'layar' && !x.mesin_terpasang && h('div.kecil.redup', null, tj('Browsernya sedang dicopot. Diunduh lagi saat plugin ini diaktifkan.'))),
-        x.port > 0 && [h('dt', null, tj('Port')), h('dd', null, x.port)], x.berdata && [h('dt', null, tj('Tempat data')), h('dd', null, x.lokasi || tj('Penyimpanan STB'))], r.db && [h('dt', null, tj('Database')), h('dd', null, r.db)], x.image && [h('dt', null, tj('Image')), h('dd', null, imagePendek(x.image))], tautanSitus(x)),
+        x.port > 0 && [h('dt', null, tj('Port')), h('dd', null, x.port)], barisInternet(alamat, 'port', id, x.port), x.berdata && [h('dt', null, tj('Tempat data')), h('dd', null, x.lokasi || tj('Penyimpanan STB'))], r.db && [h('dt', null, tj('Database')), h('dd', null, r.db)], x.image && [h('dt', null, tj('Image')), h('dd', null, imagePendek(x.image))], tautanSitus(x)),
       r.info.length > 0 && h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Cara memakai')), r.info.some((i) => i.isi.includes('••••')) && tombol(tj('Lihat sandi'), (e) => { const b = e.currentTarget; return kerjakan(b, async () => { isiCara((await minta('GET', `plugin/${id}/rahasia`)).info); b.remove(); }); }, { ikon: 'mata', jenis: 'ringkas' })), cara),
       x.replikasi && x.aktif && bagianReplikasi(x, () => L.hidup),
       setelan && h('section.bagian', null, h('div.judul', null, h('h3', null, tj('Setelan'))), setelan),

@@ -41,6 +41,21 @@ func (a AlamatPublik) layanan() string {
 	return "http://127.0.0.1:" + strconv.Itoa(a.Port)
 }
 
+// hostPort memberi alamat publik yang membuka satu port STB, kosong kalau tidak ada. Alamat tetap didahulukan.
+func (d Data) hostPort(port int) string {
+	if d.Cloudflare != nil {
+		for _, a := range d.Cloudflare.Alamat {
+			if a.Tujuan != "panel" && a.Port == port {
+				return a.Host
+			}
+		}
+	}
+	if d.Cepat != nil && d.Cepat.Tujuan != "panel" && d.Cepat.Port == port {
+		return d.Cepat.Host
+	}
+	return ""
+}
+
 func (a AlamatPublik) sebutan() string {
 	switch a.Tujuan {
 	case "panel":
