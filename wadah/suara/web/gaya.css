@@ -1,0 +1,24 @@
+/* Warna sama dengan AzzuraPanel dan mengikuti tema perangkat. */
+:root { color-scheme: light dark; --latar: #fff; --bidang: #eef2f7; --garis: #d5dee8; --isian: #75879a; --teks: #14202c; --redup: #4e5c6a; --aksen: #0a5fc4; --atas-aksen: #fff; --bahaya: #bf2627; }
+@media (prefers-color-scheme: dark) { :root { --latar: #10171f; --bidang: #1b2530; --garis: #2c3947; --isian: #687b8e; --teks: #e7edf3; --redup: #a2b0be; --aksen: #63acff; --atas-aksen: #08182b; --bahaya: #ff8080; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--latar); color: var(--teks); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+h1, h2, p { margin: 0 0 8px; }
+h1 { font-size: 1.625rem; }
+h2 { font-size: 1.25rem; }
+section { border-top: 1px solid var(--garis); margin-top: 24px; padding-top: 20px; }
+.ket, dt { color: var(--redup); font-size: .9375rem; }
+.galat { color: var(--bahaya); }
+code { overflow-wrap: anywhere; }
+dl, dd { margin: 0 0 8px; }
+label { display: block; margin: 12px 0 4px; font-weight: 600; }
+input, select, textarea, button { font: inherit; min-height: 44px; padding: 8px 12px; border-radius: 6px; }
+input, select, textarea { width: 100%; min-width: 0; border: 1px solid var(--isian); background: var(--latar); color: var(--teks); }
+button { border: 0; font-weight: 600; background: var(--aksen); color: var(--atas-aksen); cursor: pointer; }
+button.polos { background: var(--bidang); color: var(--teks); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid var(--aksen); outline-offset: 2px; }
+.baris { display: flex; gap: 8px; margin: 8px 0; }
+audio { display: block; width: 100%; margin-top: 12px; }

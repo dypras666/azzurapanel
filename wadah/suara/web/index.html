@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suara di STB</title>
+<link rel="stylesheet" href="gaya.css">
+<link rel="icon" href="data:,">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+<h1>Suara</h1>
+<p id="keadaan" role="status">Memuat…</p>
+<p id="galat" class="galat" role="alert" hidden></p>
+
+<section>
+  <h2>Coba suara</h2>
+  <label for="teks">Teks</label>
+  <textarea id="teks" rows="3" maxlength="1000">Halo, selamat datang. Suara ini dibuat di STB sendiri, tanpa internet.</textarea>
+  <label for="suara">Suara</label>
+  <select id="suara"></select>
+  <label for="mutu">Mutu</label>
+  <select id="mutu">
+    <option value="1">Paling cepat</option>
+    <option value="2">Seimbang</option>
+    <option value="3">Paling halus</option>
+  </select>
+  <div class="baris"><button id="putar" type="button">Bacakan</button></div>
+  <audio id="audio" controls hidden></audio>
+</section>
+
+<section>
+  <h2>Untuk aplikasi lain</h2>
+  <p>Kirim kunci ini di kepala <code>Authorization: Bearer</code>. Jawabannya audio WAV.</p>
+  <div class="baris"><input id="kunci" type="password" readonly aria-label="Kunci API"><button id="lihat" type="button" class="polos" aria-pressed="false">Lihat</button><button id="ganti" type="button" class="polos">Ganti</button></div>
+  <p><code id="a-bicara"></code></p>
+</section>
+
+<section>
+  <h2>Tentang suaranya</h2>
+  <p class="ket">Memakai Supertonic 3 dari Supertone, dalam versi ringkas. <a href="lisensi.txt">Lisensinya</a> melarang beberapa pemakaian, misalnya menipu orang atau menyamar sebagai orang lain.</p>
+</section>
+</main>
+</body>
+</html>
