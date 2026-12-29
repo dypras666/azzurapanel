@@ -1288,6 +1288,87 @@
 			]
 		},
 		{
+			"id": "suara",
+			"nama": "Suara",
+			"versi": "1.0.0",
+			"ket": "Mengubah teks bahasa Indonesia menjadi ucapan, sepenuhnya di STB: tanpa internet, tanpa akun, dan tanpa biaya. Aplikasi lain cukup mengirim teks dan menerima audio. Lima suara perempuan, memakai model Supertonic 3.",
+			"kelompok": "alat",
+			"jenis": "container",
+			"panel": "1.0.35",
+			"ukuran_mb": 230,
+			"ram_mb": 170,
+			"situs": "https://github.com/dypras666/azzurapanel/tree/main/wadah/suara",
+			"setelan": [
+				{
+					"nama": "selalu_siap",
+					"judul": "Selalu siap",
+					"jenis": "saklar",
+					"ket": "Modelnya tetap di RAM, jadi suara pertama keluar lebih cepat. Kalau dimatikan, RAM-nya kembali setelah 10 menit tidak dipakai, dan suara berikutnya menunggu sekitar 6 detik lebih lama.",
+					"bawaan": "tidak"
+				},
+				{
+					"nama": "suara",
+					"judul": "Suara bawaan",
+					"jenis": "pilihan",
+					"ket": "Dipakai kalau aplikasinya tidak memilih. Kelimanya bisa dicoba di halaman Suara.",
+					"bawaan": "F1",
+					"pilihan": [
+						"F1",
+						"F2",
+						"F3",
+						"F4",
+						"F5"
+					]
+				},
+				{
+					"nama": "mutu",
+					"judul": "Mutu suara",
+					"jenis": "pilihan",
+					"ket": "1 paling cepat, 2 seimbang, 3 paling halus. Di STB, suara 7 detik dibuat dalam sekitar 4,5, 5, atau 6,5 detik.",
+					"bawaan": "2",
+					"pilihan": [
+						"1",
+						"2",
+						"3"
+					]
+				}
+			],
+			"container": {
+				"image": "ghcr.io/dypras666/azzurapanel-suara:1.0.0@sha256:12bfa94d80d13baf5a94ce920993d849f33e91c2b324f8c846766f2b6cd72e70",
+				"port": 8798,
+				"buka": true,
+				"masuk": true,
+				"env": {
+					"MUTU": "{setelan.mutu}",
+					"SANDI": "{sandi}",
+					"SELALU_SIAP": "{setelan.selalu_siap}",
+					"SUARA": "{setelan.suara}"
+				},
+				"volume": [
+					"data:/data"
+				],
+				"memori_mb": 450
+			},
+			"info": [
+				{
+					"judul": "Dari aplikasi lain",
+					"isi": "Kirim POST ke http://{ip}:{port}/api/bicara dengan kunci API dari halaman Suara. Jawabannya audio WAV."
+				},
+				{
+					"judul": "Teks panjang",
+					"isi": "Kirim per kalimat, lalu putar berurutan. Kalimat pertama sudah terdengar selagi sisanya dibuat."
+				},
+				{
+					"judul": "Lisensi model",
+					"isi": "Modelnya berlisensi OpenRAIL-M: boleh dipakai gratis, tetapi ada larangan, misalnya menyamar sebagai orang lain atau menipu. Isi lengkapnya ada di halaman Suara."
+				},
+				{
+					"judul": "Keamanan",
+					"isi": "Sambungannya tidak disandikan. Pakai di jaringan rumah, dan jangan diteruskan dari router. Kalau kunci API tersebar, tekan Ganti di halaman Suara."
+				}
+			]
+		},
+		{
 			"id": "uji-kecepatan",
 			"nama": "Uji Kecepatan",
 			"versi": "1.0.0",
